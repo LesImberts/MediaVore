@@ -38,6 +38,19 @@ class InvalidMediaIdException extends AppException {
   const InvalidMediaIdException(super.message, [super.cause]);
 }
 
+/// Exception thrown when the request quota of a remote service is exhausted.
+class QuotaExceededException extends AppException {
+  /// Name of the service whose quota was exhausted (e.g. 'Google Books').
+  final String source;
+
+  const QuotaExceededException(this.source, super.message, [super.cause]);
+}
+
+/// Exception thrown when an API key was rejected by the service using it.
+class InvalidApiKeyException extends AppException {
+  const InvalidApiKeyException(super.message, [super.cause]);
+}
+
 /// Why a video link could not be resolved to media metadata.
 enum VideoLinkFailure { invalidUrl, notFound, network, noMetadata }
 

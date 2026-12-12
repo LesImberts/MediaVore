@@ -1,12 +1,17 @@
 import 'package:equatable/equatable.dart';
 
-/// Domain entity representing remote book metadata from Open Library.
+/// Domain entity representing remote book metadata from Open Library or
+/// Google Books.
 class Book extends Equatable {
   /// ISBN-13 (preferred) or ISBN-10 when available.
   final String? isbn;
 
   /// Open Library work or edition key (e.g. `/works/OL45804W`).
   final String? openLibraryKey;
+
+  /// Google Books volume id (e.g. `zyTCAlFPjgYC`), when the metadata comes
+  /// from the Google Books API fallback.
+  final String? googleBooksId;
 
   /// Book title.
   final String title;
@@ -41,6 +46,7 @@ class Book extends Equatable {
   const Book({
     this.isbn,
     this.openLibraryKey,
+    this.googleBooksId,
     required this.title,
     this.authors = const [],
     this.authorKeys = const [],
@@ -60,6 +66,7 @@ class Book extends Equatable {
   Book copyWith({
     String? isbn,
     String? openLibraryKey,
+    String? googleBooksId,
     String? title,
     List<String>? authors,
     List<String>? authorKeys,
@@ -74,6 +81,7 @@ class Book extends Equatable {
     return Book(
       isbn: isbn ?? this.isbn,
       openLibraryKey: openLibraryKey ?? this.openLibraryKey,
+      googleBooksId: googleBooksId ?? this.googleBooksId,
       title: title ?? this.title,
       authors: authors ?? this.authors,
       authorKeys: authorKeys ?? this.authorKeys,
@@ -91,6 +99,7 @@ class Book extends Equatable {
   List<Object?> get props => [
     isbn,
     openLibraryKey,
+    googleBooksId,
     title,
     authors,
     authorKeys,

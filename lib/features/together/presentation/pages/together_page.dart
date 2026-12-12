@@ -101,6 +101,14 @@ class _TogetherPageState extends State<TogetherPage> {
       searchProvider.listEntries[session.selectedListName] ?? const [],
     );
 
+    // Manual media (negative per-device ids) are local-only and never shared:
+    // the QR encodes only the shareable entries and the host counter counts
+    // them too, with a warning below the host tile when some are dropped.
+    final shareableHostEntries = hostListEntries
+        .where(ListShareCodec.isShareable)
+        .toList();
+    final hostManualCount = ListShareCodec.countUnshareable(hostListEntries);
+
     // « Un livre » sessions share the host's « À lire » books by Open Library
     // work id; books without a work id cannot be matched across phones and
     // are skipped.
@@ -115,7 +123,7 @@ class _TogetherPageState extends State<TogetherPage> {
     // A book session shares only the « À lire » work ids: the host's
     // watchlist and other lists are irrelevant to « Un livre ».
     final hostUrls = ListShareCodec.createTogetherUrls(
-      entries: session.isBookSession ? const [] : hostListEntries,
+      entries: session.isBookSession ? const [] : shareableHostEntries,
       bookWorkIds: hostBookWorkIds,
     );
 
@@ -376,10 +384,20 @@ class _TogetherPageState extends State<TogetherPage> {
               l10n.togetherItemsCount(
                 session.isBookSession
                     ? hostBookWorkIds.length
-                    : hostListEntries.length,
+                    : shareableHostEntries.length,
               ),
             ),
           ),
+          // Manual media are local-only: warn that they are not shared.
+          if (!session.isBookSession && hostManualCount > 0)
+            Padding(
+              padding: const EdgeInsets.only(left: 8, bottom: 8),
+              child: Text(
+                l10n.manualMediaNotShared(hostManualCount),
+                key: const Key('together_manual_not_shared'),
+                style: theme.textTheme.bodySmall?.copyWith(color: colors.text2),
+              ),
+            ),
 
           // Scanned friends entries
           for (final participant in session.participants)

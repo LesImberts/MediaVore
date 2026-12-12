@@ -484,6 +484,85 @@ const Map<String, String> embeddedTextFixtures = {
   ]
 }
 ''',
+  'google_books/invalid_key_400.json': r'''{
+  "error": {
+    "code": 400,
+    "message": "API key not valid. Please pass a valid API key.",
+    "errors": [
+      {
+        "message": "API key not valid. Please pass a valid API key.",
+        "domain": "global",
+        "reason": "badRequest"
+      }
+    ],
+    "status": "INVALID_ARGUMENT",
+    "details": [
+      {
+        "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+        "reason": "API_KEY_INVALID",
+        "domain": "googleapis.com",
+        "metadata": {
+          "service": "books.googleapis.com"
+        }
+      },
+      {
+        "@type": "type.googleapis.com/google.rpc.LocalizedMessage",
+        "locale": "en-US",
+        "message": "API key not valid. Please pass a valid API key."
+      }
+    ]
+  }
+}
+''',
+  'google_books/no_volumes.json': r'''{
+  "kind": "books#volumes",
+  "totalItems": 0
+}
+''',
+  'google_books/quota_429.json': r'''{
+  "error": {
+    "code": 429,
+    "message": "Quota exceeded for quota metric 'All requests' and limit 'All requests per day' of service 'books.googleapis.com' for consumer 'project_number:123456789'.",
+    "errors": [
+      {
+        "message": "Quota exceeded for quota metric 'All requests'.",
+        "domain": "global",
+        "reason": "rateLimitExceeded"
+      }
+    ],
+    "status": "RESOURCE_EXHAUSTED"
+  }
+}
+''',
+  'google_books/volume_found.json': r'''{
+  "kind": "books#volumes",
+  "totalItems": 1,
+  "items": [
+    {
+      "id": "zyTCAlFPjgYC",
+      "volumeInfo": {
+        "title": "The Lord of the Rings",
+        "authors": ["J.R.R. Tolkien"],
+        "publisher": "Houghton Mifflin Harcourt",
+        "publishedDate": "2005-07-15",
+        "description": "One Ring to rule them all.",
+        "readingModes": {"text": true, "image": true},
+        "pageCount": 1178,
+        "categories": ["Fiction", "Fantasy"],
+        "language": "en",
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=zyTCAlFPjgYC&printsec=frontcover&img=1&zoom=5",
+          "thumbnail": "http://books.google.com/books/content?id=zyTCAlFPjgYC&printsec=frontcover&img=1&zoom=1"
+        },
+        "industryIdentifiers": [
+          {"type": "ISBN_10", "identifier": "0618640150"},
+          {"type": "ISBN_13", "identifier": "9780618640157"}
+        ]
+      }
+    }
+  ]
+}
+''',
   'video_links/vimeo_oembed.json': r'''{
   "type": "video",
   "version": "1.0",

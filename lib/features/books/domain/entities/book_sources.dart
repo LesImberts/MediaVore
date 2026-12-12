@@ -12,14 +12,20 @@ abstract final class BookSources {
   /// Open Library result without a work key; `sourceId` is the ISBN-13.
   static const isbn = 'isbn';
 
+  /// Google Books; `sourceId` is the volume id.
+  static const google = 'google';
+
   /// Book entered by hand; `sourceId` is a locally generated identifier.
   static const manual = 'manual';
 
   /// Default `(source, sourceId)` of a remote [book]: its normalized Open
-  /// Library key, else its ISBN-13; `null` when it has neither.
+  /// Library key, else its Google Books volume id, else its ISBN-13; `null`
+  /// when it has neither.
   static (String, String)? keyOf(Book book) {
     final olKey = normalizeOpenLibraryKey(book.openLibraryKey);
     if (olKey != null) return (openLibrary, olKey);
+    final googleId = book.googleBooksId?.trim();
+    if (googleId != null && googleId.isNotEmpty) return (google, googleId);
     final isbn13 = Isbn.toIsbn13(book.isbn);
     if (isbn13 != null) return (isbn, isbn13);
     return null;

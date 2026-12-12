@@ -17,6 +17,56 @@ enum ManualMediaKind {
   bool get isSeries => this == tv || this == videoSeries;
 }
 
+/// One episode of a manual video series, built from a pasted video link.
+///
+/// [episodeNumber] is 1-based. Episodes always belong to season 1 of the
+/// series they come from.
+class ManualEpisode extends Equatable {
+  final int episodeNumber;
+  final String? title;
+  final String? sourceUrl;
+  final int? runtime;
+  final String? releaseDate;
+  final String? thumbnailUrl;
+
+  const ManualEpisode({
+    required this.episodeNumber,
+    this.title,
+    this.sourceUrl,
+    this.runtime,
+    this.releaseDate,
+    this.thumbnailUrl,
+  });
+
+  ManualEpisode copyWith({
+    int? episodeNumber,
+    String? Function()? title,
+    String? Function()? sourceUrl,
+    int? Function()? runtime,
+    String? Function()? releaseDate,
+    String? Function()? thumbnailUrl,
+  }) {
+    return ManualEpisode(
+      episodeNumber: episodeNumber ?? this.episodeNumber,
+      title: title != null ? title() : this.title,
+      sourceUrl: sourceUrl != null ? sourceUrl() : this.sourceUrl,
+      runtime: runtime != null ? runtime() : this.runtime,
+      releaseDate: releaseDate != null ? releaseDate() : this.releaseDate,
+      thumbnailUrl: thumbnailUrl != null ? thumbnailUrl() : this.thumbnailUrl,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    episodeNumber,
+    title,
+    sourceUrl,
+    runtime,
+    releaseDate,
+    thumbnailUrl,
+  ];
+}
+
 /// Pure domain entity representing a manually created media item absent from TMDB.
 ///
 /// Identified by a negative [localId] (`< 0`), which guarantees zero collision
@@ -39,6 +89,9 @@ class ManualMedia extends Equatable {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  /// Episodes of a video series (always season 1). Other kinds keep it null.
+  final List<ManualEpisode>? episodes;
+
   const ManualMedia({
     required this.localId,
     required this.kind,
@@ -55,6 +108,7 @@ class ManualMedia extends Equatable {
     this.sourceProvider,
     required this.createdAt,
     required this.updatedAt,
+    this.episodes,
   });
 
   MediaItem toMediaItem() {
@@ -109,6 +163,7 @@ class ManualMedia extends Equatable {
     String? Function()? sourceProvider,
     DateTime? createdAt,
     DateTime? updatedAt,
+    List<ManualEpisode>? Function()? episodes,
   }) {
     return ManualMedia(
       localId: localId ?? this.localId,
@@ -132,6 +187,7 @@ class ManualMedia extends Equatable {
           : this.sourceProvider,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      episodes: episodes != null ? episodes() : this.episodes,
     );
   }
 
@@ -152,5 +208,6 @@ class ManualMedia extends Equatable {
     sourceProvider,
     createdAt,
     updatedAt,
+    episodes,
   ];
 }

@@ -31,6 +31,8 @@ import '../../features/books/data/datasources/book_local_data_source.dart'
     as _i120;
 import '../../features/books/data/datasources/book_remote_data_source.dart'
     as _i906;
+import '../../features/books/data/datasources/google_books_data_source.dart'
+    as _i1073;
 import '../../features/books/data/datasources/wikidata_data_source.dart'
     as _i305;
 import '../../features/books/data/repositories/adaptation_repository_impl.dart'
@@ -60,6 +62,7 @@ import '../cache/cache_warmup_policy.dart' as _i356;
 import '../cache/media_cache.dart' as _i384;
 import '../database/app_database.dart' as _i982;
 import '../l10n/locale_service.dart' as _i903;
+import '../security/google_books_key_store.dart' as _i608;
 import '../security/tmdb_credential_store.dart' as _i1033;
 import '../services/app_update_service.dart' as _i379;
 import 'asset_definitions_loader.dart' as _i719;
@@ -127,11 +130,6 @@ Future<_i174.GetIt> init(
   gh.lazySingleton<_i109.BookLibraryRepository>(
     () => _i748.BookLibraryRepositoryImpl(gh<_i214.Isar>()),
   );
-  gh.lazySingleton<_i674.BookRepository>(
-    () => _i661.BookRepositoryImpl(
-      remoteDataSource: gh<_i906.BookRemoteDataSource>(),
-    ),
-  );
   gh.lazySingleton<_i321.VideoLinkResolver>(
     () => _i321.VideoLinkResolver(gh<_i361.Dio>(instanceName: 'video-link')),
   );
@@ -144,11 +142,9 @@ Future<_i174.GetIt> init(
   gh.lazySingleton<_i379.AppUpdateService>(
     () => _i379.AppUpdateService(gh<_i361.Dio>(instanceName: 'github')),
   );
-  gh.lazySingleton<_i98.BookLinkResolver>(
-    () => _i98.BookLinkResolver(
-      gh<_i361.Dio>(instanceName: 'video-link'),
-      gh<_i674.BookRepository>(),
-    ),
+  await gh.singletonAsync<_i608.GoogleBooksKeyStore>(
+    () => registerModule.googleBooksKeyStore(gh<_i558.FlutterSecureStorage>()),
+    preResolve: true,
   );
   gh.lazySingleton<_i356.CacheWarmupPolicy>(
     () => _i356.CacheWarmupPolicy(gh<_i460.SharedPreferences>()),
@@ -185,6 +181,24 @@ Future<_i174.GetIt> init(
   );
   gh.lazySingleton<_i393.AchievementProvider>(
     () => _i393.AchievementProvider(gh<_i282.AchievementRepository>()),
+  );
+  gh.lazySingleton<_i1073.GoogleBooksDataSource>(
+    () => _i1073.GoogleBooksDataSource(
+      dio: gh<_i361.Dio>(),
+      keyStore: gh<_i608.GoogleBooksKeyStore>(),
+    ),
+  );
+  gh.lazySingleton<_i674.BookRepository>(
+    () => _i661.BookRepositoryImpl(
+      remoteDataSource: gh<_i906.BookRemoteDataSource>(),
+      googleBooksDataSource: gh<_i1073.GoogleBooksDataSource>(),
+    ),
+  );
+  gh.lazySingleton<_i98.BookLinkResolver>(
+    () => _i98.BookLinkResolver(
+      gh<_i361.Dio>(instanceName: 'video-link'),
+      gh<_i674.BookRepository>(),
+    ),
   );
   gh.lazySingleton<_i901.AdaptationRepository>(
     () => _i54.AdaptationRepositoryImpl(

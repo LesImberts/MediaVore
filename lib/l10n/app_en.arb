@@ -95,6 +95,7 @@
   "settingsStorage": "Storage & Data",
   "settingsStorageSubtitle": "Manage cache, exports, and viewing history database.",
   "settingsTmdbCredential": "TMDB API Credential",
+  "settingsGoogleBooksCredential": "Google Books API Key",
   "settingsNotSet": "Not set",
   "settingsSectionAbout": "About",
   "settingsAboutDescription": "A simple media tracking app using TMDB.",
@@ -1952,6 +1953,15 @@
       }
     }
   },
+  "manualMediaNotShared": "{count, plural, =1{1 manually added title is not shared} other{{count} manually added titles are not shared}}",
+  "@manualMediaNotShared": {
+    "description": "Warning shown when sharing a list or Together session drops manually added media, which are local-only.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "togetherScanPrompt": "Scan at least one friend to continue",
   "togetherSeeCommonTitles": "See common titles",
   "togetherCommonCount": "{count, plural, =0{No titles in common} =1{1 title in common} other{{count} in common}}",
@@ -2183,6 +2193,85 @@
   "manualMediaSourceUrlLabel": "Source link (URL)",
   "manualMediaSave": "Save",
   "manualMediaSaveError": "Could not save this media. Try again.",
+  "manualMediaEpisodeLinksTitle": "Add episodes from links",
+  "@manualMediaEpisodeLinksTitle": {
+    "description": "Title of the manual video series form section that builds episodes from pasted links"
+  },
+  "manualMediaEpisodeLinksHint": "Paste one video link per line — each link becomes one episode of season 1. YouTube, Vimeo, Dailymotion and most web pages work.",
+  "@manualMediaEpisodeLinksHint": {
+    "description": "Explains that each pasted video link becomes one episode of season 1"
+  },
+  "manualMediaEpisodeLinksLabel": "Video links (one per line)",
+  "@manualMediaEpisodeLinksLabel": {
+    "description": "Label of the multiline field where video links are pasted, one per line"
+  },
+  "manualMediaEpisodeLinksAdd": "Add episodes",
+  "@manualMediaEpisodeLinksAdd": {
+    "description": "Button that resolves the pasted links and adds them as episodes"
+  },
+  "manualMediaEpisodeLinksProgress": "{done} / {total}",
+  "@manualMediaEpisodeLinksProgress": {
+    "description": "Progress of the link resolution: links done over links to resolve",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "manualMediaEpisodeLinksTooMany": "Only the first {count} links are processed.",
+  "@manualMediaEpisodeLinksTooMany": {
+    "description": "Shown when a paste holds more links than the per-paste limit",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "manualMediaEpisodeLinksAdded": "{count, plural, =0{No episode added} =1{1 episode added} other{{count} episodes added}}",
+  "@manualMediaEpisodeLinksAdded": {
+    "description": "Summary after adding episodes from links, all with information",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "manualMediaEpisodeLinksAddedPartial": "{count, plural, =0{No episode added} =1{1 episode added} other{{count} episodes added}}, {missing, plural, =1{1 without information} other{{missing} without information}}",
+  "@manualMediaEpisodeLinksAddedPartial": {
+    "description": "Summary after adding episodes from links when some links gave no information",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "missing": {
+        "type": "int"
+      }
+    }
+  },
+  "manualMediaEpisodeLinksError": "Could not add the episodes. Try again.",
+  "@manualMediaEpisodeLinksError": {
+    "description": "Shown when adding episodes from links failed unexpectedly"
+  },
+  "manualMediaEpisodeRemove": "Remove episode",
+  "@manualMediaEpisodeRemove": {
+    "description": "Tooltip of the button removing one episode from the list"
+  },
+  "manualMediaEpisodeRemoveAll": "Remove all episodes",
+  "@manualMediaEpisodeRemoveAll": {
+    "description": "Button removing every episode built from links"
+  },
+  "manualMediaOneSeasonLine": "{count, plural, =1{1 season · 1 episode} other{1 season · {count} episodes}}",
+  "@manualMediaOneSeasonLine": {
+    "description": "Read-only season summary of a video series built from links",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "bookStatusToRead": "To read",
   "bookStatusReading": "Reading",
   "bookStatusRead": "Read",
@@ -2422,6 +2511,54 @@
   "manualBookLinkFilled": "Form filled from the link",
   "@manualBookLinkFilled": {
     "description": "Message confirming the manual book form was prefilled from the pasted link."
+  },
+  "googleBooksKeyExplanation": "When a book is not found by ISBN on Open Library, MediaVore can look it up on Google Books with a free API key. Your key is stored securely on this device.",
+  "@googleBooksKeyExplanation": {
+    "description": "Explanation of the Google Books API key page."
+  },
+  "googleBooksKeyOpen": "Get a Google Books API key",
+  "@googleBooksKeyOpen": {
+    "description": "Button of the Google Books key page opening the Google API console."
+  },
+  "googleBooksKeyHint": "Paste your Google Books API key",
+  "@googleBooksKeyHint": {
+    "description": "Hint of the Google Books key field."
+  },
+  "googleBooksKeySaved": "Google Books key saved.",
+  "@googleBooksKeySaved": {
+    "description": "Message after saving the Google Books API key."
+  },
+  "googleBooksKeyRemove": "Remove key",
+  "@googleBooksKeyRemove": {
+    "description": "Button clearing the stored Google Books API key."
+  },
+  "googleBooksKeyPromptTitle": "Add a Google Books API key?",
+  "@googleBooksKeyPromptTitle": {
+    "description": "Title of the dialog suggesting a Google Books key after an ISBN lookup found nothing."
+  },
+  "googleBooksKeyPromptMessage": "No book was found for this ISBN. A free Google Books API key lets MediaVore look up books that Open Library does not know.",
+  "@googleBooksKeyPromptMessage": {
+    "description": "Message of the dialog suggesting a Google Books key."
+  },
+  "googleBooksKeyPromptDismiss": "Don't ask me again",
+  "@googleBooksKeyPromptDismiss": {
+    "description": "Checkbox of the Google Books key dialog hiding it forever once checked."
+  },
+  "googleBooksKeyPromptNotNow": "Not now",
+  "@googleBooksKeyPromptNotNow": {
+    "description": "Action closing the Google Books key dialog without adding a key."
+  },
+  "googleBooksKeyPromptAddKey": "Add a key",
+  "@googleBooksKeyPromptAddKey": {
+    "description": "Action of the Google Books key dialog opening the key page."
+  },
+  "googleBooksQuotaExceeded": "The Google Books lookup quota is used up. Try again in a few minutes.",
+  "@googleBooksQuotaExceeded": {
+    "description": "Message when the Google Books API quota is exhausted during an ISBN lookup."
+  },
+  "googleBooksInvalidApiKey": "Your Google Books API key was rejected. Check it in your settings and try again.",
+  "@googleBooksInvalidApiKey": {
+    "description": "Message when the Google Books API rejects the stored key during an ISBN lookup."
   },
   "homeUpdateBookPage": "Update the page of {title}",
   "@homeUpdateBookPage": {

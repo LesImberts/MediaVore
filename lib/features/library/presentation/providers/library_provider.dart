@@ -417,6 +417,15 @@ class LibraryProvider with ChangeNotifier implements ListPreviewSource {
     );
   }
 
+  /// Number of entries in [listName] that are not shared: manually added
+  /// media (`id <= 0`) are local-only and dropped from the share link (#567).
+  int manualEntryCountForList(String listName) {
+    final entries = _listEntries[listName] ?? [];
+    return ListShareCodec.countUnshareable(
+      ListShareCodec.parseEntries(entries),
+    );
+  }
+
   String getCustomSchemeShareLinkForList(String listName) {
     final entries = _listEntries[listName] ?? [];
     if (entries.isEmpty) return '';

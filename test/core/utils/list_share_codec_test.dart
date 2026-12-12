@@ -193,6 +193,96 @@ void main() {
       expect(ListShareCodec.parse('not a valid url'), isNull);
     });
 
+    group('manual media', () {
+      List<SharedMediaEntry> tmdbEntries(int count) => [
+        for (var i = 1; i <= count; i++) SharedMediaEntry(i, MediaType.movie),
+      ];
+
+      test('150 TMDB + 10 manual entries share a single undivided URL carrying '
+          'only the 150 TMDB entries', () {
+        final entries = [
+          ...tmdbEntries(150),
+          for (var i = 1; i <= 10; i++) SharedMediaEntry(-i, MediaType.tv),
+        ];
+
+        final urls = ListShareCodec.createTogetherUrls(
+          name: 'Mixed',
+          entries: entries,
+        );
+
+        // Manual entries are filtered before chunking: one URL, no part.
+        expect(urls, hasLength(1));
+        expect(urls.single, isNot(contains('part=')));
+        final payload = ListShareCodec.parse(urls.single);
+        expect(payload, isNotNull);
+        expect(payload!.name, 'Mixed');
+        expect(payload.entries.length, 150);
+        expect(
+          payload.entries.map((e) => e.id),
+          List.generate(150, (i) => i + 1),
+        );
+        expect(payload.entries.any((e) => e.id < 0), isFalse);
+      });
+
+      test('151 TMDB + manual entries chunk into two non-empty parts whose '
+          'union is the TMDB set', () {
+        final entries = [
+          ...tmdbEntries(151),
+          const SharedMediaEntry(-1, MediaType.movie),
+        ];
+
+        final urls = ListShareCodec.createTogetherUrls(entries: entries);
+
+        expect(urls, hasLength(2));
+        expect(urls[0], contains('part=1/2'));
+        expect(urls[1], contains('part=2/2'));
+
+        final union = <SharedMediaEntry>[];
+        for (final url in urls) {
+          final payload = ListShareCodec.parse(url);
+          expect(payload, isNotNull);
+          // Chunking happens on the filtered list: no empty part.
+          expect(payload!.entries, isNotEmpty);
+          union.addAll(payload.entries);
+        }
+        expect(union.length, 151);
+        expect(
+          union.map((e) => e.id),
+          unorderedEquals(List.generate(151, (i) => i + 1)),
+        );
+        expect(union.any((e) => e.id < 0), isFalse);
+      });
+
+      test('only manual entries produce the single base URL', () {
+        final urls = ListShareCodec.createTogetherUrls(
+          name: 'Local only',
+          entries: const [
+            SharedMediaEntry(-1, MediaType.movie),
+            SharedMediaEntry(-2, MediaType.tv),
+          ],
+        );
+
+        expect(urls, hasLength(1));
+        expect(urls.single, 'mediavore://together?v=2&name=Local%20only');
+        expect(urls.single, isNot(contains('d=')));
+      });
+
+      test('countUnshareable counts the entries isShareable rejects', () {
+        const entries = [
+          SharedMediaEntry(1, MediaType.movie),
+          SharedMediaEntry(-5, MediaType.movie),
+          SharedMediaEntry(201, MediaType.tv),
+          SharedMediaEntry(0, MediaType.tv),
+        ];
+        expect(ListShareCodec.isShareable(entries[0]), isTrue);
+        expect(ListShareCodec.isShareable(entries[1]), isFalse);
+        expect(ListShareCodec.isShareable(entries[3]), isFalse);
+        expect(ListShareCodec.countUnshareable(entries), 2);
+        expect(ListShareCodec.countUnshareable(entries.take(1)), 0);
+        expect(ListShareCodec.countUnshareable(const []), 0);
+      });
+    });
+
     group('book work ids', () {
       test('encodeV2/decodeV2Payload round trip with book work ids', () {
         const entries = [

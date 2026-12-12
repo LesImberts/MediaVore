@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:mediavore/core/di/locator_lookup.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
+import 'package:mediavore/core/security/google_books_key_store.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/features/achievements/domain/entities/achievement.dart';
 import 'package:mediavore/features/achievements/presentation/pages/achievements_page.dart';
@@ -11,6 +13,7 @@ import 'package:mediavore/features/books/presentation/providers/book_library_pro
 import 'package:mediavore/features/media_details/presentation/pages/media_stats_page.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
 import 'package:mediavore/features/settings/presentation/pages/data_cache_settings_page.dart';
+import 'package:mediavore/features/settings/presentation/pages/google_books_key_page.dart';
 import 'package:mediavore/features/settings/presentation/pages/settings_page.dart';
 import 'package:mediavore/features/settings/presentation/pages/tmdb_credential_page.dart';
 import 'package:mediavore/features/settings/presentation/providers/settings_provider.dart';
@@ -58,8 +61,9 @@ List<Achievement> selectPreviewAchievements(List<Achievement> all) {
   return preview;
 }
 
-/// Formats the TMDB API key to reveal only the last 4 characters.
-String formatMaskedTmdbKey(String key) {
+/// Formats a credential key (TMDB API key, Google Books key) to reveal only
+/// the last 4 characters.
+String formatMaskedKey(String key) {
   if (key.isEmpty) return '';
   final last4 = key.length > 4 ? key.substring(key.length - 4) : key;
   return '••••$last4';
@@ -67,7 +71,10 @@ String formatMaskedTmdbKey(String key) {
 
 /// "Moi" (Profile) tab: key figures, achievement preview, and settings shortcuts.
 class ProfilePage extends StatelessWidget {
-  const ProfilePage({super.key});
+  /// Overridable for tests; defaults to the registered [GoogleBooksKeyStore].
+  final GoogleBooksKeyStore? googleBooksKeyStore;
+
+  const ProfilePage({super.key, this.googleBooksKeyStore});
 
   @override
   Widget build(BuildContext context) {
@@ -227,7 +234,7 @@ class ProfilePage extends StatelessWidget {
             subtitle: Text(
               settingsProvider.tmdbApiKey.isEmpty
                   ? l10n.settingsNotSet
-                  : formatMaskedTmdbKey(settingsProvider.tmdbApiKey),
+                  : formatMaskedKey(settingsProvider.tmdbApiKey),
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
@@ -236,6 +243,7 @@ class ProfilePage extends StatelessWidget {
               ),
             ),
           ),
+          _GoogleBooksKeyTile(keyStore: googleBooksKeyStore),
           ListTile(
             key: const Key('profile_storage'),
             leading: const Icon(Icons.storage_outlined),
@@ -250,6 +258,58 @@ class ProfilePage extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Profile tile opening the Google Books key page; reloads the masked value
+/// shown in the subtitle when the key changes. Kept stateful so [ProfilePage]
+/// stays a [StatelessWidget].
+class _GoogleBooksKeyTile extends StatefulWidget {
+  const _GoogleBooksKeyTile({this.keyStore});
+
+  final GoogleBooksKeyStore? keyStore;
+
+  @override
+  State<_GoogleBooksKeyTile> createState() => _GoogleBooksKeyTileState();
+}
+
+class _GoogleBooksKeyTileState extends State<_GoogleBooksKeyTile> {
+  GoogleBooksKeyStore? _keyStore;
+  String _key = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _keyStore = widget.keyStore ?? locateOrNull<GoogleBooksKeyStore>();
+    _key = _keyStore?.value ?? '';
+  }
+
+  Future<void> _open() async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => GoogleBooksKeyPage(keyStore: widget.keyStore),
+      ),
+    );
+    if (!mounted || changed != true) return;
+    setState(() {
+      _keyStore = widget.keyStore ?? locateOrNull<GoogleBooksKeyStore>();
+      _key = _keyStore?.value ?? '';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return ListTile(
+      key: const Key('profile_google_books_credential'),
+      leading: const Icon(Icons.key_outlined),
+      title: Text(l10n.settingsGoogleBooksCredential),
+      subtitle: Text(
+        _key.isEmpty ? l10n.settingsNotSet : formatMaskedKey(_key),
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: _open,
     );
   }
 }

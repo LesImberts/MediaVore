@@ -168,6 +168,7 @@ void main() {
           originCountries: any(named: 'originCountries'),
           sourceUrl: any(named: 'sourceUrl'),
           sourceProvider: any(named: 'sourceProvider'),
+          episodes: any(named: 'episodes'),
         ),
       ).thenAnswer((_) async => created);
 
@@ -189,6 +190,7 @@ void main() {
           originCountries: any(named: 'originCountries'),
           sourceUrl: any(named: 'sourceUrl'),
           sourceProvider: captureAny(named: 'sourceProvider'),
+          episodes: any(named: 'episodes'),
         ),
       ).captured;
       expect(create.single, 'youtube');

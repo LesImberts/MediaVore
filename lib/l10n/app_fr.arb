@@ -74,6 +74,7 @@
   "settingsStorage": "Stockage et données",
   "settingsStorageSubtitle": "Gérer le cache, les exports et la base de l'historique.",
   "settingsTmdbCredential": "Identifiant d'API TMDB",
+  "settingsGoogleBooksCredential": "Identifiant d'API Google Books",
   "settingsNotSet": "Non défini",
   "settingsSectionAbout": "À propos",
   "settingsAboutDescription": "Une application simple de suivi de films et séries, basée sur TMDB.",
@@ -736,6 +737,7 @@
   "togetherYouHost": "Moi (Hôte)",
   "togetherFriendName": "Ami",
   "togetherItemsCount": "{count, plural, =0{0 titre} =1{1 titre} other{{count} titres}}",
+  "manualMediaNotShared": "{count, plural, =1{1 média ajouté à la main n'est pas partagé} other{{count} médias ajoutés à la main ne sont pas partagés}}",
   "togetherScanPrompt": "Scannez au moins un ami pour continuer",
   "togetherSeeCommonTitles": "Voir les titres en commun",
   "togetherCommonCount": "{count, plural, =0{Aucun titre en commun} =1{1 titre en commun} other{{count} en commun}}",
@@ -839,6 +841,59 @@
   "manualMediaSourceUrlLabel": "Lien d'origine (URL)",
   "manualMediaSave": "Enregistrer",
   "manualMediaSaveError": "Impossible d'enregistrer ce média. Réessayez.",
+  "manualMediaEpisodeLinksTitle": "Ajouter les épisodes depuis des liens",
+  "manualMediaEpisodeLinksHint": "Collez un lien de vidéo par ligne — chaque lien devient un épisode de la saison 1. YouTube, Vimeo, Dailymotion et la plupart des pages web fonctionnent.",
+  "manualMediaEpisodeLinksLabel": "Liens des vidéos (un par ligne)",
+  "manualMediaEpisodeLinksAdd": "Ajouter les épisodes",
+  "manualMediaEpisodeLinksProgress": "{done} / {total}",
+  "@manualMediaEpisodeLinksProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "manualMediaEpisodeLinksTooMany": "Seuls les {count} premiers liens sont traités.",
+  "@manualMediaEpisodeLinksTooMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "manualMediaEpisodeLinksAdded": "{count, plural, =0{Aucun épisode ajouté} =1{1 épisode ajouté} other{{count} épisodes ajoutés}}",
+  "@manualMediaEpisodeLinksAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "manualMediaEpisodeLinksAddedPartial": "{count, plural, =0{Aucun épisode ajouté} =1{1 épisode ajouté} other{{count} épisodes ajoutés}}, {missing, plural, =1{1 sans information} other{{missing} sans information}}",
+  "@manualMediaEpisodeLinksAddedPartial": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "missing": {
+        "type": "int"
+      }
+    }
+  },
+  "manualMediaEpisodeLinksError": "Impossible d'ajouter les épisodes. Réessayez.",
+  "manualMediaEpisodeRemove": "Supprimer l'épisode",
+  "manualMediaEpisodeRemoveAll": "Tout supprimer",
+  "manualMediaOneSeasonLine": "{count, plural, =1{1 saison · 1 épisode} other{1 saison · {count} épisodes}}",
+  "@manualMediaOneSeasonLine": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "bookStatusToRead": "À lire",
   "bookStatusReading": "En cours",
   "bookStatusRead": "Lu",
@@ -903,6 +958,18 @@
   "manualBookLinkNoMetadata": "Aucune information de livre sur cette page, remplissez le formulaire à la main",
   "manualBookLinkNetworkError": "Impossible de récupérer ce lien. Vérifiez votre connexion et réessayez.",
   "manualBookLinkFilled": "Formulaire rempli à partir du lien",
+  "googleBooksKeyExplanation": "Lorsqu'un livre n'est pas trouvé par ISBN sur Open Library, MediaVore peut le rechercher sur Google Books avec une clé d'API gratuite. Votre clé est stockée de façon sécurisée sur cet appareil.",
+  "googleBooksKeyOpen": "Obtenir une clé d'API Google Books",
+  "googleBooksKeyHint": "Collez votre clé d'API Google Books",
+  "googleBooksKeySaved": "Clé Google Books enregistrée.",
+  "googleBooksKeyRemove": "Supprimer la clé",
+  "googleBooksKeyPromptTitle": "Ajouter une clé d'API Google Books ?",
+  "googleBooksKeyPromptMessage": "Aucun livre trouvé pour cet ISBN. Une clé d'API Google Books gratuite permet à MediaVore de rechercher les livres qu'Open Library ne connaît pas.",
+  "googleBooksKeyPromptDismiss": "Ne plus me demander",
+  "googleBooksKeyPromptNotNow": "Plus tard",
+  "googleBooksKeyPromptAddKey": "Ajouter une clé",
+  "googleBooksQuotaExceeded": "Le quota de recherche Google Books est épuisé. Réessayez dans quelques minutes.",
+  "googleBooksInvalidApiKey": "Votre clé d'API Google Books a été refusée. Vérifiez-la dans vos paramètres et réessayez.",
   "homeUpdateBookPage": "Mettre à jour la page de « {title} »",
   "bookListRead": "Lus",
   "bookListSortAuthor": "Auteur",

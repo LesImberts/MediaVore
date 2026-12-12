@@ -291,6 +291,37 @@ class ExportEnvelope {
       _addCsv(archive, 'manualmedia.csv', manualRows);
     }
 
+    // manualepisodes.csv
+    final episodeRows = <List<dynamic>>[
+      [
+        'localId',
+        'episodeNumber',
+        'title',
+        'sourceUrl',
+        'runtime',
+        'releaseDate',
+        'thumbnailUrl',
+      ],
+    ];
+    var hasEpisodes = false;
+    for (final m in manualMedia) {
+      final episodes = m.episodes;
+      if (episodes == null || episodes.isEmpty) continue;
+      hasEpisodes = true;
+      for (final e in episodes) {
+        episodeRows.add([
+          m.localId,
+          e.episodeNumber,
+          _text(e.title ?? ''),
+          _text(e.sourceUrl ?? ''),
+          e.runtime?.toString() ?? '',
+          _text(e.releaseDate ?? ''),
+          _text(e.thumbnailUrl ?? ''),
+        ]);
+      }
+    }
+    if (hasEpisodes) _addCsv(archive, 'manualepisodes.csv', episodeRows);
+
     // books.csv
     if (books.isNotEmpty) {
       final bookRows = <List<dynamic>>[_bookColumns];
@@ -630,6 +661,65 @@ class ExportEnvelope {
       );
     }
 
+    // manualepisodes.csv: attach rows to their series, sorted by episode
+    // number. Orphan rows (no matching manualmedia.csv row) are skipped with a
+    // warning, like the other readers.
+    final episodeListByLocalId = <int, List<ManualEpisodeModel>>{};
+    final manualByLocalId = {for (final m in manualMedia) m.localId: m};
+    for (final r in _RowReader.rowsOf('manualepisodes.csv', tables, warnings)) {
+      final localId = r.optInt('localId');
+      final episodeNumber = r.optInt('episodeNumber');
+      if (localId == null || episodeNumber == null || episodeNumber < 1) {
+        r.warn('invalid localId or episodeNumber');
+        continue;
+      }
+      if (!manualByLocalId.containsKey(localId)) {
+        r.warn('no manual media with localId $localId');
+        continue;
+      }
+      (episodeListByLocalId[localId] ??= <ManualEpisodeModel>[]).add(
+        ManualEpisodeModel(
+          episodeNumber: episodeNumber,
+          title: r.optText('title'),
+          sourceUrl: r.optText('sourceUrl'),
+          runtime: r.optInt('runtime'),
+          releaseDate: r.optText('releaseDate'),
+          thumbnailUrl: r.optText('thumbnailUrl'),
+        ),
+      );
+    }
+    final manualMediaWithEpisodes = <ManualMediaModel>[];
+    for (final m in manualMedia) {
+      final episodes = episodeListByLocalId[m.localId];
+      if (episodes == null || episodes.isEmpty) {
+        manualMediaWithEpisodes.add(m);
+        continue;
+      }
+      episodes.sort(
+        (a, b) => (a.episodeNumber ?? 0).compareTo(b.episodeNumber ?? 0),
+      );
+      manualMediaWithEpisodes.add(
+        ManualMediaModel(
+          localId: m.localId,
+          kind: m.kind,
+          title: m.title,
+          originalTitle: m.originalTitle,
+          overview: m.overview,
+          releaseDate: m.releaseDate,
+          runtime: m.runtime,
+          seasons: m.seasons,
+          posterPath: m.posterPath,
+          genres: m.genres,
+          originCountries: m.originCountries,
+          sourceUrl: m.sourceUrl,
+          sourceProvider: m.sourceProvider,
+          episodes: episodes,
+          createdAt: m.createdAt,
+          updatedAt: m.updatedAt,
+        ),
+      );
+    }
+
     final books = <BookModel>[];
     for (final r in _RowReader.rowsOf('books.csv', tables, warnings)) {
       final book = _parseBook(r, exportedAt);
@@ -666,7 +756,7 @@ class ExportEnvelope {
       lists: lists,
       optOuts: optOuts,
       rewatchStarts: rewatchStarts,
-      manualMedia: manualMedia,
+      manualMedia: manualMediaWithEpisodes,
       books: books,
       bookReads: bookReads,
       warnings: warnings,
@@ -740,6 +830,7 @@ class ExportEnvelope {
     'optouts.csv',
     'rewatch.csv',
     'manualmedia.csv',
+    'manualepisodes.csv',
     'books.csv',
     'book_reads.csv',
   };

@@ -190,6 +190,31 @@ class MediaDetailsService {
   ) async {
     if (tvId < 0) {
       final manual = await manualMediaDataSource?.getByLocalId(tvId);
+      final episodes = manual?.episodes;
+      // A manual series built from links: season 1 episodes carry their own
+      // metadata (title, runtime, date, openable source link).
+      if (manual != null &&
+          episodes != null &&
+          episodes.isNotEmpty &&
+          seasonNumber == 1) {
+        return <String, dynamic>{
+          'season_number': seasonNumber,
+          'episodes': [
+            for (final ep in episodes)
+              <String, dynamic>{
+                'episode_number': ep.episodeNumber,
+                'season_number': seasonNumber,
+                if (ep.title != null) 'name': ep.title,
+                if (ep.runtime != null)
+                  'runtime': ep.runtime
+                else if (manual.runtime != null)
+                  'runtime': manual.runtime,
+                if (ep.releaseDate != null) 'air_date': ep.releaseDate,
+                if (ep.sourceUrl != null) 'source_url': ep.sourceUrl,
+              },
+          ],
+        };
+      }
       final seasons = manual?.seasons;
       if (manual == null ||
           seasons == null ||

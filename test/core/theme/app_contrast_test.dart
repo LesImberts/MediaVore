@@ -158,6 +158,24 @@ void main() {
         });
       });
 
+      test('should keep primary readable as text and as a selected icon', () {
+        // The accent is used as text (e.g. TextButton) on pages.
+        expectContrast(palette.primary, palette.bg, _aaText, 'primary/bg');
+        expectContrast(
+          palette.primary,
+          palette.surface,
+          _aaText,
+          'primary/surface',
+        );
+        // The accent of the selected tab on its pill (3:1 non-text).
+        expectContrast(
+          palette.primary,
+          palette.surface2,
+          _aaNonText,
+          'primary/surface2',
+        );
+      });
+
       test('should keep the roles of legacy screens readable', () {
         final colors = palette.toExtension();
         expectContrast(colors.badgeText, colors.badgeBg, _aaText, 'badge');

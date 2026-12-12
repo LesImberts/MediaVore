@@ -59,6 +59,7 @@ class ManualMediaLocalDataSource {
     List<String>? originCountries,
     String? sourceUrl,
     String? sourceProvider,
+    List<ManualEpisode>? episodes,
   }) async {
     final localId = await allocateNextId();
     final now = DateTime.now();
@@ -76,6 +77,9 @@ class ManualMediaLocalDataSource {
       originCountries: originCountries,
       sourceUrl: sourceUrl,
       sourceProvider: sourceProvider,
+      episodes: episodes
+          ?.map(ManualEpisodeModel.fromEntity)
+          .toList(growable: false),
       createdAt: now,
       updatedAt: now,
     );
@@ -106,6 +110,9 @@ class ManualMediaLocalDataSource {
       originCountries: entity.originCountries,
       sourceUrl: entity.sourceUrl,
       sourceProvider: entity.sourceProvider,
+      episodes: entity.episodes
+          ?.map(ManualEpisodeModel.fromEntity)
+          .toList(growable: false),
       createdAt: existing?.createdAt ?? entity.createdAt,
       updatedAt: now,
     );

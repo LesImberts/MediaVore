@@ -9,16 +9,19 @@ import 'package:mediavore/core/domain/entities/person_summary.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
 import 'package:mediavore/core/l10n/app_language.dart';
 import 'package:mediavore/core/l10n/locale_service.dart';
+import 'package:mediavore/core/security/google_books_key_store.dart';
 import 'package:mediavore/core/security/tmdb_credential_store.dart';
 import 'package:mediavore/features/achievements/domain/repositories/achievement_repository.dart';
 import 'package:mediavore/features/achievements/presentation/providers/achievement_provider.dart';
 import 'package:mediavore/features/books/data/datasources/adaptation_cache.dart';
 import 'package:mediavore/features/books/data/datasources/book_link_resolver.dart';
 import 'package:mediavore/features/books/data/datasources/book_local_data_source.dart';
+import 'package:mediavore/features/books/data/datasources/google_books_data_source.dart';
 import 'package:mediavore/features/books/data/datasources/wikidata_data_source.dart';
 import 'package:mediavore/features/books/domain/repositories/adaptation_repository.dart';
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
 import 'package:mediavore/features/books/domain/repositories/book_repository.dart';
+import 'package:mediavore/features/media_details/data/datasources/manual_media_local_data_source.dart';
 import 'package:mediavore/features/media_details/data/datasources/media_list_local_data_source.dart';
 import 'package:mediavore/features/media_details/data/datasources/video_link_resolver.dart';
 import 'package:mediavore/features/media_details/data/models/swipe_decision_model.dart';
@@ -30,6 +33,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 class MockDio extends Mock implements Dio {}
 
 class MockVideoLinkResolver extends Mock implements VideoLinkResolver {}
+
+class MockManualMediaLocalDataSource extends Mock
+    implements ManualMediaLocalDataSource {}
 
 class MockMediaRepository extends Mock implements MediaRepository {
   final Map<int, DateTime> _rewatchStarts = {};
@@ -376,6 +382,8 @@ class MockBookLinkResolver extends Mock implements BookLinkResolver {}
 
 class MockBookLibraryRepository extends Mock implements BookLibraryRepository {}
 
+class MockGoogleBooksDataSource extends Mock implements GoogleBooksDataSource {}
+
 class MockBookLocalDataSource extends Mock implements BookLocalDataSource {}
 
 class MockWikidataDataSource extends Mock implements WikidataDataSource {}
@@ -395,6 +403,22 @@ class FakeTmdbCredentialStore extends Fake implements TmdbCredentialStore {
 
   @override
   Future<void> save(String value) async => _credential = value.trim();
+}
+
+/// In-memory stand-in for [GoogleBooksKeyStore].
+class FakeGoogleBooksKeyStore extends Fake implements GoogleBooksKeyStore {
+  FakeGoogleBooksKeyStore([this._key = '']);
+
+  String _key;
+
+  @override
+  String get value => _key;
+
+  @override
+  bool get hasValue => _key.trim().isNotEmpty;
+
+  @override
+  Future<void> save(String value) async => _key = value.trim();
 }
 
 /// [LocaleService] stand-in exposing a fixed TMDB language and app language.

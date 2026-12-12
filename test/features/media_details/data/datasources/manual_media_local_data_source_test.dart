@@ -84,5 +84,60 @@ void main() {
       expect(item.seasons?.length, 2);
       expect(item.seasons?[1].episodeCount, 6);
     });
+
+    test('should persist episodes of a video series through create, update '
+        'and fetch', () async {
+      const episodes = [
+        ManualEpisode(
+          episodeNumber: 1,
+          title: 'First',
+          sourceUrl: 'https://a.b/1',
+        ),
+        ManualEpisode(
+          episodeNumber: 2,
+          title: 'Second',
+          sourceUrl: 'https://a.b/2',
+        ),
+      ];
+      final created = await dataSource.createManualMedia(
+        kind: ManualMediaKind.videoSeries,
+        title: 'Playlist',
+        seasons: const [2],
+        episodes: episodes,
+      );
+      expect(created.episodes, episodes);
+
+      final fetched = await dataSource.getByLocalId(created.localId);
+      expect(fetched?.episodes, episodes);
+
+      final updated = await dataSource.updateManualMedia(
+        created.copyWith(
+          episodes: () => const [
+            ManualEpisode(
+              episodeNumber: 1,
+              title: 'First Alone',
+              sourceUrl: 'https://a.b/1',
+            ),
+          ],
+        ),
+      );
+      expect(updated.episodes, const [
+        ManualEpisode(
+          episodeNumber: 1,
+          title: 'First Alone',
+          sourceUrl: 'https://a.b/1',
+        ),
+      ]);
+      final refetched = await dataSource.getByLocalId(created.localId);
+      expect(refetched?.episodes, updated.episodes);
+    });
+
+    test('should save episodes: null for non-video-series kinds', () async {
+      final created = await dataSource.createManualMedia(
+        kind: ManualMediaKind.movie,
+        title: 'A Film',
+      );
+      expect(created.episodes, isNull);
+    });
   });
 }

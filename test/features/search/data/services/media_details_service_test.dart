@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mediavore/core/domain/entities/manual_media.dart';
 import 'package:mediavore/core/domain/entities/media_details.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/features/search/data/datasources/media_remote_data_source.dart';
@@ -238,6 +239,162 @@ void main() {
         expect(await service.getSeasonDetails(2, 1), {'episodes': 'late'});
       },
     );
+  });
+
+  group('getSeasonDetails (manual media)', () {
+    late MockManualMediaLocalDataSource manualDs;
+
+    setUp(() {
+      manualDs = MockManualMediaLocalDataSource();
+      service = MediaDetailsService(
+        remoteDataSource: remote,
+        cache: cache,
+        manualMediaDataSource: manualDs,
+      );
+    });
+
+    test('should return empty episodes when no manual media matches', () async {
+      when(() => manualDs.getByLocalId(-5)).thenAnswer((_) async => null);
+
+      final result = await service.getSeasonDetails(-5, 1);
+      expect(result['season_number'], 1);
+      expect(result['episodes'], isEmpty);
+      verifyNever(() => remote.getSeasonDetails(any(), any()));
+    });
+
+    test(
+      'should return empty episodes for a manual series without seasons',
+      () async {
+        final manual = ManualMedia(
+          localId: -6,
+          kind: ManualMediaKind.tv,
+          title: 'No seasons',
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+        );
+        when(() => manualDs.getByLocalId(-6)).thenAnswer((_) async => manual);
+
+        final result = await service.getSeasonDetails(-6, 1);
+        expect(result['season_number'], 1);
+        expect(result['episodes'], isEmpty);
+        verifyNever(() => remote.getSeasonDetails(any(), any()));
+      },
+    );
+
+    test(
+      'should build episodes from the seasons list without episodes',
+      () async {
+        final manual = ManualMedia(
+          localId: -7,
+          kind: ManualMediaKind.tv,
+          title: 'Web Series',
+          seasons: const [5, 8],
+          runtime: 30,
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+        );
+        when(() => manualDs.getByLocalId(-7)).thenAnswer((_) async => manual);
+
+        final first = await service.getSeasonDetails(-7, 1);
+        final firstEpisodes = first['episodes'] as List<dynamic>;
+        expect(firstEpisodes, hasLength(5));
+        final firstEpisode = Map<String, dynamic>.from(firstEpisodes[0] as Map);
+        expect(firstEpisode['episode_number'], 1);
+        expect(firstEpisode['runtime'], 30);
+        expect(firstEpisode.containsKey('source_url'), isFalse);
+
+        final second = await service.getSeasonDetails(-7, 2);
+        expect(second['episodes'], hasLength(8));
+        expect(second['season_number'], 2);
+        verifyNever(() => remote.getSeasonDetails(any(), any()));
+      },
+    );
+
+    test(
+      'should return empty episodes for an out-of-range season number',
+      () async {
+        final manual = ManualMedia(
+          localId: -8,
+          kind: ManualMediaKind.tv,
+          title: 'Web Series',
+          seasons: const [3],
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+        );
+        when(() => manualDs.getByLocalId(-8)).thenAnswer((_) async => manual);
+
+        final result = await service.getSeasonDetails(-8, 2);
+        expect(result['episodes'], isEmpty);
+        verifyNever(() => remote.getSeasonDetails(any(), any()));
+      },
+    );
+
+    test(
+      'should surface episode links of a video series in season 1',
+      () async {
+        final manual = ManualMedia(
+          localId: -9,
+          kind: ManualMediaKind.videoSeries,
+          title: 'Playlist',
+          runtime: 20,
+          episodes: const [
+            ManualEpisode(
+              episodeNumber: 1,
+              title: 'First',
+              sourceUrl: 'https://a.b/1',
+              runtime: 10,
+              releaseDate: '2024-01-01',
+            ),
+            ManualEpisode(episodeNumber: 2, sourceUrl: 'https://a.b/2'),
+          ],
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+        );
+        when(() => manualDs.getByLocalId(-9)).thenAnswer((_) async => manual);
+
+        final result = await service.getSeasonDetails(-9, 1);
+        final episodes = result['episodes'] as List<dynamic>;
+        expect(episodes, hasLength(2));
+        final first = Map<String, dynamic>.from(episodes[0] as Map);
+        expect(first['episode_number'], 1);
+        expect(first['season_number'], 1);
+        expect(first['name'], 'First');
+        expect(first['runtime'], 10);
+        expect(first['air_date'], '2024-01-01');
+        expect(first['source_url'], 'https://a.b/1');
+        // Episode 2 has no metadata: runtime falls back to the series runtime.
+        final second = Map<String, dynamic>.from(episodes[1] as Map);
+        expect(second['name'], isNull);
+        expect(second['runtime'], 20);
+        expect(second['source_url'], 'https://a.b/2');
+        verifyNever(() => remote.getSeasonDetails(any(), any()));
+      },
+    );
+
+    test('should not expose episode links outside season 1', () async {
+      final manual = ManualMedia(
+        localId: -10,
+        kind: ManualMediaKind.videoSeries,
+        title: 'Playlist',
+        seasons: const [2, 3],
+        episodes: const [
+          ManualEpisode(episodeNumber: 1, sourceUrl: 'https://a.b/1'),
+          ManualEpisode(episodeNumber: 2, sourceUrl: 'https://a.b/2'),
+        ],
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+      );
+      when(() => manualDs.getByLocalId(-10)).thenAnswer((_) async => manual);
+
+      // Season 2 falls back to the classical generation from the seasons list
+      // (3 episodes), never surfacing the pasted source URLs.
+      final result = await service.getSeasonDetails(-10, 2);
+      final episodes = result['episodes'] as List<dynamic>;
+      expect(episodes, hasLength(3));
+      final first = Map<String, dynamic>.from(episodes[0] as Map);
+      expect(first.containsKey('source_url'), isFalse);
+      verifyNever(() => remote.getSeasonDetails(any(), any()));
+    });
   });
 
   group('getSeasonDetails (ongoing series TTL)', () {

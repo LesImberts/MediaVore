@@ -1,5 +1,7 @@
 import 'package:injectable/injectable.dart';
+import 'package:mediavore/core/error/exceptions.dart';
 import 'package:mediavore/features/books/data/datasources/book_remote_data_source.dart';
+import 'package:mediavore/features/books/data/datasources/google_books_data_source.dart';
 import 'package:mediavore/features/books/domain/entities/book.dart';
 import 'package:mediavore/features/books/domain/entities/book_author.dart';
 import 'package:mediavore/features/books/domain/repositories/book_repository.dart';
@@ -8,12 +10,50 @@ import 'package:mediavore/features/books/domain/repositories/book_repository.dar
 @LazySingleton(as: BookRepository)
 class BookRepositoryImpl implements BookRepository {
   final BookRemoteDataSource remoteDataSource;
+  final GoogleBooksDataSource googleBooksDataSource;
 
-  BookRepositoryImpl({required this.remoteDataSource});
+  BookRepositoryImpl({
+    required this.remoteDataSource,
+    required this.googleBooksDataSource,
+  });
 
   @override
-  Future<Book?> fetchBookByIsbn(String isbn) =>
-      remoteDataSource.fetchBookByIsbn(isbn);
+  Future<Book?> fetchBookByIsbn(String isbn) async {
+    Book? openLibrary;
+    AppException? olError;
+    StackTrace? olStackTrace;
+    try {
+      openLibrary = await remoteDataSource.fetchBookByIsbn(isbn);
+    } on AppException catch (e, st) {
+      // Open Library failed; the Google Books fallback may still answer.
+      olError = e;
+      olStackTrace = st;
+    }
+    if (openLibrary != null && openLibrary.title.trim().isNotEmpty) {
+      return openLibrary;
+    }
+
+    final Book? googleBook;
+    try {
+      googleBook = await googleBooksDataSource.fetchBookByIsbn(isbn);
+    } on AppException catch (e) {
+      // Open Library failed too: keep its error unless Google explicitly
+      // blames quota or the API key (those deserve their own message). A
+      // network failure must not look like "not found".
+      if (olError != null &&
+          e is! QuotaExceededException &&
+          e is! InvalidApiKeyException) {
+        Error.throwWithStackTrace(olError, olStackTrace!);
+      }
+      rethrow;
+    }
+    // Open Library failed and Google Books has nothing either: report the
+    // Open Library error rather than pretending the ISBN was not found.
+    if (googleBook == null && olError != null) {
+      Error.throwWithStackTrace(olError, olStackTrace!);
+    }
+    return googleBook;
+  }
 
   @override
   Future<Book?> fetchBookByWorkKey(String workKey) =>

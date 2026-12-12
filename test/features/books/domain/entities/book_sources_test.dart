@@ -18,6 +18,15 @@ void main() {
       expect(BookSources.keyOf(book), (BookSources.isbn, '9780441172719'));
     });
 
+    test('should prefer the Google Books id over the ISBN', () {
+      const book = Book(
+        title: 'Dune',
+        googleBooksId: 'zyTCAlFPjgYC',
+        isbn: '0441172717',
+      );
+      expect(BookSources.keyOf(book), (BookSources.google, 'zyTCAlFPjgYC'));
+    });
+
     test('should return null without key nor valid ISBN', () {
       expect(BookSources.keyOf(const Book(title: 'x', isbn: '123')), isNull);
     });

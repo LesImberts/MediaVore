@@ -32,9 +32,11 @@ enum AppPaletteId {
 
 /// Design tokens of the "ink on paper" design.
 ///
-/// A palette only changes the surfaces ([bg], [surface], [surface2],
-/// [border]); every other token depends on the brightness alone. Values come
-/// from the design prototype and must not drift from it.
+/// A palette changes the surfaces ([bg], [surface], [surface2], [border]).
+/// Legacy palettes also carry their v1.3 accent as [primary] (with its
+/// [onPrimary]) and, for a few, their [text] and [text2] colors; every other
+/// token depends on the brightness alone. Core values come from the design
+/// prototype and legacy values from v1.3: neither may drift.
 @immutable
 class AppPalette {
   const AppPalette._light({
@@ -43,11 +45,15 @@ class AppPalette {
     required this.surface,
     required this.surface2,
     required this.border,
+    Color? primary,
+    Color? onPrimary,
+    Color? text,
+    Color? text2,
   }) : brightness = Brightness.light,
-       text = const Color(0xFF1B1A17),
-       text2 = const Color(0xFF5C584F),
-       primary = const Color(0xFF1B1A17),
-       onPrimary = const Color(0xFFFFFFFF),
+       text = text ?? const Color(0xFF1B1A17),
+       text2 = text2 ?? const Color(0xFF5C584F),
+       primary = primary ?? text ?? const Color(0xFF1B1A17),
+       onPrimary = onPrimary ?? const Color(0xFFFFFFFF),
        movie = const Color(0xFFB23A0A),
        movieBg = const Color(0xFFFBE7DC),
        series = const Color(0xFF1D4ED8),
@@ -70,11 +76,15 @@ class AppPalette {
     required this.surface,
     required this.surface2,
     required this.border,
+    Color? primary,
+    Color? onPrimary,
+    Color? text,
+    Color? text2,
   }) : brightness = Brightness.dark,
-       text = const Color(0xFFF3F0EA),
-       text2 = const Color(0xFFABA59A),
-       primary = const Color(0xFFF3F0EA),
-       onPrimary = const Color(0xFF121110),
+       text = text ?? const Color(0xFFF3F0EA),
+       text2 = text2 ?? const Color(0xFFABA59A),
+       primary = primary ?? text ?? const Color(0xFFF3F0EA),
+       onPrimary = onPrimary ?? const Color(0xFF121110),
        movie = const Color(0xFFFB8A4C),
        movieBg = const Color(0xFF3A2418),
        series = const Color(0xFF8AB0FF),
@@ -101,18 +111,18 @@ class AppPalette {
 
   static const sand = AppPalette._light(
     id: AppPaletteId.sand,
-    bg: Color(0xFFF3EDE2),
+    bg: Color(0xFFFBECD0),
     surface: Color(0xFFFFFCF6),
-    surface2: Color(0xFFE8DFCF),
-    border: Color(0xFFDCD0BC),
+    surface2: Color(0xFFF4DDB4),
+    border: Color(0xFFEBCD99),
   );
 
   static const mist = AppPalette._light(
     id: AppPaletteId.mist,
-    bg: Color(0xFFEEF1F4),
+    bg: Color(0xFFE2EBF4),
     surface: Color(0xFFFFFFFF),
-    surface2: Color(0xFFE1E6EC),
-    border: Color(0xFFD3DAE2),
+    surface2: Color(0xFFD2E1F2),
+    border: Color(0xFFC0D5ED),
   );
 
   static const ink = AppPalette._dark(
@@ -139,78 +149,109 @@ class AppPalette {
     border: Color(0xFF262626),
   );
 
-  // Preserved Previous Theme Styles (Light)
+  // Preserved legacy palettes: v1.3 values (bg = primaryBg, surface =
+  // surface, surface2 = selectionHighlight, primary = statusAccent),
+  // lightness-adjusted only where needed to reach WCAG AA (see the
+  // contrast tests).
   static const classicLight = AppPalette._light(
     id: AppPaletteId.classicLight,
     bg: Color(0xFFF8F9FA),
     surface: Color(0xFFFFFFFF),
     surface2: Color(0xFFECEFF1),
     border: Color(0xFFCFD8DC),
+    primary: Color(0xFF673AB7),
+    onPrimary: Color(0xFFFFFFFF),
   );
 
   static const parchment = AppPalette._light(
     id: AppPaletteId.parchment,
-    bg: Color(0xFFFBF0D9),
-    surface: Color(0xFFFFFDF5),
-    surface2: Color(0xFFF0E4C8),
-    border: Color(0xFFE2D6C0),
+    bg: Color(0xFFF5F2E7),
+    surface: Color(0xFFEFEBD8),
+    surface2: Color(0xFFE0D9BC),
+    border: Color(0xFFC9C0A0),
+    primary: Color(0xFF8B4513),
+    onPrimary: Color(0xFFFFFFFF),
+    text: Color(0xFF2C2C2C),
+    text2: Color(0xFF5A5A5A),
   );
 
   static const mint = AppPalette._light(
     id: AppPaletteId.mint,
-    bg: Color(0xFFF1F8F3),
+    bg: Color(0xFFF0F5F5),
     surface: Color(0xFFFFFFFF),
-    surface2: Color(0xFFE0EFE4),
-    border: Color(0xFFC8E2CF),
+    surface2: Color(0xFFD9E9E9),
+    border: Color(0xFFB9D3D3),
+    primary: Color(0xFF007D79),
+    onPrimary: Color(0xFFFFFFFF),
   );
 
   static const solarizedLight = AppPalette._light(
     id: AppPaletteId.solarizedLight,
     bg: Color(0xFFFDF6E3),
-    surface: Color(0xFFFFFDF5),
-    surface2: Color(0xFFEEE8D5),
+    surface: Color(0xFFEEE8D5),
+    surface2: Color(0xFFE8E2CF),
     border: Color(0xFFD3CBB7),
+    primary: Color(0xFF006CB1),
+    onPrimary: Color(0xFFFFFFFF),
+    text: Color(0xFF073642),
+    text2: Color(0xFF52686F),
   );
 
   static const pinky = AppPalette._light(
     id: AppPaletteId.pinky,
-    bg: Color(0xFFFDF2F4),
-    surface: Color(0xFFFFFFFF),
-    surface2: Color(0xFFF8DAE0),
-    border: Color(0xFFEDB9C5),
+    bg: Color(0xFFFFE4E1),
+    surface: Color(0xFFFFF0F5),
+    surface2: Color(0xFFFFC8D3),
+    border: Color(0xFFF4A7B9),
+    primary: Color(0xFFC71585),
+    onPrimary: Color(0xFFFFFFFF),
+    text: Color(0xFF9400D3),
+    text2: Color(0xFF932CAB),
   );
 
-  // Preserved Previous Theme Styles (Dark)
+  // Preserved legacy palettes (dark): v1.3 values, lightness-adjusted only
+  // where needed to reach WCAG AA (see the contrast tests).
   static const classicDark = AppPalette._dark(
     id: AppPaletteId.classicDark,
-    bg: Color(0xFF1C1B1F),
-    surface: Color(0xFF2B2930),
-    surface2: Color(0xFF36343C),
-    border: Color(0xFF49454F),
+    bg: Color(0xFF121212),
+    surface: Color(0xFF1E1E1E),
+    surface2: Color(0xFF2F2F2F),
+    border: Color(0xFF3D3D3D),
+    primary: Color(0xFF9269FF),
+    onPrimary: Color(0xFF121110),
   );
 
   static const slate = AppPalette._dark(
     id: AppPaletteId.slate,
-    bg: Color(0xFF0F172A),
-    surface: Color(0xFF1E293B),
-    surface2: Color(0xFF283446),
-    border: Color(0xFF384556),
+    bg: Color(0xFF262626),
+    surface: Color(0xFF333333),
+    surface2: Color(0xFF3D3D3D),
+    border: Color(0xFF4A4A4A),
+    primary: Color(0xFFAFAF87),
+    onPrimary: Color(0xFF121110),
+    text2: Color(0xFFADA79C),
   );
 
   static const midnight = AppPalette._dark(
     id: AppPaletteId.midnight,
-    bg: Color(0xFF0B0F19),
-    surface: Color(0xFF111827),
-    surface2: Color(0xFF1F2937),
-    border: Color(0xFF374151),
+    bg: Color(0xFF1A1A2E),
+    surface: Color(0xFF162447),
+    surface2: Color(0xFF1F4068),
+    border: Color(0xFF2A4D7A),
+    primary: Color(0xFFF6516A),
+    onPrimary: Color(0xFF121110),
+    text2: Color(0xFFB0AA9F),
   );
 
   static const espresso = AppPalette._dark(
     id: AppPaletteId.espresso,
-    bg: Color(0xFF1C130E),
-    surface: Color(0xFF2B1D16),
-    surface2: Color(0xFF3D2B22),
-    border: Color(0xFF543E33),
+    bg: Color(0xFF2C2B2A),
+    surface: Color(0xFF3B3A39),
+    surface2: Color(0xFF494745),
+    border: Color(0xFF5A5856),
+    primary: Color(0xFFD4A276),
+    onPrimary: Color(0xFF121110),
+    text2: Color(0xFFBBB5A9),
   );
 
   /// The six core palettes of the design.
@@ -291,7 +332,8 @@ class AppPalette {
   /// Recessed or neutral filled areas (tracks, placeholders, chips).
   final Color surface2;
 
-  /// Primary text ("ink").
+  /// Primary text: the ink for core palettes; the v1.3 text color for the
+  /// legacy palettes that kept one.
   final Color text;
 
   /// Secondary text. Also the outline of state controls (unchecked box,
@@ -302,7 +344,8 @@ class AppPalette {
   /// Decorative hairlines: card outlines, dividers.
   final Color border;
 
-  /// Primary color: the ink. Never a hue.
+  /// Primary color: the ink for core palettes; the v1.3 accent for legacy
+  /// palettes.
   final Color primary;
   final Color onPrimary;
 

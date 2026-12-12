@@ -80,19 +80,29 @@ class V2Payload {
 class ListShareCodec {
   static const int currentVersion = 3;
 
+  /// Whether [e] can be shared in a list or Together payload: manual media
+  /// (`id <= 0`) are local-only per-device entries and are never shared, see
+  /// #567 for content-key matching of manual media.
+  static bool isShareable(SharedMediaEntry e) => e.id > 0;
+
+  /// Number of entries among [entries] that cannot be shared ([isShareable]
+  /// is false, i.e. manual media with `id <= 0`).
+  static int countUnshareable(Iterable<SharedMediaEntry> entries) =>
+      entries.where((e) => !isShareable(e)).length;
+
   /// Encodes [entries] and [bookWorkIds] into a compact v2 base64url string.
   ///
-  /// Manual media (`id <= 0`) are excluded because they are local-only. The
-  /// entries are grouped by type and sorted by id: the manual order of a list
-  /// is lost. Book work ids are de-duplicated, sorted and stored as their
-  /// numeric part (`OL893415W` → `893415`).
+  /// Manual media ([isShareable] is false) are excluded because they are
+  /// local-only. The entries are grouped by type and sorted by id: the manual
+  /// order of a list is lost. Book work ids are de-duplicated, sorted and
+  /// stored as their numeric part (`OL893415W` → `893415`).
   static String encodeV2(
     List<SharedMediaEntry> entries, {
     List<String> bookWorkIds = const [],
   }) {
     final movieIds =
         entries
-            .where((e) => e.id > 0 && e.type == MediaType.movie)
+            .where((e) => isShareable(e) && e.type == MediaType.movie)
             .map((e) => e.id)
             .toSet()
             .toList()
@@ -100,7 +110,7 @@ class ListShareCodec {
 
     final tvIds =
         entries
-            .where((e) => e.id > 0 && e.type == MediaType.tv)
+            .where((e) => isShareable(e) && e.type == MediaType.tv)
             .map((e) => e.id)
             .toSet()
             .toList()
@@ -208,17 +218,17 @@ class ListShareCodec {
 
   /// Encodes [entries] into a compact v3 base64url string, keeping their order.
   ///
-  /// Manual media (`id <= 0`) are excluded because they are local-only. Later
-  /// duplicates of an already-present entry are dropped (first occurrence
-  /// kept). Each entry is written as `varint((zigzag(id - previousId) << 1) |
-  /// typeBit)` where `typeBit` is `0` for a movie, `1` for a tv show, and
-  /// `previousId` is the id of the previous entry in the list (starting at 0),
-  /// whatever its type.
+  /// Manual media ([isShareable] is false) are excluded because they are
+  /// local-only. Later duplicates of an already-present entry are dropped
+  /// (first occurrence kept). Each entry is written as
+  /// `varint((zigzag(id - previousId) << 1) | typeBit)` where `typeBit` is `0`
+  /// for a movie, `1` for a tv show, and `previousId` is the id of the
+  /// previous entry in the list (starting at 0), whatever its type.
   static String encodeV3(List<SharedMediaEntry> entries) {
     final ordered = <SharedMediaEntry>[];
     final seen = <SharedMediaEntry>{};
     for (final entry in entries) {
-      if (entry.id <= 0) continue;
+      if (!isShareable(entry)) continue;
       if (!seen.add(entry)) continue;
       ordered.add(entry);
     }
@@ -370,6 +380,10 @@ class ListShareCodec {
   /// `&part=i/n` are produced. Entries and book work ids are chunked together, so
   /// each chunk carries the same slice of both.
   ///
+  /// Manual media ([isShareable] is false) are filtered out first, so the
+  /// chunking is computed on the entries that are actually encoded: the number
+  /// of parts matches the shared content and no part is empty.
+  ///
   /// [name] is empty by default: the sender's own label ("Me (Host)") means
   /// nothing on the phone that scans it, which names the participant itself.
   static List<String> createTogetherUrls({
@@ -378,12 +392,13 @@ class ListShareCodec {
     List<String> bookWorkIds = const [],
     int chunkSize = 150,
   }) {
-    if (entries.isEmpty && bookWorkIds.isEmpty) {
+    final sharedEntries = entries.where(isShareable).toList();
+    if (sharedEntries.isEmpty && bookWorkIds.isEmpty) {
       final base = 'mediavore://together?v=2&name=${Uri.encodeComponent(name)}';
       return [base];
     }
 
-    final total = math.max(entries.length, bookWorkIds.length);
+    final total = math.max(sharedEntries.length, bookWorkIds.length);
     final chunks = <int>[];
     for (var i = 0; i < total; i += chunkSize) {
       chunks.add(i);
@@ -395,9 +410,9 @@ class ListShareCodec {
       final start = chunks[i];
       final end = math.min(start + chunkSize, total);
       final data = encodeV2(
-        entries.sublist(
-          math.min(start, entries.length),
-          math.min(end, entries.length),
+        sharedEntries.sublist(
+          math.min(start, sharedEntries.length),
+          math.min(end, sharedEntries.length),
         ),
         bookWorkIds: bookWorkIds.sublist(
           math.min(start, bookWorkIds.length),

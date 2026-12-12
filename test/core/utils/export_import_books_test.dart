@@ -119,6 +119,26 @@ void main() {
       expect(r.finishedAt.isAtSameMomentAs(read.finishedAt), isTrue);
     });
 
+    test('should round-trip a Google Books entry with its volume id', () {
+      final googleBook = _book(sourceId: 'zyTCAlFPjgYC')
+        ..source = 'google'
+        ..coverUrl = 'https://books.google.com/thumb.jpg';
+      final bytes = ExportEnvelope(
+        version: 1,
+        exportedAt: DateTime.utc(2026, 12, 2),
+        books: [googleBook],
+      ).toZipBytes();
+
+      final parsed = ExportEnvelope.fromZipBytes(bytes);
+
+      expect(parsed.warnings, isEmpty);
+      final b = parsed.books.single;
+      expect(b.source, 'google');
+      expect(b.sourceId, 'zyTCAlFPjgYC');
+      expect(b.isbn13, '9780441172719');
+      expect(b.title, 'Dune');
+    });
+
     test('should keep version 1 and write no book file without books', () {
       final bytes = ExportEnvelope(
         version: 1,

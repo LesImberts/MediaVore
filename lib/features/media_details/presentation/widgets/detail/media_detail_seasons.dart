@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
@@ -5,6 +7,7 @@ import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/utils/formatters.dart';
 import 'package:mediavore/core/utils/json_maps.dart';
+import 'package:mediavore/core/utils/open_link.dart';
 import 'package:mediavore/core/widgets/section_header.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/seen_manager.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
@@ -355,6 +358,7 @@ class MediaDetailSeasons extends StatelessWidget {
         ].join(' · ');
 
         final overview = (episode['overview'] as String?)?.trim();
+        final sourceUrl = (episode['source_url'] as String?)?.trim() ?? '';
 
         return Opacity(
           opacity: isUnreleased ? 0.6 : 1.0,
@@ -399,6 +403,16 @@ class MediaDetailSeasons extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
+                if (sourceUrl.isNotEmpty) ...[
+                  IconButton(
+                    key: Key('open_episode_${seasonNumber}_$epNum'),
+                    tooltip: l10n.manualMediaOpenLink,
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.open_in_new, size: 20),
+                    onPressed: () => unawaited(openExternalUrl(sourceUrl)),
+                  ),
+                  const SizedBox(width: 4),
+                ],
                 SeenManager(
                   key: ValueKey('seen_ep_${item.id}_${seasonNumber}_$epNum'),
                   item: item,

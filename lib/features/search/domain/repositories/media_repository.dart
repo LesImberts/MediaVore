@@ -349,6 +349,7 @@ abstract class MediaRepository {
     List<String>? originCountries,
     String? sourceUrl,
     String? sourceProvider,
+    List<ManualEpisode>? episodes,
   });
 
   /// Updates an existing manual media item.

@@ -34,7 +34,6 @@ class BookRemoteDataSource {
       '$_coversBaseUrl/a/id/$photoId-L.jpg';
 
   /// Extracts the first four-digit year from a date string, if any.
-  @visibleForTesting
   static int? parseYear(String? dateStr) {
     if (dateStr == null || dateStr.isEmpty) return null;
     final match = RegExp(r'\d{4}').firstMatch(dateStr);
@@ -183,7 +182,7 @@ class BookRemoteDataSource {
         }
       }
 
-      final subjects = _extractStringList(data['subjects']);
+      final subjects = jsonStringList(data['subjects']);
 
       return Book(
         openLibraryKey: normalizedKey,
@@ -266,9 +265,9 @@ class BookRemoteDataSource {
         final openLibraryKey = doc['key'] as String?;
         if (isbn == null && openLibraryKey == null) continue;
 
-        final authors = _extractStringList(doc['author_name']);
+        final authors = jsonStringList(doc['author_name']);
         final authorKeys = [
-          for (final key in _extractStringList(doc['author_key']))
+          for (final key in jsonStringList(doc['author_key']))
             key.startsWith('/authors/') ? key : '/authors/$key',
         ];
 
@@ -280,8 +279,8 @@ class BookRemoteDataSource {
           coverUrl = coverUrlFromIsbn(isbn);
         }
 
-        final publishers = _extractStringList(doc['publisher']);
-        final languages = _extractStringList(doc['language']);
+        final publishers = jsonStringList(doc['publisher']);
+        final languages = jsonStringList(doc['language']);
 
         final work = Book(
           isbn: isbn,
@@ -293,7 +292,7 @@ class BookRemoteDataSource {
           publisher: publishers.isNotEmpty ? publishers.first : null,
           publishYear: (doc['first_publish_year'] as num?)?.toInt(),
           pageCount: (doc['number_of_pages_median'] as num?)?.toInt(),
-          subjects: _extractStringList(doc['subject']),
+          subjects: jsonStringList(doc['subject']),
           language: languages.isNotEmpty ? languages.first : null,
         );
         books.add(marc == null ? work : _withEdition(work, doc, marc));
@@ -343,7 +342,7 @@ class BookRemoteDataSource {
   static Book _withEdition(Book work, Map<String, dynamic> doc, String marc) {
     final editions = jsonObjectList(jsonObject(doc['editions'])?['docs']);
     for (final edition in editions) {
-      if (!_extractStringList(edition['language']).contains(marc)) continue;
+      if (!jsonStringList(edition['language']).contains(marc)) continue;
       final title = edition['title'];
       final coverId = (edition['cover_i'] as num?)?.toInt();
       final isbn = _pickPreferredIsbn(edition['isbn']);
@@ -458,10 +457,10 @@ class BookRemoteDataSource {
         authorKeys.add(key.startsWith('/authors/') ? key : '/authors/$key');
       }
     }
-    if (authors.isEmpty) authors.addAll(_extractStringList(doc['author_name']));
+    if (authors.isEmpty) authors.addAll(jsonStringList(doc['author_name']));
     if (authorKeys.isEmpty) {
       authorKeys.addAll([
-        for (final key in _extractStringList(doc['author_key']))
+        for (final key in jsonStringList(doc['author_key']))
           key.startsWith('/authors/') ? key : '/authors/$key',
       ]);
     }
@@ -492,7 +491,7 @@ class BookRemoteDataSource {
       pageCount:
           (doc['number_of_pages_median'] as num?)?.toInt() ??
           (doc['number_of_pages'] as num?)?.toInt(),
-      subjects: _extractStringList(doc['subject'] ?? doc['subjects']),
+      subjects: jsonStringList(doc['subject'] ?? doc['subjects']),
     );
   }
 
@@ -544,7 +543,7 @@ class BookRemoteDataSource {
     }
     coverUrl ??= coverUrlFromIsbn(isbn);
 
-    final publishers = _extractStringList(data['publishers']);
+    final publishers = jsonStringList(data['publishers']);
     final works = jsonObjectList(data['works']);
     final workKey = works.isNotEmpty ? works.first['key'] as String? : null;
 
@@ -564,7 +563,7 @@ class BookRemoteDataSource {
       publishYear: parseYear(data['publish_date'] as String?),
       pageCount: (data['number_of_pages'] as num?)?.toInt(),
       description: description,
-      subjects: _extractStringList(data['subjects']),
+      subjects: jsonStringList(data['subjects']),
     );
   }
 
@@ -641,14 +640,6 @@ class BookRemoteDataSource {
       if (value.length == 13) return value;
     }
     return fallback;
-  }
-
-  static List<String> _extractStringList(Object? raw) {
-    if (raw is! List) return const [];
-    return [
-      for (final item in raw)
-        if (item is String && item.isNotEmpty) item,
-    ];
   }
 
   static String? _normalizeWorkKey(String raw) {

@@ -1,0 +1,14 @@
+{
+  "error": {
+    "code": 429,
+    "message": "Quota exceeded for quota metric 'All requests' and limit 'All requests per day' of service 'books.googleapis.com' for consumer 'project_number:123456789'.",
+    "errors": [
+      {
+        "message": "Quota exceeded for quota metric 'All requests'.",
+        "domain": "global",
+        "reason": "rateLimitExceeded"
+      }
+    ],
+    "status": "RESOURCE_EXHAUSTED"
+  }
+}

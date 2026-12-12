@@ -1,0 +1,28 @@
+{
+  "kind": "books#volumes",
+  "totalItems": 1,
+  "items": [
+    {
+      "id": "zyTCAlFPjgYC",
+      "volumeInfo": {
+        "title": "The Lord of the Rings",
+        "authors": ["J.R.R. Tolkien"],
+        "publisher": "Houghton Mifflin Harcourt",
+        "publishedDate": "2005-07-15",
+        "description": "One Ring to rule them all.",
+        "readingModes": {"text": true, "image": true},
+        "pageCount": 1178,
+        "categories": ["Fiction", "Fantasy"],
+        "language": "en",
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=zyTCAlFPjgYC&printsec=frontcover&img=1&zoom=5",
+          "thumbnail": "http://books.google.com/books/content?id=zyTCAlFPjgYC&printsec=frontcover&img=1&zoom=1"
+        },
+        "industryIdentifiers": [
+          {"type": "ISBN_10", "identifier": "0618640150"},
+          {"type": "ISBN_13", "identifier": "9780618640157"}
+        ]
+      }
+    }
+  ]
+}

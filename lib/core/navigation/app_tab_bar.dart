@@ -87,7 +87,7 @@ class _TabItem extends StatelessWidget {
         ? colors.text2
         : duo
         ? colors.duo
-        : colors.text;
+        : colors.primary;
     final pill = !selected
         ? null
         : duo

@@ -6,7 +6,13 @@ import 'package:mediavore/features/books/domain/entities/book_author.dart';
 abstract class BookRepository {
   /// Fetches book metadata by its ISBN-10 or ISBN-13.
   ///
-  /// Returns `null` when no book matches [isbn].
+  /// Open Library is asked first; when it has no entry for [isbn] (or only a
+  /// blank-title stub), Google Books is tried as a fallback (with the API key
+  /// the user optionally set). Returns `null` when no source matches [isbn].
+  /// When Open Library fails and Google Books also fails, the Open Library
+  /// error is rethrown — a network failure must not look like "not found" —
+  /// unless Google Books blames quota or an invalid API key, in which case
+  /// that error is rethrown instead.
   /// Throws an [AppException] on network, server, or parsing failures.
   Future<Book?> fetchBookByIsbn(String isbn);
 

@@ -63,12 +63,16 @@ void main() {
       final theme = buildAppTheme(palette);
       final scheme = theme.colorScheme;
 
-      test('should use the ink as primary color', () {
-        expect(scheme.primary, palette.text);
+      test('should use the palette primary color', () {
         expect(scheme.primary, palette.primary);
         expect(scheme.onPrimary, palette.onPrimary);
         expect(scheme.brightness, palette.brightness);
         expect(theme.brightness, palette.brightness);
+        // Core palettes use the ink as primary; legacy palettes keep their
+        // v1.3 accent.
+        if (AppPalette.coreValues.contains(palette)) {
+          expect(scheme.primary, palette.text);
+        }
       });
 
       test('should only use neutral and danger tokens in the scheme', () {
@@ -92,12 +96,21 @@ void main() {
       });
 
       test('should leave no hue in the scheme besides danger', () {
+        // Surfaces may be tinted (sand keeps a stronger cream, night a
+        // blue); nothing may be vivid. Legacy palettes restore their v1.3
+        // accent in primary and, for pinky, in its text colors.
+        final legacy = !AppPalette.coreValues.contains(palette);
+        final exempt = legacy
+            ? {palette.primary, palette.onPrimary, palette.text, palette.text2}
+            : const <Color>{};
         for (final color in _schemeColors(scheme)) {
           if (color == palette.danger || color.a == 0) continue;
-          // "Night" tints its surfaces slightly; nothing may be vivid.
+          if (exempt.contains(color)) continue;
+          // The strongest surface tint of the design is the sand border
+          // (chroma ~0.32); accents start around 0.37.
           final channels = [color.r, color.g, color.b];
           final chroma = channels.reduce(math.max) - channels.reduce(math.min);
-          expect(chroma, lessThan(0.25), reason: '$color');
+          expect(chroma, lessThan(0.35), reason: '$color');
         }
       });
 

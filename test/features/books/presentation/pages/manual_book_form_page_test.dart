@@ -2,14 +2,18 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mediavore/core/constants/storage_keys.dart';
 import 'package:mediavore/core/error/exceptions.dart';
+import 'package:mediavore/core/security/google_books_key_store.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/core/widgets/code_scanner_sheet.dart';
 import 'package:mediavore/features/books/domain/entities/book.dart';
 import 'package:mediavore/features/books/domain/entities/book_status.dart';
 import 'package:mediavore/features/books/domain/entities/library_book.dart';
 import 'package:mediavore/features/books/presentation/pages/manual_book_form_page.dart';
+import 'package:mediavore/features/settings/presentation/pages/google_books_key_page.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../helpers/mocks.dart';
 import '../../../../helpers/pump_app.dart';
@@ -62,6 +66,8 @@ void main() {
     WidgetTester tester, {
     CodeScannerBuilder? scannerBuilder,
     String? initialTitle,
+    GoogleBooksKeyStore? googleBooksKeyStore,
+    SharedPreferences? prefs,
   }) async {
     await tester.pumpWidget(
       testApp(
@@ -75,6 +81,8 @@ void main() {
                   linkResolver: linkResolver,
                   initialTitle: initialTitle,
                   scannerBuilder: scannerBuilder,
+                  googleBooksKeyStore: googleBooksKeyStore,
+                  prefs: prefs,
                 ),
               ),
             ),
@@ -783,5 +791,144 @@ void main() {
         expect(find.byType(ManualBookFormPage), findsOneWidget);
       },
     );
+  });
+
+  group('Google Books fallback', () {
+    late FakeGoogleBooksKeyStore keyStore;
+
+    setUp(() {
+      keyStore = FakeGoogleBooksKeyStore();
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    testWidgets('should report a quota error and keep the form editable', (
+      tester,
+    ) async {
+      when(
+        () => bookRepo.fetchBookByIsbn(any()),
+      ).thenThrow(const QuotaExceededException('Google Books', 'quota'));
+      await pumpForm(tester);
+      await enterIsbn(tester, _isbn13);
+      await tester.tap(find.byKey(ManualBookFormPage.isbnLookupKey));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'The Google Books lookup quota is used up. Try again in a '
+          'few minutes.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(ManualBookFormPage), findsOneWidget);
+      expect(find.byKey(ManualBookFormPage.isbnLookupKey), findsOneWidget);
+    });
+
+    testWidgets('should report an invalid key and keep the form editable', (
+      tester,
+    ) async {
+      when(
+        () => bookRepo.fetchBookByIsbn(any()),
+      ).thenThrow(const InvalidApiKeyException('bad key'));
+      await pumpForm(tester);
+      await enterIsbn(tester, _isbn13);
+      await tester.tap(find.byKey(ManualBookFormPage.isbnLookupKey));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Your Google Books API key was rejected. Check it in your settings '
+          'and try again.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(ManualBookFormPage.isbnLookupKey), findsOneWidget);
+    });
+
+    testWidgets('should offer to add a key after a miss when none is set', (
+      tester,
+    ) async {
+      when(() => bookRepo.fetchBookByIsbn(any())).thenAnswer((_) async => null);
+      final prefs = await SharedPreferences.getInstance();
+      await pumpForm(tester, googleBooksKeyStore: keyStore, prefs: prefs);
+      await enterIsbn(tester, _isbn13);
+      await tester.tap(find.byKey(ManualBookFormPage.isbnLookupKey));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Add a Google Books API key?'), findsOneWidget);
+      expect(find.text("Don't ask me again"), findsOneWidget);
+    });
+
+    testWidgets('should persist the dismissal and never ask again', (
+      tester,
+    ) async {
+      when(() => bookRepo.fetchBookByIsbn(any())).thenAnswer((_) async => null);
+      final prefs = await SharedPreferences.getInstance();
+      await pumpForm(tester, googleBooksKeyStore: keyStore, prefs: prefs);
+      await enterIsbn(tester, _isbn13);
+      await tester.tap(find.byKey(ManualBookFormPage.isbnLookupKey));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text("Don't ask me again"));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Not now'));
+      await tester.pumpAndSettle();
+
+      expect(prefs.getBool(StorageKeys.googleBooksKeyPromptDismissed), isTrue);
+
+      // A later miss shows the plain message, without the dialog.
+      await tester.tap(find.byKey(ManualBookFormPage.isbnLookupKey));
+      await tester.pumpAndSettle();
+      expect(find.text('Add a Google Books API key?'), findsNothing);
+      expect(
+        find.text('No book found for this ISBN, fill the form by hand'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('should retry the lookup after saving a key in the dialog', (
+      tester,
+    ) async {
+      when(() => bookRepo.fetchBookByIsbn(any())).thenAnswer((_) async => null);
+      final prefs = await SharedPreferences.getInstance();
+      await pumpForm(tester, googleBooksKeyStore: keyStore, prefs: prefs);
+      await enterIsbn(tester, _isbn13);
+      await tester.tap(find.byKey(ManualBookFormPage.isbnLookupKey));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Add a key'));
+      await tester.pumpAndSettle();
+      expect(find.byType(GoogleBooksKeyPage), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const Key('google_books_key_field')),
+        'new-key',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('google_books_key_save')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(GoogleBooksKeyPage), findsNothing);
+      expect(find.byType(ManualBookFormPage), findsOneWidget);
+      // The lookup ran once for the miss and once after saving the key.
+      verify(() => bookRepo.fetchBookByIsbn(_isbn13)).called(2);
+      expect(keyStore.value, 'new-key');
+    });
+
+    testWidgets('should not ask again when a key is already set', (
+      tester,
+    ) async {
+      await keyStore.save('existing-key');
+      when(() => bookRepo.fetchBookByIsbn(any())).thenAnswer((_) async => null);
+      await pumpForm(tester, googleBooksKeyStore: keyStore);
+      await enterIsbn(tester, _isbn13);
+      await tester.tap(find.byKey(ManualBookFormPage.isbnLookupKey));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Add a Google Books API key?'), findsNothing);
+      expect(
+        find.text('No book found for this ISBN, fill the form by hand'),
+        findsOneWidget,
+      );
+    });
   });
 }

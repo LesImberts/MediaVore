@@ -311,4 +311,31 @@ void main() {
     // In English: "10 episodes · 8.3 h · 0/10 seen"
     expect(find.text('10 episodes · 8.3 h · 0/10 seen'), findsOneWidget);
   });
+
+  testWidgets('shows an open link button per episode with a source_url', (
+    tester,
+  ) async {
+    final episodes = [
+      {'episode_number': 1, 'name': 'First', 'source_url': 'https://a.b/1'},
+      {'episode_number': 2, 'name': 'Second'},
+    ];
+
+    await tester.pumpWidget(
+      buildWidget(
+        item: tTvItem,
+        seenStatus: const [],
+        expandedSeason: 1,
+        episodesBySeason: {1: episodes},
+        locale: const Locale('en'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('E1: First'), findsOneWidget);
+    expect(find.text('E2: Second'), findsOneWidget);
+    // Only the episode carrying a source URL gets the open-link button.
+    expect(find.byKey(const Key('open_episode_1_1')), findsOneWidget);
+    expect(find.byKey(const Key('open_episode_1_2')), findsNothing);
+    expect(find.byTooltip('Open link'), findsOneWidget);
+  });
 }

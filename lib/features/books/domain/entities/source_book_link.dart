@@ -27,6 +27,7 @@ class SourceBookLink extends Equatable {
   /// not, enough for `BookDetailPage` to display and add it.
   Book toBook() => Book(
     openLibraryKey: source == BookSources.openLibrary ? sourceId : null,
+    googleBooksId: source == BookSources.google ? sourceId : null,
     isbn: isbn13 ?? (source == BookSources.isbn ? sourceId : null),
     title: title,
     publishYear: year,

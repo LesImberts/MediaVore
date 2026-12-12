@@ -768,12 +768,12 @@ class ListPageState extends State<ListPage> {
           onSelected: (value) {
             switch (value) {
               case 'share':
+                final provider = context.read<SearchProvider>();
                 showListShareSheet(
                   context,
                   listName: displayName,
-                  shareLink: context.read<SearchProvider>().getShareLinkForList(
-                    _selectedList,
-                  ),
+                  shareLink: provider.getShareLinkForList(_selectedList),
+                  manualCount: provider.manualEntryCountForList(_selectedList),
                   qrKey: _qrKey,
                   onShareQrImage: _shareQRCodeImage,
                   onShareWebLink: _shareWebLink,

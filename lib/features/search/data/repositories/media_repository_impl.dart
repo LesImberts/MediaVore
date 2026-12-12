@@ -850,6 +850,7 @@ class MediaRepositoryImpl implements MediaRepository {
     List<String>? originCountries,
     String? sourceUrl,
     String? sourceProvider,
+    List<ManualEpisode>? episodes,
   }) async {
     await _ensureInitialized();
     final ds = manualMediaDataSource;
@@ -869,6 +870,7 @@ class MediaRepositoryImpl implements MediaRepository {
       originCountries: originCountries,
       sourceUrl: sourceUrl,
       sourceProvider: sourceProvider,
+      episodes: episodes,
     );
   }
 

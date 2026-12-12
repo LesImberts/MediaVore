@@ -542,6 +542,12 @@ abstract class AppLocalizations {
   /// **'TMDB API Credential'**
   String get settingsTmdbCredential;
 
+  /// No description provided for @settingsGoogleBooksCredential.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Books API Key'**
+  String get settingsGoogleBooksCredential;
+
   /// No description provided for @settingsNotSet.
   ///
   /// In en, this message translates to:
@@ -4209,6 +4215,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =0{0 titles} =1{1 title} other{{count} titles}}'**
   String togetherItemsCount(int count);
 
+  /// Warning shown when sharing a list or Together session drops manually added media, which are local-only.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 manually added title is not shared} other{{count} manually added titles are not shared}}'**
+  String manualMediaNotShared(int count);
+
   /// No description provided for @togetherScanPrompt.
   ///
   /// In en, this message translates to:
@@ -4785,6 +4797,78 @@ abstract class AppLocalizations {
   /// **'Could not save this media. Try again.'**
   String get manualMediaSaveError;
 
+  /// Title of the manual video series form section that builds episodes from pasted links
+  ///
+  /// In en, this message translates to:
+  /// **'Add episodes from links'**
+  String get manualMediaEpisodeLinksTitle;
+
+  /// Explains that each pasted video link becomes one episode of season 1
+  ///
+  /// In en, this message translates to:
+  /// **'Paste one video link per line — each link becomes one episode of season 1. YouTube, Vimeo, Dailymotion and most web pages work.'**
+  String get manualMediaEpisodeLinksHint;
+
+  /// Label of the multiline field where video links are pasted, one per line
+  ///
+  /// In en, this message translates to:
+  /// **'Video links (one per line)'**
+  String get manualMediaEpisodeLinksLabel;
+
+  /// Button that resolves the pasted links and adds them as episodes
+  ///
+  /// In en, this message translates to:
+  /// **'Add episodes'**
+  String get manualMediaEpisodeLinksAdd;
+
+  /// Progress of the link resolution: links done over links to resolve
+  ///
+  /// In en, this message translates to:
+  /// **'{done} / {total}'**
+  String manualMediaEpisodeLinksProgress(int done, int total);
+
+  /// Shown when a paste holds more links than the per-paste limit
+  ///
+  /// In en, this message translates to:
+  /// **'Only the first {count} links are processed.'**
+  String manualMediaEpisodeLinksTooMany(int count);
+
+  /// Summary after adding episodes from links, all with information
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No episode added} =1{1 episode added} other{{count} episodes added}}'**
+  String manualMediaEpisodeLinksAdded(int count);
+
+  /// Summary after adding episodes from links when some links gave no information
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No episode added} =1{1 episode added} other{{count} episodes added}}, {missing, plural, =1{1 without information} other{{missing} without information}}'**
+  String manualMediaEpisodeLinksAddedPartial(int count, int missing);
+
+  /// Shown when adding episodes from links failed unexpectedly
+  ///
+  /// In en, this message translates to:
+  /// **'Could not add the episodes. Try again.'**
+  String get manualMediaEpisodeLinksError;
+
+  /// Tooltip of the button removing one episode from the list
+  ///
+  /// In en, this message translates to:
+  /// **'Remove episode'**
+  String get manualMediaEpisodeRemove;
+
+  /// Button removing every episode built from links
+  ///
+  /// In en, this message translates to:
+  /// **'Remove all episodes'**
+  String get manualMediaEpisodeRemoveAll;
+
+  /// Read-only season summary of a video series built from links
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 season · 1 episode} other{1 season · {count} episodes}}'**
+  String manualMediaOneSeasonLine(int count);
+
   /// No description provided for @bookStatusToRead.
   ///
   /// In en, this message translates to:
@@ -5168,6 +5252,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Form filled from the link'**
   String get manualBookLinkFilled;
+
+  /// Explanation of the Google Books API key page.
+  ///
+  /// In en, this message translates to:
+  /// **'When a book is not found by ISBN on Open Library, MediaVore can look it up on Google Books with a free API key. Your key is stored securely on this device.'**
+  String get googleBooksKeyExplanation;
+
+  /// Button of the Google Books key page opening the Google API console.
+  ///
+  /// In en, this message translates to:
+  /// **'Get a Google Books API key'**
+  String get googleBooksKeyOpen;
+
+  /// Hint of the Google Books key field.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste your Google Books API key'**
+  String get googleBooksKeyHint;
+
+  /// Message after saving the Google Books API key.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Books key saved.'**
+  String get googleBooksKeySaved;
+
+  /// Button clearing the stored Google Books API key.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove key'**
+  String get googleBooksKeyRemove;
+
+  /// Title of the dialog suggesting a Google Books key after an ISBN lookup found nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a Google Books API key?'**
+  String get googleBooksKeyPromptTitle;
+
+  /// Message of the dialog suggesting a Google Books key.
+  ///
+  /// In en, this message translates to:
+  /// **'No book was found for this ISBN. A free Google Books API key lets MediaVore look up books that Open Library does not know.'**
+  String get googleBooksKeyPromptMessage;
+
+  /// Checkbox of the Google Books key dialog hiding it forever once checked.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t ask me again'**
+  String get googleBooksKeyPromptDismiss;
+
+  /// Action closing the Google Books key dialog without adding a key.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get googleBooksKeyPromptNotNow;
+
+  /// Action of the Google Books key dialog opening the key page.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a key'**
+  String get googleBooksKeyPromptAddKey;
+
+  /// Message when the Google Books API quota is exhausted during an ISBN lookup.
+  ///
+  /// In en, this message translates to:
+  /// **'The Google Books lookup quota is used up. Try again in a few minutes.'**
+  String get googleBooksQuotaExceeded;
+
+  /// Message when the Google Books API rejects the stored key during an ISBN lookup.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Google Books API key was rejected. Check it in your settings and try again.'**
+  String get googleBooksInvalidApiKey;
 
   /// No description provided for @homeUpdateBookPage.
   ///

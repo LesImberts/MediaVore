@@ -13,6 +13,7 @@ import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/navigation/app_tab.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/utils/genres.dart';
+import 'package:mediavore/core/utils/open_link.dart';
 import 'package:mediavore/core/widgets/app_dialog.dart';
 import 'package:mediavore/core/widgets/offline_banner.dart';
 import 'package:mediavore/features/books/domain/entities/source_book_link.dart';
@@ -38,7 +39,6 @@ import 'package:mediavore/features/search/presentation/providers/search_provider
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// Shares a piece of text (a link) through the system sheet.
 typedef MediaTextShare = Future<void> Function(String text);
@@ -533,12 +533,6 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
     }
   }
 
-  Future<void> _openSourceUrl(String rawUrl) async {
-    final uri = Uri.tryParse(rawUrl);
-    if (uri == null) return;
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
-  }
-
   /// Removing viewings is never a single gesture: menu, then confirmation.
   Future<void> _confirmClearHistory(MediaItem item) async {
     final l10n = context.l10n;
@@ -650,8 +644,9 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
                       alignment: AlignmentDirectional.centerStart,
                       child: OutlinedButton.icon(
                         key: const Key('media_detail_open_link'),
-                        onPressed: () =>
-                            _openSourceUrl(_manualMedia!.sourceUrl!),
+                        onPressed: () => unawaited(
+                          openExternalUrl(_manualMedia!.sourceUrl!),
+                        ),
                         icon: const Icon(Icons.open_in_new),
                         label: Text(l10n.manualMediaOpenLink),
                       ),

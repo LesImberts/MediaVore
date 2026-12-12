@@ -23,3 +23,15 @@ Map<String, dynamic>? jsonObject(Object? value) {
   if (value is Map) return value.cast<String, dynamic>();
   return null;
 }
+
+/// The non-empty strings of a decoded JSON list, or an empty list.
+///
+/// Shared by the Open Library and Google Books data sources, which map plain
+/// string arrays (author names, categories) the same way.
+List<String> jsonStringList(Object? value) {
+  if (value is! List) return const [];
+  return [
+    for (final item in value)
+      if (item is String && item.isNotEmpty) item,
+  ];
+}

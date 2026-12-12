@@ -7,11 +7,13 @@ import 'package:mediavore/core/domain/entities/manual_media.dart';
 import 'package:mediavore/core/error/exceptions.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
+import 'package:mediavore/core/utils/formatters.dart';
 import 'package:mediavore/core/utils/manual_poster_store.dart';
 import 'package:mediavore/core/utils/poster_image_provider.dart';
 import 'package:mediavore/core/utils/tmdb_image_utils.dart';
 import 'package:mediavore/core/widgets/app_dialog.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
+import 'package:mediavore/features/media_details/data/datasources/episode_links_resolver.dart';
 import 'package:mediavore/features/media_details/data/datasources/video_link_resolver.dart';
 import 'package:mediavore/features/media_details/presentation/pages/media_detail_page.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
@@ -52,6 +54,14 @@ class ManualMediaFormPage extends StatefulWidget {
   static const Key fillUrlFieldKey = Key('manual_media_fill_url_field');
   @visibleForTesting
   static const Key fillButtonKey = Key('manual_media_fill_button');
+  @visibleForTesting
+  static const Key episodeLinksFieldKey = Key(
+    'manual_media_episode_links_field',
+  );
+  @visibleForTesting
+  static const Key episodeLinksAddButtonKey = Key(
+    'manual_media_episode_links_add_button',
+  );
 
   @override
   State<ManualMediaFormPage> createState() => _ManualMediaFormPageState();
@@ -71,6 +81,14 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
   late final TextEditingController _sourceUrlController;
   final _fillUrlController = TextEditingController();
   final List<TextEditingController> _seasonControllers = [];
+  final _episodeLinksController = TextEditingController();
+
+  /// Episodes of the video series being edited (numbers are 1-based and
+  /// renumbered after every mutation).
+  final List<ManualEpisode> _episodes = [];
+  bool _isResolvingEpisodes = false;
+  int _resolvedProgress = 0;
+  int _resolvedTotal = 0;
   String? _localPosterPath;
 
   /// Images copied into `manual_posters/` by this form, deleted unless saved.
@@ -125,6 +143,8 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
     } else {
       _seasonControllers.add(TextEditingController(text: '10'));
     }
+    _episodes.addAll(m?.episodes ?? const []);
+    _renumberEpisodes();
   }
 
   @override
@@ -139,6 +159,7 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
     _countriesController.dispose();
     _sourceUrlController.dispose();
     _fillUrlController.dispose();
+    _episodeLinksController.dispose();
     for (final c in _seasonControllers) {
       c.dispose();
     }
@@ -210,6 +231,131 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
     });
   }
 
+  /// Re-numbers [episodes] to 1-based consecutive order after a mutation.
+  void _renumberEpisodes() {
+    for (var i = 0; i < _episodes.length; i++) {
+      if (_episodes[i].episodeNumber == i + 1) continue;
+      _episodes[i] = _episodes[i].copyWith(episodeNumber: i + 1);
+    }
+  }
+
+  void _removeEpisode(int index) {
+    setState(() {
+      _episodes.removeAt(index);
+      _renumberEpisodes();
+    });
+  }
+
+  /// Pastes every link of the field as episodes appended at the end of the
+  /// list (in pasted order, numbered consecutively).
+  Future<void> _addEpisodesFromLinks() async {
+    final lines = _episodeLinksController.text
+        .split('\n')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (lines.isEmpty) return;
+    final l10n = context.l10n;
+    if (lines.length > maxEpisodeLinksPerPaste) {
+      showAppMessage(
+        l10n.manualMediaEpisodeLinksTooMany(maxEpisodeLinksPerPaste),
+      );
+    }
+    setState(() {
+      _isResolvingEpisodes = true;
+      _resolvedProgress = 0;
+      _resolvedTotal = 0;
+    });
+    try {
+      final results = await resolveEpisodeLinks(
+        _linkResolver,
+        lines,
+        existingUrls: [
+          for (final e in _episodes)
+            if (e.sourceUrl != null) e.sourceUrl!,
+        ],
+        onProgress: (done, total) {
+          if (!mounted) return;
+          setState(() {
+            _resolvedProgress = done;
+            _resolvedTotal = total;
+          });
+        },
+      );
+      if (!mounted) return;
+
+      // Prefill the series fields only when they are still empty, never
+      // overwriting what the user already filled.
+      final first = results.where((r) => r.hasMetadata).firstOrNull;
+      if (first != null) {
+        if (_titleController.text.trim().isEmpty) {
+          final title = first.author ?? first.title;
+          if (title != null) _titleController.text = title;
+        }
+        if (_localPosterPath == null &&
+            _posterUrlController.text.trim().isEmpty) {
+          final thumbnail = results
+              .map((r) => r.thumbnailUrl)
+              .whereType<String>()
+              .firstOrNull;
+          if (thumbnail != null) _posterUrlController.text = thumbnail;
+        }
+        if (_releaseDateController.text.trim().isEmpty) {
+          final dates =
+              results.map((r) => r.releaseDate).whereType<String>().toList()
+                ..sort();
+          if (dates.isNotEmpty) _releaseDateController.text = dates.first;
+        }
+        final providers = results
+            .map((r) => r.sourceProvider)
+            .whereType<VideoLinkProvider>()
+            .toSet();
+        if (_sourceProvider == null && providers.length == 1) {
+          _sourceProvider = providers.first.name;
+        }
+      }
+
+      setState(() {
+        final start = _episodes.length;
+        _episodes.addAll([
+          for (var i = 0; i < results.length; i++)
+            ManualEpisode(
+              episodeNumber: start + i + 1,
+              title: results[i].title,
+              sourceUrl: results[i].sourceUrl,
+              runtime: results[i].runtime,
+              releaseDate: results[i].releaseDate,
+              thumbnailUrl: results[i].thumbnailUrl,
+            ),
+        ]);
+        _episodeLinksController.clear();
+      });
+      final withoutInformation = results.where((r) => !r.hasMetadata).length;
+      showAppMessage(
+        withoutInformation == 0
+            ? l10n.manualMediaEpisodeLinksAdded(results.length)
+            : l10n.manualMediaEpisodeLinksAddedPartial(
+                results.length,
+                withoutInformation,
+              ),
+      );
+    } catch (e) {
+      debugPrint('ManualMediaFormPage: add episodes failed: $e');
+      if (mounted) showAppMessage(l10n.manualMediaEpisodeLinksError);
+    } finally {
+      if (mounted) setState(() => _isResolvingEpisodes = false);
+    }
+  }
+
+  /// "E1 · title-or-link · duration" row for one episode of the list.
+  String _episodeRowLabel(ManualEpisode episode) {
+    final label = episode.title ?? episode.sourceUrl ?? '';
+    var text = 'E${episode.episodeNumber} · $label';
+    final duration = Formatters.formatEpisodeDuration(episode.runtime);
+    if (duration.isNotEmpty) text = '$text · $duration';
+    return text;
+  }
+
   Future<void> _save() async {
     if (_isSaving) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
@@ -219,7 +365,15 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
       final provider = context.read<SearchProvider>();
       final runtimeText = _trimmedOrNull(_runtimeController);
       final runtime = runtimeText == null ? null : int.tryParse(runtimeText);
-      final seasons = _kind.isSeries
+      // A video series built from links always has exactly one season holding
+      // every episode (invariant enforced in this single place on save).
+      final episodes =
+          _kind == ManualMediaKind.videoSeries && _episodes.isNotEmpty
+          ? _episodes
+          : null;
+      final seasons = episodes != null
+          ? [episodes.length]
+          : _kind.isSeries
           ? [
               for (final c in _seasonControllers)
                 int.tryParse(c.text.trim()) ?? 1,
@@ -245,6 +399,7 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
             originCountries: () => _splitCommaList(_countriesController),
             sourceUrl: () => _trimmedOrNull(_sourceUrlController),
             sourceProvider: () => _sourceProvider,
+            episodes: () => episodes,
           ),
         );
       } else {
@@ -261,6 +416,7 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
           originCountries: _splitCommaList(_countriesController),
           sourceUrl: _trimmedOrNull(_sourceUrlController),
           sourceProvider: _sourceProvider,
+          episodes: episodes,
         );
       }
 
@@ -445,6 +601,115 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
                 ],
               ),
               const SizedBox(height: 16),
+              // Episodes from links: one episode per pasted link (#457).
+              if (_kind == ManualMediaKind.videoSeries) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: colors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        l10n.manualMediaEpisodeLinksTitle,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        l10n.manualMediaEpisodeLinksHint,
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodySmall?.copyWith(color: colors.text2),
+                      ),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        key: ManualMediaFormPage.episodeLinksFieldKey,
+                        controller: _episodeLinksController,
+                        maxLines: 5,
+                        keyboardType: TextInputType.multiline,
+                        decoration: InputDecoration(
+                          labelText: l10n.manualMediaEpisodeLinksLabel,
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: FilledButton.tonalIcon(
+                          key: ManualMediaFormPage.episodeLinksAddButtonKey,
+                          onPressed: _isResolvingEpisodes
+                              ? null
+                              : _addEpisodesFromLinks,
+                          icon: _isResolvingEpisodes
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.playlist_add),
+                          label: Text(l10n.manualMediaEpisodeLinksAdd),
+                        ),
+                      ),
+                      if (_isResolvingEpisodes) ...[
+                        const SizedBox(height: 8),
+                        const LinearProgressIndicator(),
+                        const SizedBox(height: 4),
+                        Text(
+                          l10n.manualMediaEpisodeLinksProgress(
+                            _resolvedProgress,
+                            _resolvedTotal,
+                          ),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                      if (_episodes.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        for (var i = 0; i < _episodes.length; i++)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 2),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    _episodeRowLabel(_episodes[i]),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: l10n.manualMediaEpisodeRemove,
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(
+                                    Icons.remove_circle_outline,
+                                    size: 18,
+                                  ),
+                                  onPressed: () => _removeEpisode(i),
+                                ),
+                              ],
+                            ),
+                          ),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: TextButton.icon(
+                            onPressed: () => setState(_episodes.clear),
+                            icon: const Icon(Icons.delete_outline),
+                            label: Text(l10n.manualMediaEpisodeRemoveAll),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
               // Fill helpers: prefill the fields from a video link (#455).
               if (_kind == ManualMediaKind.video) ...[
                 Container(
@@ -554,53 +819,61 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
               ),
               if (_kind.isSeries) ...[
                 const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      l10n.manualMediaSeasonsSection,
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    TextButton.icon(
-                      key: ManualMediaFormPage.addSeasonButtonKey,
-                      onPressed: _addSeason,
-                      icon: const Icon(Icons.add),
-                      label: Text(l10n.manualMediaAddSeason),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                for (var i = 0; i < _seasonControllers.length; i++) ...[
+                if (_kind == ManualMediaKind.videoSeries &&
+                    _episodes.isNotEmpty)
+                  Text(
+                    l10n.manualMediaOneSeasonLine(_episodes.length),
+                    style: Theme.of(context).textTheme.titleSmall,
+                  )
+                else ...[
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Expanded(
-                        child: TextFormField(
-                          key: Key('manual_media_season_${i + 1}_episodes'),
-                          controller: _seasonControllers[i],
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(
-                            labelText:
-                                '${l10n.manualMediaSeasonLabel(i + 1)} · ${l10n.manualMediaEpisodesLabel}',
-                            border: const OutlineInputBorder(),
-                          ),
-                          validator: (v) {
-                            final parsed = int.tryParse((v ?? '').trim());
-                            if (parsed == null || parsed <= 0) {
-                              return l10n.manualMediaInvalidNumber;
-                            }
-                            return null;
-                          },
-                        ),
+                      Text(
+                        l10n.manualMediaSeasonsSection,
+                        style: Theme.of(context).textTheme.titleSmall,
                       ),
-                      if (_seasonControllers.length > 1)
-                        IconButton(
-                          tooltip: l10n.manualMediaRemoveSeason,
-                          icon: const Icon(Icons.remove_circle_outline),
-                          onPressed: () => _removeSeason(i),
-                        ),
+                      TextButton.icon(
+                        key: ManualMediaFormPage.addSeasonButtonKey,
+                        onPressed: _addSeason,
+                        icon: const Icon(Icons.add),
+                        label: Text(l10n.manualMediaAddSeason),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 8),
+                  for (var i = 0; i < _seasonControllers.length; i++) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            key: Key('manual_media_season_${i + 1}_episodes'),
+                            controller: _seasonControllers[i],
+                            keyboardType: TextInputType.number,
+                            decoration: InputDecoration(
+                              labelText:
+                                  '${l10n.manualMediaSeasonLabel(i + 1)} · ${l10n.manualMediaEpisodesLabel}',
+                              border: const OutlineInputBorder(),
+                            ),
+                            validator: (v) {
+                              final parsed = int.tryParse((v ?? '').trim());
+                              if (parsed == null || parsed <= 0) {
+                                return l10n.manualMediaInvalidNumber;
+                              }
+                              return null;
+                            },
+                          ),
+                        ),
+                        if (_seasonControllers.length > 1)
+                          IconButton(
+                            tooltip: l10n.manualMediaRemoveSeason,
+                            icon: const Icon(Icons.remove_circle_outline),
+                            onPressed: () => _removeSeason(i),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                 ],
               ],
               const SizedBox(height: 16),

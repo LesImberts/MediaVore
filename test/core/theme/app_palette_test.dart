@@ -7,8 +7,8 @@ void main() {
     // Values of the design prototype and preserved legacy palettes.
     const expected = <AppPaletteId, List<int>>{
       AppPaletteId.paper: [0xFFF6F4EF, 0xFFFFFFFF, 0xFFECE8DF, 0xFFDED8CC],
-      AppPaletteId.sand: [0xFFF3EDE2, 0xFFFFFCF6, 0xFFE8DFCF, 0xFFDCD0BC],
-      AppPaletteId.mist: [0xFFEEF1F4, 0xFFFFFFFF, 0xFFE1E6EC, 0xFFD3DAE2],
+      AppPaletteId.sand: [0xFFFBECD0, 0xFFFFFCF6, 0xFFF4DDB4, 0xFFEBCD99],
+      AppPaletteId.mist: [0xFFE2EBF4, 0xFFFFFFFF, 0xFFD2E1F2, 0xFFC0D5ED],
       AppPaletteId.ink: [0xFF121110, 0xFF1C1B19, 0xFF292723, 0xFF36332E],
       AppPaletteId.night: [0xFF0E1320, 0xFF161D2E, 0xFF212A3F, 0xFF2C3650],
       AppPaletteId.oled: [0xFF000000, 0xFF0D0D0D, 0xFF1A1A1A, 0xFF262626],
@@ -18,24 +18,24 @@ void main() {
         0xFFECEFF1,
         0xFFCFD8DC,
       ],
-      AppPaletteId.parchment: [0xFFFBF0D9, 0xFFFFFDF5, 0xFFF0E4C8, 0xFFE2D6C0],
-      AppPaletteId.mint: [0xFFF1F8F3, 0xFFFFFFFF, 0xFFE0EFE4, 0xFFC8E2CF],
+      AppPaletteId.parchment: [0xFFF5F2E7, 0xFFEFEBD8, 0xFFE0D9BC, 0xFFC9C0A0],
+      AppPaletteId.mint: [0xFFF0F5F5, 0xFFFFFFFF, 0xFFD9E9E9, 0xFFB9D3D3],
       AppPaletteId.solarizedLight: [
         0xFFFDF6E3,
-        0xFFFFFDF5,
         0xFFEEE8D5,
+        0xFFE8E2CF,
         0xFFD3CBB7,
       ],
-      AppPaletteId.pinky: [0xFFFDF2F4, 0xFFFFFFFF, 0xFFF8DAE0, 0xFFEDB9C5],
+      AppPaletteId.pinky: [0xFFFFE4E1, 0xFFFFF0F5, 0xFFFFC8D3, 0xFFF4A7B9],
       AppPaletteId.classicDark: [
-        0xFF1C1B1F,
-        0xFF2B2930,
-        0xFF36343C,
-        0xFF49454F,
+        0xFF121212,
+        0xFF1E1E1E,
+        0xFF2F2F2F,
+        0xFF3D3D3D,
       ],
-      AppPaletteId.slate: [0xFF0F172A, 0xFF1E293B, 0xFF283446, 0xFF384556],
-      AppPaletteId.midnight: [0xFF0B0F19, 0xFF111827, 0xFF1F2937, 0xFF374151],
-      AppPaletteId.espresso: [0xFF1C130E, 0xFF2B1D16, 0xFF3D2B22, 0xFF543E33],
+      AppPaletteId.slate: [0xFF262626, 0xFF333333, 0xFF3D3D3D, 0xFF4A4A4A],
+      AppPaletteId.midnight: [0xFF1A1A2E, 0xFF162447, 0xFF1F4068, 0xFF2A4D7A],
+      AppPaletteId.espresso: [0xFF2C2B2A, 0xFF3B3A39, 0xFF494745, 0xFF5A5856],
     };
 
     test(
@@ -66,12 +66,37 @@ void main() {
   });
 
   group('AppPalette shared tokens', () {
+    // v1.3 accents of the preserved legacy palettes (primary, onPrimary,
+    // text, text2; "—" = brightness default).
+    const legacyAccents = <AppPaletteId, List<int>>{
+      AppPaletteId.classicLight: [
+        0xFF673AB7,
+        0xFFFFFFFF,
+        0xFF1B1A17,
+        0xFF5C584F,
+      ],
+      AppPaletteId.parchment: [0xFF8B4513, 0xFFFFFFFF, 0xFF2C2C2C, 0xFF5A5A5A],
+      AppPaletteId.mint: [0xFF007D79, 0xFFFFFFFF, 0xFF1B1A17, 0xFF5C584F],
+      AppPaletteId.solarizedLight: [
+        0xFF006CB1,
+        0xFFFFFFFF,
+        0xFF073642,
+        0xFF52686F,
+      ],
+      AppPaletteId.pinky: [0xFFC71585, 0xFFFFFFFF, 0xFF9400D3, 0xFF932CAB],
+      AppPaletteId.classicDark: [
+        0xFF9269FF,
+        0xFF121110,
+        0xFFF3F0EA,
+        0xFFABA59A,
+      ],
+      AppPaletteId.slate: [0xFFAFAF87, 0xFF121110, 0xFFF3F0EA, 0xFFADA79C],
+      AppPaletteId.midnight: [0xFFF6516A, 0xFF121110, 0xFFF3F0EA, 0xFFB0AA9F],
+      AppPaletteId.espresso: [0xFFD4A276, 0xFF121110, 0xFFF3F0EA, 0xFFBBB5A9],
+    };
+
     for (final palette in AppPalette.lightPalettes) {
       test('should match the light prototype for ${palette.id.name}', () {
-        expect(palette.text, const Color(0xFF1B1A17));
-        expect(palette.text2, const Color(0xFF5C584F));
-        expect(palette.primary, const Color(0xFF1B1A17));
-        expect(palette.onPrimary, const Color(0xFFFFFFFF));
         expect(palette.movie, const Color(0xFFB23A0A));
         expect(palette.movieBg, const Color(0xFFFBE7DC));
         expect(palette.series, const Color(0xFF1D4ED8));
@@ -85,15 +110,17 @@ void main() {
         expect(palette.onDanger, const Color(0xFFFFFFFF));
         expect(palette.success, const Color(0xFF1A6B33));
         expect(palette.onSuccess, const Color(0xFFFFFFFF));
+        if (AppPalette.coreValues.contains(palette)) {
+          expect(palette.text, const Color(0xFF1B1A17));
+          expect(palette.text2, const Color(0xFF5C584F));
+          expect(palette.primary, const Color(0xFF1B1A17));
+          expect(palette.onPrimary, const Color(0xFFFFFFFF));
+        }
       });
     }
 
     for (final palette in AppPalette.darkPalettes) {
       test('should match the dark prototype for ${palette.id.name}', () {
-        expect(palette.text, const Color(0xFFF3F0EA));
-        expect(palette.text2, const Color(0xFFABA59A));
-        expect(palette.primary, const Color(0xFFF3F0EA));
-        expect(palette.onPrimary, const Color(0xFF121110));
         expect(palette.movie, const Color(0xFFFB8A4C));
         expect(palette.movieBg, const Color(0xFF3A2418));
         expect(palette.series, const Color(0xFF8AB0FF));
@@ -107,12 +134,28 @@ void main() {
         expect(palette.onDanger, const Color(0xFF121110));
         expect(palette.success, const Color(0xFF86D69C));
         expect(palette.onSuccess, const Color(0xFF121110));
+        if (AppPalette.coreValues.contains(palette)) {
+          expect(palette.text, const Color(0xFFF3F0EA));
+          expect(palette.text2, const Color(0xFFABA59A));
+          expect(palette.primary, const Color(0xFFF3F0EA));
+          expect(palette.onPrimary, const Color(0xFF121110));
+        }
       });
     }
 
-    test('should use the ink as primary color', () {
-      for (final palette in AppPalette.values) {
+    test('should use the ink as primary for core palettes and the v1.3 accent '
+        'for legacy ones', () {
+      for (final palette in AppPalette.coreValues) {
         expect(palette.primary, palette.text, reason: palette.id.name);
+      }
+      for (final palette in AppPalette.values) {
+        if (AppPalette.coreValues.contains(palette)) continue;
+        final expected = legacyAccents[palette.id]!;
+        expect(palette.primary, isNot(palette.text), reason: palette.id.name);
+        expect(palette.primary, Color(expected[0]), reason: palette.id.name);
+        expect(palette.onPrimary, Color(expected[1]), reason: palette.id.name);
+        expect(palette.text, Color(expected[2]), reason: palette.id.name);
+        expect(palette.text2, Color(expected[3]), reason: palette.id.name);
       }
     });
 

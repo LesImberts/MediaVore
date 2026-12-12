@@ -3,6 +3,54 @@ import 'package:mediavore/core/domain/entities/manual_media.dart';
 
 part 'manual_media_model.g.dart';
 
+/// Embedded episode of a manual video series (always season 1).
+///
+/// Embedded into [ManualMediaModel], so it does not get its own collection nor
+/// schema registration.
+@embedded
+class ManualEpisodeModel {
+  /// Episodes keep their 1-based number; renumbering happens on the entities.
+  final int? episodeNumber;
+
+  final String? title;
+
+  final String? sourceUrl;
+
+  final int? runtime;
+
+  final String? releaseDate;
+
+  final String? thumbnailUrl;
+
+  ManualEpisodeModel({
+    this.episodeNumber,
+    this.title,
+    this.sourceUrl,
+    this.runtime,
+    this.releaseDate,
+    this.thumbnailUrl,
+  });
+
+  static ManualEpisodeModel fromEntity(ManualEpisode episode) =>
+      ManualEpisodeModel(
+        episodeNumber: episode.episodeNumber,
+        title: episode.title,
+        sourceUrl: episode.sourceUrl,
+        runtime: episode.runtime,
+        releaseDate: episode.releaseDate,
+        thumbnailUrl: episode.thumbnailUrl,
+      );
+
+  ManualEpisode toEntity() => ManualEpisode(
+    episodeNumber: episodeNumber ?? 0,
+    title: title,
+    sourceUrl: sourceUrl,
+    runtime: runtime,
+    releaseDate: releaseDate,
+    thumbnailUrl: thumbnailUrl,
+  );
+}
+
 /// Isar collection for manually created media items absent from TMDB.
 ///
 /// Each entry has a negative [localId] (`< 0`) so it never collides with
@@ -45,6 +93,9 @@ class ManualMediaModel {
 
   final DateTime updatedAt;
 
+  /// Episodes of a video series (always season 1); null for other kinds.
+  final List<ManualEpisodeModel>? episodes;
+
   ManualMediaModel({
     this.isarId,
     required this.localId,
@@ -62,6 +113,7 @@ class ManualMediaModel {
     this.sourceProvider,
     required this.createdAt,
     required this.updatedAt,
+    this.episodes,
   });
 
   ManualMedia toEntity() => ManualMedia(
@@ -80,6 +132,7 @@ class ManualMediaModel {
     sourceProvider: sourceProvider,
     createdAt: createdAt,
     updatedAt: updatedAt,
+    episodes: episodes?.map((e) => e.toEntity()).toList(growable: false),
   );
 
   factory ManualMediaModel.fromEntity(ManualMedia entity) => ManualMediaModel(
@@ -98,5 +151,8 @@ class ManualMediaModel {
     sourceProvider: entity.sourceProvider,
     createdAt: entity.createdAt,
     updatedAt: entity.updatedAt,
+    episodes: entity.episodes
+        ?.map(ManualEpisodeModel.fromEntity)
+        .toList(growable: false),
   );
 }

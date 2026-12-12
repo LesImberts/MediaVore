@@ -13,6 +13,7 @@ Future<void> showListShareSheet(
   required GlobalKey qrKey,
   required VoidCallback onShareQrImage,
   required VoidCallback onShareWebLink,
+  int manualCount = 0,
 }) {
   return showAppSheet<void>(
     context: context,
@@ -22,6 +23,7 @@ Future<void> showListShareSheet(
       qrKey: qrKey,
       onShareQrImage: onShareQrImage,
       onShareWebLink: onShareWebLink,
+      manualCount: manualCount,
     ),
   );
 }
@@ -33,6 +35,7 @@ class _ListShareSheetContent extends StatelessWidget {
     required this.qrKey,
     required this.onShareQrImage,
     required this.onShareWebLink,
+    this.manualCount = 0,
   });
 
   final String listName;
@@ -40,6 +43,10 @@ class _ListShareSheetContent extends StatelessWidget {
   final GlobalKey qrKey;
   final VoidCallback onShareQrImage;
   final VoidCallback onShareWebLink;
+
+  /// Manually added entries of the list: they are local-only and excluded
+  /// from the share link, so the sheet warns when there are any.
+  final int manualCount;
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +68,16 @@ class _ListShareSheetContent extends StatelessWidget {
                 color: colors.text,
               ),
             ),
+            // Manual media are local-only: warn that they are not shared.
+            if (manualCount > 0) ...[
+              const SizedBox(height: 8),
+              Text(
+                l10n.manualMediaNotShared(manualCount),
+                key: const Key('list_share_manual_not_shared'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: colors.text2, fontSize: 13),
+              ),
+            ],
             const SizedBox(height: 16),
             Center(
               child: RepaintBoundary(

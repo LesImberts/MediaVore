@@ -4,6 +4,7 @@ import 'package:get_it/get_it.dart';
 import 'package:injectable/injectable.dart';
 import 'package:mediavore/core/network/tmdb_dio.dart';
 import 'package:mediavore/core/network/wikidata_dio.dart';
+import 'package:mediavore/core/security/google_books_key_store.dart';
 import 'package:mediavore/core/security/tmdb_credential_store.dart';
 import 'package:mediavore/core/services/app_update_service.dart';
 import 'package:mediavore/features/media_details/data/datasources/video_link_resolver.dart';
@@ -43,4 +44,10 @@ abstract class RegisterModule {
     FlutterSecureStorage secureStorage,
     SharedPreferences prefs,
   ) => TmdbCredentialStore.load(secureStorage: secureStorage, prefs: prefs);
+
+  @preResolve
+  @singleton
+  Future<GoogleBooksKeyStore> googleBooksKeyStore(
+    FlutterSecureStorage secureStorage,
+  ) => GoogleBooksKeyStore.load(secureStorage: secureStorage);
 }

@@ -588,6 +588,9 @@ class SearchProvider
   String getShareLinkForList(String listName) =>
       _libraryProvider.getShareLinkForList(listName);
 
+  int manualEntryCountForList(String listName) =>
+      _libraryProvider.manualEntryCountForList(listName);
+
   String getCustomSchemeShareLinkForList(String listName) =>
       _libraryProvider.getCustomSchemeShareLinkForList(listName);
 
@@ -2079,6 +2082,7 @@ class SearchProvider
     List<String>? originCountries,
     String? sourceUrl,
     String? sourceProvider,
+    List<ManualEpisode>? episodes,
   }) async {
     final created = await repository.createManualMedia(
       kind: kind,
@@ -2093,6 +2097,7 @@ class SearchProvider
       originCountries: originCountries,
       sourceUrl: sourceUrl,
       sourceProvider: sourceProvider,
+      episodes: episodes,
     );
     notifyListeners();
     return created;

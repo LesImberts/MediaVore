@@ -362,5 +362,52 @@ void main() {
         expect(find.text('Partie 1 sur 2'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'host list with manual media counts only shareable titles and warns '
+      'that manual media are not shared',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1600));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        when(
+          () => repo.getWatchlistEntries(),
+        ).thenAnswer((_) async => ['101:movie', '201:tv', '-1:movie']);
+        await searchProvider.loadWatchlist();
+
+        await tester.pumpWidget(buildSubject());
+        await tester.pumpAndSettle();
+
+        // The host counter counts only the 2 shareable titles.
+        expect(find.text('2 titres'), findsOneWidget);
+        // The manual media warning is shown under the host tile.
+        expect(
+          find.byKey(const Key('together_manual_not_shared')),
+          findsOneWidget,
+        );
+        expect(
+          find.text("1 média ajouté à la main n'est pas partagé"),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'host list without manual media never shows the not-shared warning',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1600));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(buildSubject());
+        await tester.pumpAndSettle();
+
+        // Both entries are shareable: no warning and a counter of 2 titles.
+        expect(
+          find.byKey(const Key('together_manual_not_shared')),
+          findsNothing,
+        );
+        expect(find.text('2 titres'), findsOneWidget);
+      },
+    );
   });
 }

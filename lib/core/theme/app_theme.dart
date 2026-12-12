@@ -4,8 +4,8 @@ import 'package:mediavore/core/theme/app_typography.dart';
 
 /// Material color scheme of [palette], written out role by role.
 ///
-/// Nothing is derived from a seed: the primary color is the ink, and no role
-/// may fall back to a Material default hue.
+/// Nothing is derived from a seed: the primary color is the ink, or the v1.3
+/// accent of a legacy palette; no role falls back to a Material default hue.
 ColorScheme buildAppColorScheme(AppPalette palette) {
   return ColorScheme(
     brightness: palette.brightness,
@@ -76,7 +76,7 @@ ThemeData buildAppTheme(AppPalette palette) {
     ),
     bottomNavigationBarTheme: BottomNavigationBarThemeData(
       backgroundColor: palette.surface,
-      selectedItemColor: palette.text,
+      selectedItemColor: palette.primary,
       unselectedItemColor: palette.text2,
     ),
     badgeTheme: BadgeThemeData(

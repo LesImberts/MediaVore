@@ -100,6 +100,7 @@ void main() {
             originCountries: any(named: 'originCountries'),
             sourceUrl: any(named: 'sourceUrl'),
             sourceProvider: any(named: 'sourceProvider'),
+            episodes: any(named: 'episodes'),
           ),
         ).thenAnswer((_) async => created);
 
@@ -138,6 +139,7 @@ void main() {
             kind: ManualMediaKind.tv,
             title: 'My Web Series',
             seasons: const [10, 12],
+            episodes: any(named: 'episodes'),
           ),
         ).called(1);
       },
@@ -214,6 +216,7 @@ void main() {
           originCountries: any(named: 'originCountries'),
           sourceUrl: any(named: 'sourceUrl'),
           sourceProvider: any(named: 'sourceProvider'),
+          episodes: any(named: 'episodes'),
         ),
       ).thenThrow(StateError('db closed'));
 

@@ -256,6 +256,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get settingsTmdbCredential => 'Identifiant d\'API TMDB';
 
   @override
+  String get settingsGoogleBooksCredential => 'Identifiant d\'API Google Books';
+
+  @override
   String get settingsNotSet => 'Non défini';
 
   @override
@@ -2784,6 +2787,17 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String manualMediaNotShared(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count médias ajoutés à la main ne sont pas partagés',
+      one: '1 média ajouté à la main n\'est pas partagé',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get togetherScanPrompt => 'Scannez au moins un ami pour continuer';
 
   @override
@@ -3139,6 +3153,81 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible d\'enregistrer ce média. Réessayez.';
 
   @override
+  String get manualMediaEpisodeLinksTitle =>
+      'Ajouter les épisodes depuis des liens';
+
+  @override
+  String get manualMediaEpisodeLinksHint =>
+      'Collez un lien de vidéo par ligne — chaque lien devient un épisode de la saison 1. YouTube, Vimeo, Dailymotion et la plupart des pages web fonctionnent.';
+
+  @override
+  String get manualMediaEpisodeLinksLabel => 'Liens des vidéos (un par ligne)';
+
+  @override
+  String get manualMediaEpisodeLinksAdd => 'Ajouter les épisodes';
+
+  @override
+  String manualMediaEpisodeLinksProgress(int done, int total) {
+    return '$done / $total';
+  }
+
+  @override
+  String manualMediaEpisodeLinksTooMany(int count) {
+    return 'Seuls les $count premiers liens sont traités.';
+  }
+
+  @override
+  String manualMediaEpisodeLinksAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count épisodes ajoutés',
+      one: '1 épisode ajouté',
+      zero: 'Aucun épisode ajouté',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String manualMediaEpisodeLinksAddedPartial(int count, int missing) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count épisodes ajoutés',
+      one: '1 épisode ajouté',
+      zero: 'Aucun épisode ajouté',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      missing,
+      locale: localeName,
+      other: '$missing sans information',
+      one: '1 sans information',
+    );
+    return '$_temp0, $_temp1';
+  }
+
+  @override
+  String get manualMediaEpisodeLinksError =>
+      'Impossible d\'ajouter les épisodes. Réessayez.';
+
+  @override
+  String get manualMediaEpisodeRemove => 'Supprimer l\'épisode';
+
+  @override
+  String get manualMediaEpisodeRemoveAll => 'Tout supprimer';
+
+  @override
+  String manualMediaOneSeasonLine(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '1 saison · $count épisodes',
+      one: '1 saison · 1 épisode',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get bookStatusToRead => 'À lire';
 
   @override
@@ -3379,6 +3468,47 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get manualBookLinkFilled => 'Formulaire rempli à partir du lien';
+
+  @override
+  String get googleBooksKeyExplanation =>
+      'Lorsqu\'un livre n\'est pas trouvé par ISBN sur Open Library, MediaVore peut le rechercher sur Google Books avec une clé d\'API gratuite. Votre clé est stockée de façon sécurisée sur cet appareil.';
+
+  @override
+  String get googleBooksKeyOpen => 'Obtenir une clé d\'API Google Books';
+
+  @override
+  String get googleBooksKeyHint => 'Collez votre clé d\'API Google Books';
+
+  @override
+  String get googleBooksKeySaved => 'Clé Google Books enregistrée.';
+
+  @override
+  String get googleBooksKeyRemove => 'Supprimer la clé';
+
+  @override
+  String get googleBooksKeyPromptTitle =>
+      'Ajouter une clé d\'API Google Books ?';
+
+  @override
+  String get googleBooksKeyPromptMessage =>
+      'Aucun livre trouvé pour cet ISBN. Une clé d\'API Google Books gratuite permet à MediaVore de rechercher les livres qu\'Open Library ne connaît pas.';
+
+  @override
+  String get googleBooksKeyPromptDismiss => 'Ne plus me demander';
+
+  @override
+  String get googleBooksKeyPromptNotNow => 'Plus tard';
+
+  @override
+  String get googleBooksKeyPromptAddKey => 'Ajouter une clé';
+
+  @override
+  String get googleBooksQuotaExceeded =>
+      'Le quota de recherche Google Books est épuisé. Réessayez dans quelques minutes.';
+
+  @override
+  String get googleBooksInvalidApiKey =>
+      'Votre clé d\'API Google Books a été refusée. Vérifiez-la dans vos paramètres et réessayez.';
 
   @override
   String homeUpdateBookPage(String title) {

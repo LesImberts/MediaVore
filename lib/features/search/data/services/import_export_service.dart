@@ -212,6 +212,7 @@ class ImportExportService {
             originCountries: m.originCountries,
             sourceUrl: m.sourceUrl,
             sourceProvider: m.sourceProvider,
+            episodes: m.episodes,
             createdAt: m.createdAt,
             updatedAt: m.updatedAt,
           ),

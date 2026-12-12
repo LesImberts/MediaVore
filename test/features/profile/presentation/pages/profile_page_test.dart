@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
+import 'package:mediavore/core/security/google_books_key_store.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/features/achievements/domain/entities/achievement.dart';
 import 'package:mediavore/features/achievements/presentation/pages/achievements_page.dart';
@@ -12,6 +13,7 @@ import 'package:mediavore/features/media_details/presentation/pages/media_stats_
 import 'package:mediavore/features/profile/presentation/pages/profile_page.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
 import 'package:mediavore/features/settings/presentation/pages/data_cache_settings_page.dart';
+import 'package:mediavore/features/settings/presentation/pages/google_books_key_page.dart';
 import 'package:mediavore/features/settings/presentation/pages/settings_page.dart';
 import 'package:mediavore/features/settings/presentation/pages/tmdb_credential_page.dart';
 import 'package:mediavore/features/settings/presentation/providers/settings_provider.dart';
@@ -206,10 +208,10 @@ void main() {
       },
     );
 
-    test('formatMaskedTmdbKey reveals only last 4 characters', () {
-      expect(formatMaskedTmdbKey(''), '');
-      expect(formatMaskedTmdbKey('1234'), '••••1234');
-      expect(formatMaskedTmdbKey('abcdef0123456789'), '••••6789');
+    test('formatMaskedKey reveals only last 4 characters', () {
+      expect(formatMaskedKey(''), '');
+      expect(formatMaskedKey('1234'), '••••1234');
+      expect(formatMaskedKey('abcdef0123456789'), '••••6789');
     });
   });
 
@@ -329,6 +331,7 @@ void main() {
       required SettingsProvider settingsProvider,
       Locale locale = const Locale('fr'),
       BookLibraryProvider? books,
+      GoogleBooksKeyStore? googleBooksKeyStore,
     }) {
       return MultiProvider(
         providers: [
@@ -347,7 +350,7 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           theme: const DefaultLightPalette().toThemeData(),
-          home: const ProfilePage(),
+          home: ProfilePage(googleBooksKeyStore: googleBooksKeyStore),
         ),
       );
     }
@@ -497,6 +500,61 @@ void main() {
         find.descendant(of: tmdbTile, matching: find.text('Non défini')),
         findsOneWidget,
       );
+    });
+
+    testWidgets('displays the masked Google Books key when one is stored', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final settings = SettingsProvider(
+        mockSharedPreferences,
+        FakeTmdbCredentialStore('key'),
+      );
+
+      await tester.pumpWidget(
+        createWidgetUnderTest(
+          settingsProvider: settings,
+          googleBooksKeyStore: FakeGoogleBooksKeyStore('google_key_1234'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final tile = find.byKey(const Key('profile_google_books_credential'));
+      expect(tile, findsOneWidget);
+      expect(
+        find.descendant(of: tile, matching: find.text('••••1234')),
+        findsOneWidget,
+      );
+      expect(find.text('google_key_1234'), findsNothing);
+    });
+
+    testWidgets('tapping Google Books opens the key page', (tester) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final settings = SettingsProvider(
+        mockSharedPreferences,
+        FakeTmdbCredentialStore('key'),
+      );
+
+      await tester.pumpWidget(
+        createWidgetUnderTest(
+          settingsProvider: settings,
+          googleBooksKeyStore: FakeGoogleBooksKeyStore(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const Key('profile_google_books_credential')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(GoogleBooksKeyPage), findsOneWidget);
     });
 
     testWidgets('tapping Toutes les statistiques navigates to MediaStatsPage', (
