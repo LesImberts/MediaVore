@@ -24,6 +24,7 @@ import 'package:mediavore/features/books/presentation/widgets/book_poster.dart';
 import 'package:mediavore/features/discovery/presentation/pages/swiper_page.dart';
 import 'package:mediavore/features/discovery/presentation/providers/discovery_provider.dart';
 import 'package:mediavore/features/discovery/presentation/widgets/because_you_row.dart';
+import 'package:mediavore/features/discovery/presentation/widgets/trending_books_row.dart';
 import 'package:mediavore/features/media_details/presentation/pages/manual_media_form_page.dart';
 import 'package:mediavore/features/media_details/presentation/pages/media_detail_page.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/watchlist_icon_button.dart';
@@ -177,6 +178,9 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
     final books = _bookSearch();
     if (books != null &&
         (booksOnly || BookSearchRules.allowsBooks(provider.filters))) {
+      // An empty query shows the week's trending books instead of results.
+      if (q.isEmpty) unawaited(books.loadTrending(force: force));
+      // Kept even for an empty query: it resets the query and the results.
       unawaited(books.search(q, force: force));
     }
   }
@@ -583,13 +587,7 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
   ) {
     final query = books.query;
     if (query.isEmpty) {
-      return [
-        _buildHeader(l10n.discoverTypeBooks),
-        _buildNotice(
-          l10n.discoverBooksHint,
-          actions: [_manualAddButton(l10n, '')],
-        ),
-      ];
+      return _buildTrendingResults(l10n, provider, books);
     }
     if (books.isLoading) {
       return const [
@@ -647,6 +645,70 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
     ];
   }
 
+  /// « Livres » chip with an empty query: grid of the week's trending books.
+  List<Widget> _buildTrendingResults(
+    AppLocalizations l10n,
+    SearchProvider provider,
+    BookSearchProvider books,
+  ) {
+    if (books.isTrendingLoading) {
+      return const [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      ];
+    }
+    if (books.trendingFailed) {
+      return [
+        _buildHeader(l10n.discoverTrendingBooks),
+        _buildNotice(
+          l10n.discoverBooksUnavailable,
+          actions: [
+            FilledButton.icon(
+              key: const Key('discovery_books_retry'),
+              icon: const Icon(Icons.refresh),
+              label: Text(l10n.commonRetry),
+              onPressed: () => unawaited(books.loadTrending(force: true)),
+            ),
+          ],
+        ),
+      ];
+    }
+    if (!BookSearchRules.allowsBooks(provider.filters)) {
+      return [
+        _buildHeader(l10n.discoverTypeBooks),
+        _buildNotice(
+          l10n.discoverBooksFiltersExcluded,
+          actions: [_clearFiltersButton(l10n, provider)],
+        ),
+      ];
+    }
+    final visible = books.visibleTrending(provider.filters);
+    if (visible.isEmpty) {
+      return [
+        _buildHeader(l10n.discoverTypeBooks),
+        _buildNotice(
+          l10n.discoverBooksHint,
+          actions: [_manualAddButton(l10n, '')],
+        ),
+      ];
+    }
+    return [
+      _buildHeader(l10n.discoverTrendingBooks),
+      _buildGrid(
+        childCount: visible.length,
+        builder: (context, index) =>
+            _buildBookCard(l10n, visible[index], books),
+      ),
+      // The manual add stays reachable below the grid.
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(_gutter, 0, _gutter, 24),
+        sliver: SliverToBoxAdapter(child: _manualAddButton(l10n, '')),
+      ),
+    ];
+  }
+
   List<Widget> _buildResults(
     AppLocalizations l10n,
     SearchProvider provider,
@@ -697,6 +759,22 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
           )
         : null;
 
+    // Week's trending books, under the « Because you » row. The section is
+    // only laid out when the row will actually show (books allowed by the
+    // filters and at least three visible), like [BecauseYouRow]: a hidden
+    // row must not leave an 8-px gap that shifts the results below it.
+    final trendingBooksSliver =
+        (provider.isTrending &&
+            bookSearch != null &&
+            bookSearch.visibleTrending(provider.filters).length >= 3)
+        ? SliverPadding(
+            padding: const EdgeInsets.fromLTRB(_gutter, 8, _gutter, 0),
+            sliver: SliverToBoxAdapter(
+              child: TrendingBooksRow(books: bookSearch),
+            ),
+          )
+        : null;
+
     final header = _buildHeader(_resultsTitle(l10n, provider, books.length));
     final query = provider.currentQuery.trim();
     final booksUnavailable =
@@ -711,6 +789,7 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
       return [
         if (peopleSliver != null) peopleSliver,
         if (becauseYouSliver != null) becauseYouSliver,
+        if (trendingBooksSliver != null) trendingBooksSliver,
         header,
         if (booksUnavailable) _buildBooksUnavailable(l10n),
         _buildNotice(
@@ -734,6 +813,7 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
     return [
       if (peopleSliver != null) peopleSliver,
       if (becauseYouSliver != null) becauseYouSliver,
+      if (trendingBooksSliver != null) trendingBooksSliver,
       header,
       if (booksUnavailable) _buildBooksUnavailable(l10n),
       _buildGrid(

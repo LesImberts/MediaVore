@@ -956,6 +956,7 @@
   "discoverBooksHint": "Cherchez un titre, un auteur ou un ISBN.",
   "discoverBooksUnavailable": "Livres indisponibles pour le moment.",
   "discoverBooksFiltersExcluded": "Les filtres de note, de durée et de genre ne s'appliquent pas aux livres.",
+  "discoverTrendingBooks": "Livres tendance cette semaine",
   "manualBookAddTitle": "Ajouter un livre",
   "manualBookAuthorsLabel": "Auteurs (séparés par des virgules)",
   "manualBookPagesLabel": "Nombre de pages",

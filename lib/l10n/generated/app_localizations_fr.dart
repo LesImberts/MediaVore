@@ -3455,6 +3455,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Les filtres de note, de durée et de genre ne s\'appliquent pas aux livres.';
 
   @override
+  String get discoverTrendingBooks => 'Livres tendance cette semaine';
+
+  @override
   String get manualBookAddTitle => 'Ajouter un livre';
 
   @override

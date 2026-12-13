@@ -2479,6 +2479,7 @@
   "discoverBooksHint": "Search a title, an author or an ISBN.",
   "discoverBooksUnavailable": "Books unavailable for now.",
   "discoverBooksFiltersExcluded": "Rating, duration and genre filters do not apply to books.",
+  "discoverTrendingBooks": "Trending books this week",
   "manualBookAddTitle": "Add a book",
   "manualBookAuthorsLabel": "Authors (comma separated)",
   "manualBookPagesLabel": "Number of pages",

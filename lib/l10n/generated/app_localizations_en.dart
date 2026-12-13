@@ -3433,6 +3433,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Rating, duration and genre filters do not apply to books.';
 
   @override
+  String get discoverTrendingBooks => 'Trending books this week';
+
+  @override
   String get manualBookAddTitle => 'Add a book';
 
   @override

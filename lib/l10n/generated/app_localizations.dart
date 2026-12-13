@@ -5181,6 +5181,12 @@ abstract class AppLocalizations {
   /// **'Rating, duration and genre filters do not apply to books.'**
   String get discoverBooksFiltersExcluded;
 
+  /// No description provided for @discoverTrendingBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Trending books this week'**
+  String get discoverTrendingBooks;
+
   /// No description provided for @manualBookAddTitle.
   ///
   /// In en, this message translates to:
