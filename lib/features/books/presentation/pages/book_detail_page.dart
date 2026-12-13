@@ -462,6 +462,12 @@ class _BookDetailPageState extends State<BookDetailPage> {
       return;
     }
     if (!mounted) return;
+    // An existing entry came back (same ISBN under another source): it was
+    // not created here, so it must not be offered for removal.
+    if (added.source != widget.source || added.sourceId != widget.sourceId) {
+      showAppMessage(context.l10n.manualBookAlreadyInLibrary);
+      return;
+    }
     showAppMessage(
       context.l10n.bookAdded(_statusLabel(status)),
       actionLabel: context.l10n.commonUndo,

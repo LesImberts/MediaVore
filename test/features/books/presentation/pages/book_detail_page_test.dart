@@ -461,6 +461,40 @@ void main() {
       },
     );
 
+    testWidgets(
+      'should not offer to undo when the add returns an existing entry',
+      (tester) async {
+        const remote = Book(
+          openLibraryKey: '/works/OL893415W',
+          title: 'Dune',
+          isbn: '9780441172719',
+        );
+        await pumpPage(tester, remote: remote);
+        // An entry with the same ISBN appears without the page being told
+        // (e.g. added elsewhere before the library stream refreshed).
+        final twin = LibraryBook(
+          id: 99,
+          source: BookSources.isbn,
+          sourceId: '9780441172719',
+          isbn13: '9780441172719',
+          title: 'Dune',
+          status: BookStatus.read,
+          currentPage: 0,
+          addedAt: DateTime(2025),
+          updatedAt: DateTime(2025),
+        );
+        library._books[twin.id] = twin;
+
+        await tester.tap(find.byKey(const Key('bookAddButton')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Already in your library'), findsOneWidget);
+        expect(find.text('Undo'), findsNothing);
+        expect(library.byKey(BookSources.openLibrary, 'OL893415W'), isNull);
+        expect(await library.getBook(twin.id), twin);
+      },
+    );
+
     testWidgets('should add directly as reading from the arrow menu', (
       tester,
     ) async {
