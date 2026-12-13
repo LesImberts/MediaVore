@@ -190,4 +190,117 @@ void main() {
       await stream.close();
     });
   });
+
+  group('BookSearchProvider.loadTrending', () {
+    test('should load once, grouping editions and dropping keyless books, '
+        'and refetch on force', () async {
+      when(
+        () => repository.fetchTrendingBooks(),
+      ).thenAnswer((_) async => const [_dune, _duneDuplicate, _keyless]);
+      final provider = BookSearchProvider(repository: repository);
+
+      await provider.loadTrending();
+      await provider.loadTrending();
+
+      expect(provider.isTrendingLoading, isFalse);
+      expect(provider.trendingFailed, isFalse);
+      expect(provider.trending, hasLength(1));
+      expect(provider.trending.single.pageCount, 832);
+      // The repeated call without force did not hit the network again.
+      verify(() => repository.fetchTrendingBooks()).called(1);
+
+      await provider.loadTrending(force: true);
+      // Force took one more request.
+      verify(() => repository.fetchTrendingBooks()).called(1);
+    });
+
+    test('should not refetch while a load runs', () async {
+      final pending = Completer<List<Book>>();
+      when(
+        () => repository.fetchTrendingBooks(),
+      ).thenAnswer((_) => pending.future);
+      final provider = BookSearchProvider(repository: repository);
+
+      final first = provider.loadTrending();
+      await provider.loadTrending();
+      expect(provider.isTrendingLoading, isTrue);
+
+      pending.complete(const [_dune]);
+      await first;
+
+      expect(provider.trending, [_dune]);
+      verify(() => repository.fetchTrendingBooks()).called(1);
+    });
+
+    test('should report a failure and retry on the next call', () async {
+      when(
+        () => repository.fetchTrendingBooks(),
+      ).thenThrow(const NetworkException('offline'));
+      final provider = BookSearchProvider(repository: repository);
+
+      await provider.loadTrending();
+      expect(provider.trendingFailed, isTrue);
+      expect(provider.trending, isEmpty);
+
+      when(
+        () => repository.fetchTrendingBooks(),
+      ).thenAnswer((_) async => const [_dune]);
+      await provider.loadTrending();
+
+      expect(provider.trendingFailed, isFalse);
+      expect(provider.trending, [_dune]);
+      verify(() => repository.fetchTrendingBooks()).called(2);
+    });
+
+    test('should leave the search results untouched', () async {
+      when(
+        () => repository.fetchTrendingBooks(),
+      ).thenAnswer((_) async => const [_dune]);
+      final provider = BookSearchProvider(repository: repository);
+
+      await provider.loadTrending();
+      await provider.search('dune');
+
+      expect(provider.trending, [_dune]);
+      expect(provider.results, hasLength(1));
+      expect(provider.failed, isFalse);
+    });
+
+    test(
+      'should filter visibleTrending like visible, incl. hide seen',
+      () async {
+        final library = MockBookLibraryRepository();
+        final stream = StreamController<List<LibraryBook>>();
+        when(library.watchBooks).thenAnswer((_) => stream.stream);
+        when(() => repository.fetchTrendingBooks()).thenAnswer(
+          (_) async => const [
+            _dune,
+            Book(title: 'Other', openLibraryKey: '/works/OL2W'),
+          ],
+        );
+        final provider = BookSearchProvider(
+          repository: repository,
+          library: library,
+        );
+        await provider.loadTrending();
+
+        stream.add([_library('OL893415W', BookStatus.read)]);
+        await pumpEventQueue();
+
+        expect(
+          provider
+              .visibleTrending(const SearchFilters(hideSeen: true))
+              .map((b) => b.title),
+          ['Other'],
+        );
+        expect(
+          provider.visibleTrending(const SearchFilters(minRating: 7)),
+          isEmpty,
+        );
+
+        provider.dispose();
+        await stream.close();
+      },
+    );
+  });
 }

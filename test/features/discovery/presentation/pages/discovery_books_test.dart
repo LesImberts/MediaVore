@@ -38,6 +38,12 @@ const _messiah = Book(
   authors: ['Frank Herbert'],
   publishYear: 1969,
 );
+const _children = Book(
+  title: 'Children of Dune',
+  openLibraryKey: '/works/OL8936W',
+  authors: ['Frank Herbert'],
+  publishYear: 1976,
+);
 
 void main() {
   late MockMediaRepository mediaRepo;
@@ -97,6 +103,11 @@ void main() {
     when(
       () => bookRepo.searchBooks(any(), language: any(named: 'language')),
     ).thenAnswer((_) async => const [_dune, _messiah]);
+    // In « Livres » with an empty query the page loads the week's trending
+    // books on start; tests override this stub to return books or fail.
+    when(
+      () => bookRepo.fetchTrendingBooks(),
+    ).thenAnswer((_) async => const <Book>[]);
     library = MockBookLibraryRepository();
     when(library.watchBooks).thenAnswer((_) => Stream.value(const []));
     when(
@@ -221,6 +232,81 @@ void main() {
       await tester.tap(find.text('All'));
       await tester.pumpAndSettle();
       expect(posterTitles(tester), contains('Dune 2021'));
+    });
+
+    testWidgets('should show the trending books under the Books chip with an '
+        'empty query', (tester) async {
+      when(
+        () => bookRepo.fetchTrendingBooks(),
+      ).thenAnswer((_) async => const [_dune, _messiah, _children]);
+      await pumpPage(tester);
+      await tester.tap(find.text('Books'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Trending books this week'), findsOneWidget);
+      expect(posterTitles(tester), [
+        'Dune (book)',
+        'Dune Messiah (book)',
+        'Children of Dune',
+      ]);
+      verify(() => bookRepo.fetchTrendingBooks()).called(1);
+    });
+
+    testWidgets('should show a retry when the trending books fail', (
+      tester,
+    ) async {
+      when(
+        () => bookRepo.fetchTrendingBooks(),
+      ).thenThrow(const NetworkException('offline'));
+      await pumpPage(tester);
+      await tester.tap(find.text('Books'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Books unavailable for now.'), findsOneWidget);
+      expect(find.byKey(const Key('discovery_books_retry')), findsOneWidget);
+
+      when(
+        () => bookRepo.fetchTrendingBooks(),
+      ).thenAnswer((_) async => const [_dune, _messiah, _children]);
+      await tester.tap(find.byKey(const Key('discovery_books_retry')));
+      await tester.pumpAndSettle();
+
+      expect(posterTitles(tester), contains('Dune (book)'));
+      // Initial load, the tap on « Books » retrying the failure, and the
+      // explicit retry button: three requests in total.
+      verify(() => bookRepo.fetchTrendingBooks()).called(3);
+    });
+
+    testWidgets('should show the trending books row under All with an empty '
+        'query', (tester) async {
+      when(
+        () => bookRepo.fetchTrendingBooks(),
+      ).thenAnswer((_) async => const [_dune, _messiah, _children]);
+      await pumpPage(tester);
+
+      expect(
+        find.byKey(const Key('discovery_trending_books_section')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('trending_book_openlibrary:OL893415W')),
+        findsOneWidget,
+      );
+      expect(find.text('Trending books this week'), findsOneWidget);
+    });
+
+    testWidgets('should hide the trending books row when filters exclude '
+        'books', (tester) async {
+      when(
+        () => bookRepo.fetchTrendingBooks(),
+      ).thenAnswer((_) async => const [_dune, _messiah, _children]);
+      searchProvider.setFilters(filters: const SearchFilters(minRating: 7));
+      await pumpPage(tester);
+
+      expect(
+        find.byKey(const Key('discovery_trending_books_section')),
+        findsNothing,
+      );
     });
 
     testWidgets('should open the book page from a result', (tester) async {

@@ -115,7 +115,9 @@ class FakeTmdb implements HttpClientAdapter {
       shows[tvId] ??
       FakeShow(seasons: seasonsPerShow, episodesPerSeason: episodesPerSeason);
 
-  /// Every request received, in order (including failed ones).
+  /// Every TMDB request received, in order (including failed ones). The
+  /// Open Library book requests are routed next to TMDB but left out: app
+  /// tests count and filter the TMDB traffic.
   final List<Uri> requests = [];
 
   /// Requests no route covers. Must stay empty.
@@ -171,7 +173,9 @@ class FakeTmdb implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     final uri = options.uri;
-    requests.add(uri);
+    // Open Library is not TMDB: it only shows up in `unhandled` when the
+    // route is missing, never in the request metrics.
+    if (uri.host != openLibraryHost) requests.add(uri);
     inFlight++;
     if (inFlight > maxInFlight) maxInFlight = inFlight;
     try {
