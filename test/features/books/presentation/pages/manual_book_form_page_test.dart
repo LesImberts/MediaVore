@@ -96,9 +96,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  void mockFindBySourceNull() {
+  void mockFindMatchingNull() {
     when(
-      () => library.findBySource(any(), any()),
+      () => library.findMatching(
+        source: any(named: 'source'),
+        sourceId: any(named: 'sourceId'),
+        isbn13: any(named: 'isbn13'),
+      ),
     ).thenAnswer((_) async => null);
   }
 
@@ -255,7 +259,7 @@ void main() {
         when(
           () => bookRepo.fetchBookByIsbn(any()),
         ).thenAnswer((_) async => _stranger);
-        mockFindBySourceNull();
+        mockFindMatchingNull();
         mockAdd();
         await pumpForm(tester);
         await enterIsbn(tester, _isbn13);
@@ -296,7 +300,13 @@ void main() {
         when(
           () => bookRepo.fetchBookByIsbn(any()),
         ).thenAnswer((_) async => _stranger);
-        when(() => library.findBySource(any(), any())).thenAnswer(
+        when(
+          () => library.findMatching(
+            source: any(named: 'source'),
+            sourceId: any(named: 'sourceId'),
+            isbn13: any(named: 'isbn13'),
+          ),
+        ).thenAnswer(
           (_) async => _libraryBook(source: 'isbn', sourceId: _isbn13),
         );
         await pumpForm(tester);
@@ -306,7 +316,13 @@ void main() {
         await tester.tap(find.text('Add this book'));
         await tester.pumpAndSettle();
 
-        verify(() => library.findBySource('isbn', _isbn13)).called(1);
+        verify(
+          () => library.findMatching(
+            source: 'isbn',
+            sourceId: _isbn13,
+            isbn13: _isbn13,
+          ),
+        ).called(1);
         verifyNever(
           () => library.addBook(
             any(),

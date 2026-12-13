@@ -27,6 +27,25 @@ void main() {
     subjects: ['Science fiction'],
   );
 
+  /// Stores a raw [BookModel] (as an entry that predates the ISBN dedup) and
+  /// returns its id.
+  Future<int> putBook(
+    Isar isar, {
+    required String source,
+    required String sourceId,
+    String? isbn13,
+    required DateTime addedAt,
+  }) async {
+    final model = BookModel()
+      ..source = source
+      ..sourceId = sourceId
+      ..isbn13 = isbn13
+      ..title = 'Dune'
+      ..addedAt = addedAt
+      ..updatedAt = addedAt;
+    return isar.writeTxn(() => isar.bookModels.put(model));
+  }
+
   setUpAll(() async {
     await Isar.initializeIsarCore(download: true);
   });
@@ -115,6 +134,49 @@ void main() {
         throwsArgumentError,
       );
     });
+
+    test('should not duplicate a book whose ISBN is already in the library '
+        'under another source', () async {
+      final first = await repository.addBook(dune);
+      final second = await repository.addBook(
+        const Book(title: 'Dune', isbn: '9780441172719'),
+        status: BookStatus.read,
+      );
+
+      expect(second.id, first.id);
+      expect(second.source, BookSources.openLibrary);
+      expect(second.status, BookStatus.toRead);
+      expect(await isar.bookModels.count(), 1);
+    });
+
+    test(
+      'should return the oldest entry when an ISBN already has duplicates',
+      () async {
+        final older = await putBook(
+          isar,
+          source: BookSources.openLibrary,
+          sourceId: 'OL999W',
+          isbn13: '9780441172719',
+          addedAt: DateTime(2025),
+        );
+        await putBook(
+          isar,
+          source: BookSources.google,
+          sourceId: 'vol-dup',
+          isbn13: '9780441172719',
+          addedAt: DateTime(2026),
+        );
+
+        final added = await repository.addBook(
+          const Book(title: 'Dune', isbn: '0441172717'),
+          source: BookSources.manual,
+          sourceId: 'local-dup',
+        );
+
+        expect(added.id, older);
+        expect(await isar.bookModels.count(), 2);
+      },
+    );
 
     test('should throw when no source identifier is available', () async {
       expect(
@@ -351,6 +413,104 @@ void main() {
 
       await withRead.timeout(const Duration(seconds: 5));
     });
+
+    test('should watch a book by ISBN across sources, oldest first', () async {
+      final older = await putBook(
+        isar,
+        source: BookSources.openLibrary,
+        sourceId: 'OL999W',
+        isbn13: '9780441172719',
+        addedAt: DateTime(2025),
+      );
+      final newer = await putBook(
+        isar,
+        source: BookSources.google,
+        sourceId: 'vol-dup',
+        isbn13: '9780441172719',
+        addedAt: DateTime(2026),
+      );
+
+      final byIsbn = repository
+          .watchBook(BookSources.isbn, 'no-such-key', isbn13: '9780441172719')
+          .asBroadcastStream();
+      expect((await byIsbn.first)!.id, older);
+
+      // The keyed entry wins over an older ISBN twin.
+      final byKey = repository
+          .watchBook(BookSources.google, 'vol-dup', isbn13: '9780441172719')
+          .asBroadcastStream();
+      expect((await byKey.first)!.id, newer);
+    });
+  });
+
+  group('BookLibraryRepositoryImpl.findMatching', () {
+    test('should prefer the key when it exists', () async {
+      final book = await repository.addBook(dune);
+
+      final matched = await repository.findMatching(
+        source: BookSources.openLibrary,
+        sourceId: 'OL893415W',
+        isbn13: '9780441172719',
+      );
+
+      expect(matched!.id, book.id);
+      expect(matched.source, BookSources.openLibrary);
+    });
+
+    test('should match by ISBN across sources, oldest winning', () async {
+      final older = await putBook(
+        isar,
+        source: BookSources.openLibrary,
+        sourceId: 'OL999W',
+        isbn13: '9780441172719',
+        addedAt: DateTime(2025),
+      );
+      final newer = await putBook(
+        isar,
+        source: BookSources.google,
+        sourceId: 'vol-dup',
+        isbn13: '9780441172719',
+        addedAt: DateTime(2026),
+      );
+
+      // The ISBN-10 normalizes to the same ISBN-13.
+      final matched = await repository.findMatching(
+        source: BookSources.isbn,
+        sourceId: 'no-such-key',
+        isbn13: '0441172717',
+      );
+      expect(matched!.id, older);
+
+      final byKey = await repository.findMatching(
+        source: BookSources.google,
+        sourceId: 'vol-dup',
+        isbn13: '9780441172719',
+      );
+      expect(byKey!.id, newer);
+    });
+
+    test(
+      'should return null when neither the key nor the ISBN matches',
+      () async {
+        await repository.addBook(dune);
+
+        expect(
+          await repository.findMatching(
+            source: BookSources.isbn,
+            sourceId: 'no-such-key',
+          ),
+          isNull,
+        );
+        expect(
+          await repository.findMatching(
+            source: BookSources.isbn,
+            sourceId: 'no-such-key',
+            isbn13: '123',
+          ),
+          isNull,
+        );
+      },
+    );
   });
 
   group('BookLibraryRepositoryImpl.setSeries', () {

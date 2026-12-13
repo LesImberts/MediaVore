@@ -170,6 +170,37 @@ void main() {
       expect(provider.candidates.map((c) => c.title), ['Book Two']);
     });
 
+    test('should keep a book whose ISBN is in the library under another source '
+        'out of the deck', () async {
+      when(() => bookLibrary.getBooks()).thenAnswer(
+        (_) async => [
+          LibraryBook(
+            id: 3,
+            source: 'isbn',
+            sourceId: '9780441172719',
+            isbn13: '9780441172719',
+            title: 'Dune',
+            status: BookStatus.toRead,
+            currentPage: 0,
+            addedAt: DateTime(2024),
+            updatedAt: DateTime(2024),
+          ),
+        ],
+      );
+      seedTrending([
+        const Book(
+          openLibraryKey: '/works/OL42W',
+          title: 'Dune',
+          isbn: '9780441172719',
+        ),
+        tBook2,
+      ]);
+
+      await provider.init(filter: MediaKind.book);
+
+      expect(provider.candidates.map((c) => c.title), ['Book Two']);
+    });
+
     test(
       'should propose a book after every three titles in the All filter',
       () async {

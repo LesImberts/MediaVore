@@ -189,5 +189,69 @@ void main() {
       provider.dispose();
       await stream.close();
     });
+
+    test(
+      'should match the library by ISBN when the result has another key',
+      () async {
+        final library = MockBookLibraryRepository();
+        final stream = StreamController<List<LibraryBook>>();
+        when(library.watchBooks).thenAnswer((_) => stream.stream);
+        when(
+          () => repository.searchBooks(any(), language: any(named: 'language')),
+        ).thenAnswer(
+          (_) async => const [
+            Book(
+              openLibraryKey: '/works/OL893415W',
+              title: 'Dune',
+              authors: ['Frank Herbert'],
+              isbn: '9780441172719',
+            ),
+          ],
+        );
+        final provider = BookSearchProvider(
+          repository: repository,
+          library: library,
+        );
+        await provider.search('dune');
+
+        // The library holds the book under a Google Books key, not the Open
+        // Library key of the result: only the ISBN can match.
+        stream.add([
+          LibraryBook(
+            id: 7,
+            source: BookSources.google,
+            sourceId: 'vol-x',
+            isbn13: '9780441172719',
+            title: 'Dune',
+            status: BookStatus.read,
+            currentPage: 0,
+            addedAt: DateTime.utc(2026),
+            updatedAt: DateTime.utc(2026),
+          ),
+        ]);
+        await pumpEventQueue();
+
+        expect(
+          provider.statusOf(
+            const Book(
+              openLibraryKey: '/works/OL893415W',
+              title: 'Dune',
+              isbn: '9780441172719',
+            ),
+          ),
+          BookStatus.read,
+        );
+        // « hide seen » drops the book matched through its ISBN.
+        expect(
+          provider
+              .visible(const SearchFilters(hideSeen: true))
+              .map((b) => b.title),
+          isEmpty,
+        );
+
+        provider.dispose();
+        await stream.close();
+      },
+    );
   });
 }
