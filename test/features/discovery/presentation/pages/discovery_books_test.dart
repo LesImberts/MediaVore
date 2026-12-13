@@ -272,13 +272,23 @@ void main() {
       await tester.tap(find.byKey(const Key('discovery_empty_add_manual')));
       await tester.pumpAndSettle();
       expect(find.byType(ManualBookFormPage), findsOneWidget);
-      expect(find.text('Obscure tome'), findsOneWidget);
+      // The query prefilled the title. The cover preview placeholder below
+      // the cover field renders the same title, so check the field itself.
+      expect(
+        tester
+            .widget<TextFormField>(find.byKey(ManualBookFormPage.titleFieldKey))
+            .controller!
+            .text,
+        'Obscure tome',
+      );
 
       await tester.enterText(
         find.byKey(ManualBookFormPage.authorsFieldKey),
         'A. Writer, B. Writer',
       );
       await tester.enterText(find.byKey(ManualBookFormPage.pagesFieldKey), '0');
+      await tester.ensureVisible(find.byKey(ManualBookFormPage.saveButtonKey));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(ManualBookFormPage.saveButtonKey));
       await tester.pumpAndSettle();
       expect(find.text('Enter a number of pages above 0'), findsOneWidget);
@@ -291,6 +301,8 @@ void main() {
         find.byKey(ManualBookFormPage.isbnFieldKey),
         '978-0-441-17271-9',
       );
+      await tester.ensureVisible(find.byKey(ManualBookFormPage.saveButtonKey));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(ManualBookFormPage.saveButtonKey));
       await tester.pumpAndSettle();
 

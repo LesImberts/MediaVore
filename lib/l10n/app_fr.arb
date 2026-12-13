@@ -961,6 +961,14 @@
   "manualBookPagesLabel": "Nombre de pages",
   "manualBookIsbnLabel": "ISBN",
   "manualBookIsbnInvalid": "ISBN invalide",
+  "manualBookCoverLabel": "Couverture (URL de l'image)",
+  "@manualBookCoverLabel": {
+    "description": "Libellé du champ facultatif d'URL d'image de couverture du formulaire de livre manuel."
+  },
+  "manualBookCoverInvalid": "Saisissez un lien d'image commençant par http(s)://",
+  "@manualBookCoverInvalid": {
+    "description": "Erreur de champ quand l'URL de couverture du formulaire de livre manuel n'est pas un lien http(s) absolu."
+  },
   "manualBookIsbnEmpty": "Saisissez un ISBN à rechercher",
   "manualBookIsbnLookupTooltip": "Rechercher le livre par ISBN",
   "manualBookIsbnScanTooltip": "Scanner le code-barres",

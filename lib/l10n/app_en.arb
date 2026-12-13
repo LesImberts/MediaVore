@@ -2484,6 +2484,14 @@
   "manualBookPagesLabel": "Number of pages",
   "manualBookIsbnLabel": "ISBN",
   "manualBookIsbnInvalid": "Invalid ISBN",
+  "manualBookCoverLabel": "Cover (image URL)",
+  "@manualBookCoverLabel": {
+    "description": "Label of the optional cover image URL field of the manual book form."
+  },
+  "manualBookCoverInvalid": "Enter an image link starting with http(s)://",
+  "@manualBookCoverInvalid": {
+    "description": "Field error when the cover URL of the manual book form is not an absolute http(s) link."
+  },
   "manualBookIsbnEmpty": "Enter an ISBN to look up",
   "@manualBookIsbnEmpty": {
     "description": "Hint when the ISBN lookup is triggered with an empty field."
