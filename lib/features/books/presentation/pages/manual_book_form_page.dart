@@ -384,7 +384,8 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
   }
 
   /// Adds [book] to the library under its Open Library/ISBN key; reports and
-  /// closes with the existing entry when it is already there.
+  /// closes with the existing entry when it is already there (by key or by
+  /// ISBN under another source).
   Future<void> _addFoundBook(Book book) async {
     final l10n = context.l10n;
     final key = BookSources.keyOf(book);
@@ -394,7 +395,11 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
     }
     final library = widget.repository ?? locator<BookLibraryRepository>();
     try {
-      final existing = await library.findBySource(key.$1, key.$2);
+      final existing = await library.findMatching(
+        source: key.$1,
+        sourceId: key.$2,
+        isbn13: book.isbn,
+      );
       if (existing != null) {
         if (!mounted) return;
         showAppMessage(l10n.manualBookAlreadyInLibrary);

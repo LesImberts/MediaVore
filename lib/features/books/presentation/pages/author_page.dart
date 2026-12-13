@@ -14,6 +14,7 @@ import 'package:mediavore/features/books/domain/entities/library_book.dart';
 import 'package:mediavore/features/books/domain/repositories/adaptation_repository.dart';
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
 import 'package:mediavore/features/books/domain/repositories/book_repository.dart';
+import 'package:mediavore/features/books/domain/services/library_book_index.dart';
 import 'package:mediavore/features/books/presentation/pages/book_detail_page.dart';
 import 'package:mediavore/features/books/presentation/utils/adaptation_titles.dart';
 import 'package:mediavore/features/books/presentation/widgets/adaptation_list.dart';
@@ -80,12 +81,10 @@ class _AuthorPageState extends State<AuthorPage> {
   BookAuthor? _author;
   List<Book> _works = const [];
   List<AdaptationLink> _adaptations = const [];
-  final Set<String> _libraryKeys = {};
-  final Set<String> _readKeys = {};
 
-  /// Library entries by their `source:sourceId` key, so works of the author
-  /// can reuse the book's manual links and cached adaptations.
-  final Map<String, LibraryBook> _libraryBooksByKey = {};
+  /// Library index, so works of the author can reuse the book's manual links
+  /// and cached adaptations and show their reading state by key or ISBN.
+  LibraryBookIndex _library = LibraryBookIndex.from(const []);
 
   /// Library books whose `authorIds` mention this author, whatever key their
   /// work is stored under (a work `OL…W`, an edition `OL…M` or an ISBN). Their
@@ -154,18 +153,7 @@ class _AuthorPageState extends State<AuthorPage> {
       if (!mounted) return;
       final authorKey = BookSources.normalizeOpenLibraryKey(widget.authorKey);
       setState(() {
-        _libraryKeys
-          ..clear()
-          ..addAll([for (final b in books) '${b.source}:${b.sourceId}']);
-        _readKeys
-          ..clear()
-          ..addAll([
-            for (final b in books)
-              if (b.readCount > 0) '${b.source}:${b.sourceId}',
-          ]);
-        _libraryBooksByKey
-          ..clear()
-          ..addAll({for (final b in books) '${b.source}:${b.sourceId}': b});
+        _library = LibraryBookIndex.from(books);
         _libraryBooksOfAuthor
           ..clear()
           ..addAll([
@@ -263,23 +251,14 @@ class _AuthorPageState extends State<AuthorPage> {
     }
   }
 
-  LibraryBook? _libraryBookOf(Book work) {
-    final key = BookSources.keyOf(work);
-    if (key == null) return null;
-    return _libraryBooksByKey['${key.$1}:${key.$2}'];
-  }
+  LibraryBook? _libraryBookOf(Book work) => _library.lookup(work);
 
   bool _isRead(Book work) {
-    final key = BookSources.keyOf(work);
-    if (key == null) return false;
-    return _readKeys.contains('${key.$1}:${key.$2}');
+    final book = _library.lookup(work);
+    return book != null && book.readCount > 0;
   }
 
-  bool _isInLibrary(Book work) {
-    final key = BookSources.keyOf(work);
-    if (key == null) return false;
-    return _libraryKeys.contains('${key.$1}:${key.$2}');
-  }
+  bool _isInLibrary(Book work) => _library.contains(work);
 
   bool _isSeen(AdaptationLink link) {
     final seen = Provider.of<SearchProvider?>(

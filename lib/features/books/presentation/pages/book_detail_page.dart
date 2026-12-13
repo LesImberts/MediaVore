@@ -201,7 +201,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
       });
     }
     _subscription = _repository
-        .watchBook(widget.source, widget.sourceId)
+        .watchBook(widget.source, widget.sourceId, isbn13: widget.remote?.isbn)
         .listen(
           (book) {
             if (!mounted) return;

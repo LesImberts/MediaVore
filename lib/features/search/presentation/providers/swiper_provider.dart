@@ -15,6 +15,7 @@ import 'package:mediavore/features/books/domain/entities/library_book.dart';
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
 import 'package:mediavore/features/books/domain/repositories/book_repository.dart';
 import 'package:mediavore/features/books/domain/services/book_suggestion_seeds.dart';
+import 'package:mediavore/features/books/domain/services/library_book_index.dart';
 import 'package:mediavore/features/media_details/data/models/swipe_decision_model.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
@@ -108,6 +109,7 @@ class SwiperProvider extends ChangeNotifier {
   int _mediaSinceBook = 0;
   List<LibraryBook> _libraryBooks = const [];
   final Set<String> _libraryBookKeys = {};
+  LibraryBookIndex _libraryIndex = LibraryBookIndex.from(const []);
   final Set<String> _decidedBookKeys = {};
 
   MediaKind? _filter;
@@ -232,6 +234,7 @@ class SwiperProvider extends ChangeNotifier {
       _libraryBookKeys
         ..clear()
         ..addAll(_libraryBooks.map(_libraryBookKey).whereType<String>());
+      _libraryIndex = LibraryBookIndex.from(_libraryBooks);
     }
   }
 
@@ -873,7 +876,8 @@ class SwiperProvider extends ChangeNotifier {
       final book = _pendingBooks.removeFirst();
       final key = _bookKey(book);
       if (key == null) continue;
-      if (_decidedBookKeys.contains(key) || _libraryBookKeys.contains(key)) {
+      if (_decidedBookKeys.contains(key)) continue;
+      if (_libraryBookKeys.contains(key) || _libraryIndex.contains(book)) {
         continue;
       }
       if (_candidates.any((c) => c.isBook && _bookKey(c.book!) == key)) {
@@ -914,11 +918,13 @@ class SwiperProvider extends ChangeNotifier {
   }
 
   /// Whether [book] can still join the deck: it has a key, is not decided,
-  /// is not in the library, is not already queued and is not shown already.
+  /// is not in the library (by key or by ISBN), is not already queued and is
+  /// not shown already.
   bool _isBookNew(Book book) {
     final key = _bookKey(book);
     if (key == null) return false;
-    if (_decidedBookKeys.contains(key) || _libraryBookKeys.contains(key)) {
+    if (_decidedBookKeys.contains(key)) return false;
+    if (_libraryBookKeys.contains(key) || _libraryIndex.contains(book)) {
       return false;
     }
     if (_candidates.any((c) => c.isBook && _bookKey(c.book!) == key)) {

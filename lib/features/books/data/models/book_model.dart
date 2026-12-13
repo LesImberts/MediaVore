@@ -15,6 +15,8 @@ class BookModel {
 
   late String sourceId;
 
+  /// Non-unique: the same ISBN can already exist under several sources.
+  @Index()
   String? isbn13;
 
   late String title;
