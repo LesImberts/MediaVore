@@ -128,12 +128,18 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
         pageCount: int.tryParse(_pages.text.trim()),
         isbn: Isbn.toIsbn13(_isbn.text),
       );
+      final sourceId = ManualBookFormPage.newSourceId(DateTime.now());
       final saved = await repository.addBook(
         book,
         source: BookSources.manual,
-        sourceId: ManualBookFormPage.newSourceId(DateTime.now()),
+        sourceId: sourceId,
       );
-      if (mounted) Navigator.of(context).pop(saved);
+      if (!mounted) return;
+      // Another entry came back: its ISBN was already in the library.
+      if (saved.source != BookSources.manual || saved.sourceId != sourceId) {
+        showAppMessage(context.l10n.manualBookAlreadyInLibrary);
+      }
+      Navigator.of(context).pop(saved);
     } catch (e) {
       debugPrint('ManualBookFormPage: save failed: $e');
       if (mounted) {

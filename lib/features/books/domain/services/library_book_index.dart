@@ -29,12 +29,16 @@ class LibraryBookIndex {
     return isbn13 == null ? null : _byIsbn[isbn13];
   }
 
+  /// Entry keyed `(source, sourceId)`, else the oldest one with [isbn].
+  LibraryBook? lookupKey(String source, String sourceId, {String? isbn}) =>
+      byKey(source, sourceId) ?? byIsbn(isbn);
+
   /// Entry matching [book]: its `BookSources.keyOf` key, else — when the book
   /// has an ISBN — the oldest entry carrying that ISBN, all sources included.
   LibraryBook? lookup(Book book) {
     final key = BookSources.keyOf(book);
-    final byKey = key == null ? null : _byKey[_keyOf(key.$1, key.$2)];
-    return byKey ?? byIsbn(book.isbn);
+    if (key == null) return null;
+    return lookupKey(key.$1, key.$2, isbn: book.isbn);
   }
 
   /// Whether [book] is in the library (by key or by ISBN-13).

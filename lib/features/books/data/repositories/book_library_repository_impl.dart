@@ -12,6 +12,7 @@ import 'package:mediavore/features/books/domain/entities/library_book.dart';
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
 import 'package:mediavore/features/books/domain/services/book_progress_rules.dart';
 import 'package:mediavore/features/books/domain/services/isbn.dart';
+import 'package:mediavore/features/books/domain/services/library_book_index.dart';
 
 /// Isar implementation of [BookLibraryRepository].
 @LazySingleton(as: BookLibraryRepository)
@@ -38,11 +39,8 @@ class BookLibraryRepositoryImpl implements BookLibraryRepository {
       if (existing != null) return existing.id;
       // Same ISBN under another source: keep the existing entry unchanged.
       if (isbn13 != null) {
-        final byIsbn = await _isar.bookModels
-            .where()
-            .isbn13EqualTo(isbn13)
-            .findAll();
-        if (byIsbn.isNotEmpty) return byIsbn.reduce(_olderModel).id;
+        final twinId = await _oldestIdByIsbn13(isbn13);
+        if (twinId != null) return twinId;
       }
       final now = _now();
       final pageCount = (book.pageCount ?? 0) > 0 ? book.pageCount : null;
@@ -131,21 +129,22 @@ class BookLibraryRepositoryImpl implements BookLibraryRepository {
     required String sourceId,
     String? isbn13,
   }) async {
-    final bySource = await _isar.bookModels.getBySourceSourceId(
-      source,
-      sourceId,
-    );
-    if (bySource != null)
-      return _toEntity(bySource, await _readsOf(bySource.id));
+    final bySource = await findBySource(source, sourceId);
+    if (bySource != null) return bySource;
     final normalized = Isbn.toIsbn13(isbn13);
     if (normalized == null) return null;
-    final byIsbn = await _isar.bookModels
+    final id = await _oldestIdByIsbn13(normalized);
+    return id == null ? null : getBook(id);
+  }
+
+  /// Id of the oldest entry carrying [isbn13], all sources included.
+  Future<int?> _oldestIdByIsbn13(String isbn13) async {
+    final models = await _isar.bookModels
         .where()
-        .isbn13EqualTo(normalized)
+        .isbn13EqualTo(isbn13)
         .findAll();
-    if (byIsbn.isEmpty) return null;
-    final oldest = byIsbn.reduce(_olderModel);
-    return _toEntity(oldest, await _readsOf(oldest.id));
+    final twins = [for (final model in models) _toEntity(model, const [])];
+    return LibraryBookIndex.from(twins).byIsbn(isbn13)?.id;
   }
 
   @override
@@ -217,28 +216,11 @@ class BookLibraryRepositoryImpl implements BookLibraryRepository {
     String sourceId, {
     String? isbn13,
   }) {
-    final normalized = Isbn.toIsbn13(isbn13);
-    return watchBooks().map((books) {
-      final bySource = books
-          .where((b) => b.source == source && b.sourceId == sourceId)
-          .firstOrNull;
-      if (bySource != null) return bySource;
-      if (normalized == null) return null;
-      LibraryBook? oldest;
-      for (final book in books) {
-        if (Isbn.toIsbn13(book.isbn13) != normalized) continue;
-        if (oldest == null || _isOlder(book, oldest)) oldest = book;
-      }
-      return oldest;
-    });
-  }
-
-  /// The older of two entries sharing a key candidate: `addedAt` first, then
-  /// id, deterministically.
-  static bool _isOlder(LibraryBook a, LibraryBook b) {
-    final byDate = a.addedAt.compareTo(b.addedAt);
-    if (byDate != 0) return byDate < 0;
-    return a.id < b.id;
+    return watchBooks().map(
+      (books) => LibraryBookIndex.from(
+        books,
+      ).lookupKey(source, sourceId, isbn: isbn13),
+    );
   }
 
   @override
@@ -451,13 +433,6 @@ class BookLibraryRepositoryImpl implements BookLibraryRepository {
     final model = await _isar.bookModels.get(bookId);
     if (model == null) throw StateError('No book with id $bookId.');
     return model;
-  }
-
-  /// The older of two models: `addedAt` first, then id, deterministically.
-  static BookModel _olderModel(BookModel a, BookModel b) {
-    final byDate = a.addedAt.compareTo(b.addedAt);
-    if (byDate != 0) return byDate < 0 ? a : b;
-    return a.id <= b.id ? a : b;
   }
 
   Future<BookReadModel> _requireRead(int readId) async {
