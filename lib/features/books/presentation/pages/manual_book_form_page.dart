@@ -576,11 +576,10 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
                         ],
                       ),
               ),
-              textInputAction: TextInputAction.done,
+              textInputAction: TextInputAction.next,
               onChanged: (_) {
                 if (_isbnError != null) setState(() => _isbnError = null);
               },
-              onFieldSubmitted: (_) => _save(),
               validator: (v) {
                 final text = v?.trim() ?? '';
                 if (text.isEmpty) return null;
@@ -598,7 +597,9 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
                 labelText: l10n.manualBookCoverLabel,
                 border: const OutlineInputBorder(),
               ),
-              textInputAction: TextInputAction.next,
+              // Last field: submitting it saves the form.
+              textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) => _save(),
               validator: (v) {
                 final text = v?.trim() ?? '';
                 if (text.isEmpty) return null;

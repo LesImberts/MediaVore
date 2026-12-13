@@ -1146,6 +1146,24 @@ void main() {
       expect(savedBook().coverUrl, isNull);
       expect(find.byType(ManualBookFormPage), findsNothing);
     });
+
+    testWidgets(
+      'should save when the cover field, the last one, is submitted',
+      (tester) async {
+        mockAddManual();
+        await pumpForm(tester);
+        await tester.enterText(
+          find.byKey(ManualBookFormPage.titleFieldKey),
+          'A title',
+        );
+        await enterCover(tester, 'https://example.org/c.jpg');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+
+        expect(savedBook().coverUrl, 'https://example.org/c.jpg');
+        expect(find.byType(ManualBookFormPage), findsNothing);
+      },
+    );
   });
 
   group('cover preview', () {
