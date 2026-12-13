@@ -1912,6 +1912,36 @@
       }
     }
   },
+  "sagaBooksRow": "Books",
+  "sagaFilmsRow": "Films",
+  "sagaReadCount": "{read, plural, =0{0 of {total} books read} =1{1 of {total} books read} other{{read} of {total} books read}}",
+  "@sagaReadCount": {
+    "placeholders": {
+      "read": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "sagaMixedCount": "{seen, plural, =0{0 of {filmsTotal} films seen} =1{1 of {filmsTotal} films seen} other{{seen} of {filmsTotal} films seen}} · {read, plural, =0{0 of {booksTotal} books read} =1{1 of {booksTotal} books read} other{{read} of {booksTotal} books read}}",
+  "@sagaMixedCount": {
+    "placeholders": {
+      "seen": {
+        "type": "int"
+      },
+      "filmsTotal": {
+        "type": "int"
+      },
+      "read": {
+        "type": "int"
+      },
+      "booksTotal": {
+        "type": "int"
+      }
+    }
+  },
   "detailSeasonEpisodes": "{count, plural, =1{1 episode} other{{count} episodes}}",
   "@detailSeasonEpisodes": {
     "placeholders": {
@@ -2380,6 +2410,24 @@
   "bookEditPageCount": "Edit number of pages",
   "bookPageCountUpdated": "Number of pages updated",
   "bookPageCountInvalid": "Enter a number of pages above 0",
+  "bookEditSeries": "Edit series",
+  "bookSeriesName": "Series name",
+  "bookSeriesPosition": "Volume (optional)",
+  "bookSeriesRemove": "Remove from series",
+  "bookSeriesNameRequired": "Enter a series name",
+  "bookSeriesInvalid": "Enter a volume above 0",
+  "bookSeriesUpdated": "Series updated",
+  "bookSeriesChip": "{name} · vol. {volume}",
+  "@bookSeriesChip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "volume": {
+        "type": "String"
+      }
+    }
+  },
   "bookDeleteLastRead": "Delete the last read",
   "bookDeleteReadMessage": "The read finished on {date} will be deleted.",
   "@bookDeleteReadMessage": {

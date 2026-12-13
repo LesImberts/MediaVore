@@ -347,6 +347,23 @@ class BookLibraryRepositoryImpl implements BookLibraryRepository {
     return (await getBook(bookId))!;
   }
 
+  @override
+  Future<LibraryBook> setSeries(
+    int bookId, {
+    String? seriesName,
+    double? seriesPosition,
+  }) async {
+    final name = seriesName?.trim() ?? '';
+    await _isar.writeTxn(() async {
+      final model = await _requireBook(bookId);
+      model
+        ..seriesName = name.isEmpty ? null : name
+        ..seriesPosition = name.isEmpty ? null : seriesPosition;
+      await _isar.bookModels.put(model);
+    });
+    return (await getBook(bookId))!;
+  }
+
   /// Applies [compute] to the book in one transaction and records a read when
   /// the change finishes a reading.
   Future<LibraryBook> _mutate(

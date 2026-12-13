@@ -723,6 +723,10 @@
   "sagaUpcomingWithYear": "À venir ({year})",
   "sagaAddMissing": "{count, plural, =1{Ajouter 1 film manquant à « {list} »} other{Ajouter {count} films manquants à « {list} »}}",
   "sagaMissingAdded": "{count, plural, =1{1 film ajouté à « {list} »} other{{count} films ajoutés à « {list} »}}",
+  "sagaBooksRow": "Livres",
+  "sagaFilmsRow": "Films",
+  "sagaReadCount": "{read, plural, =0{0 livre lu sur {total}} =1{1 livre lu sur {total}} other{{read} livres lus sur {total}}}",
+  "sagaMixedCount": "{seen, plural, =0{0 film vu sur {filmsTotal}} =1{1 film vu sur {filmsTotal}} other{{seen} films vus sur {filmsTotal}}} · {read, plural, =0{0 livre lu sur {booksTotal}} =1{1 livre lu sur {booksTotal}} other{{read} livres lus sur {booksTotal}}}",
   "detailSeasonEpisodes": "{count, plural, =1{1 épisode} other{{count} épisodes}}",
   "detailSeasonSeenShort": "{seen}/{total} vus",
   "togetherSessionSetup": "Préparer la séance",
@@ -919,6 +923,24 @@
   "bookEditPageCount": "Modifier le nombre de pages",
   "bookPageCountUpdated": "Nombre de pages modifié",
   "bookPageCountInvalid": "Saisissez un nombre de pages supérieur à 0",
+  "bookEditSeries": "Modifier le cycle",
+  "bookSeriesName": "Nom du cycle",
+  "bookSeriesPosition": "Tome (facultatif)",
+  "bookSeriesRemove": "Retirer du cycle",
+  "bookSeriesNameRequired": "Saisissez un nom de cycle",
+  "bookSeriesInvalid": "Saisissez un tome supérieur à 0",
+  "bookSeriesUpdated": "Cycle mis à jour",
+  "bookSeriesChip": "{name} · tome {volume}",
+  "@bookSeriesChip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "volume": {
+        "type": "String"
+      }
+    }
+  },
   "bookDeleteLastRead": "Supprimer la dernière lecture",
   "bookDeleteReadMessage": "La lecture terminée le {date} sera supprimée.",
   "bookReadDeleted": "Lecture supprimée",

@@ -25,6 +25,9 @@ import '../../../../helpers/pump_app.dart';
 /// In-memory library applying the real [BookProgressRules]; the Isar
 /// implementation is covered by `book_library_repository_impl_test.dart`.
 class _FakeLibrary implements BookLibraryRepository {
+  /// Sentinel for [_copy]: the caller did not want to change the field.
+  static const Object _unset = Object();
+
   final _books = <int, LibraryBook>{};
   final _changes = StreamController<void>.broadcast();
   var _nextId = 1;
@@ -48,6 +51,8 @@ class _FakeLibrary implements BookLibraryRepository {
     List<BookRead>? reads,
     List<String>? linkedMedia,
     DateTime? updatedAt,
+    Object? seriesName = _unset,
+    Object? seriesPosition = _unset,
   }) => LibraryBook(
     id: b.id,
     source: b.source,
@@ -62,6 +67,12 @@ class _FakeLibrary implements BookLibraryRepository {
     updatedAt: updatedAt ?? now,
     linkedMedia: linkedMedia ?? b.linkedMedia,
     reads: reads ?? b.reads,
+    seriesName: identical(seriesName, _unset)
+        ? b.seriesName
+        : seriesName as String?,
+    seriesPosition: identical(seriesPosition, _unset)
+        ? b.seriesPosition
+        : seriesPosition as double?,
   );
 
   LibraryBook _apply(LibraryBook b, BookProgressChange c, DateTime? at) => _put(
@@ -195,6 +206,26 @@ class _FakeLibrary implements BookLibraryRepository {
         b,
         pageCount: pageCount,
         currentPage: BookProgressRules.clampPage(b.currentPage, pageCount),
+      ),
+    );
+  }
+
+  @override
+  Future<LibraryBook> setSeries(
+    int bookId, {
+    String? seriesName,
+    double? seriesPosition,
+  }) async {
+    final b = _books[bookId]!;
+    final name = seriesName?.trim() ?? '';
+    return _put(
+      _copy(
+        b,
+        // An empty name clears the series; updatedAt is untouched, as in the
+        // real repository.
+        updatedAt: b.updatedAt,
+        seriesName: name.isEmpty ? null : name,
+        seriesPosition: name.isEmpty ? null : seriesPosition,
       ),
     );
   }
@@ -905,6 +936,166 @@ void main() {
         expect(current.reads, isEmpty);
         expect(current.status, BookStatus.reading);
         expect(find.byKey(const Key('bookReadsSection')), findsNothing);
+      });
+    });
+
+    group('edit series', () {
+      testWidgets('should set the series and volume from the dialog', (
+        tester,
+      ) async {
+        final book = await library.addBook(dune);
+        await pumpPage(tester, initial: book);
+
+        await tester.tap(find.byKey(const Key('bookMenuButton')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Edit series'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('bookSeriesNameField')),
+          'Le Cycle de Dune',
+        );
+        await tester.enterText(
+          find.byKey(const Key('bookSeriesPositionField')),
+          '2.5',
+        );
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+
+        final current = library.byKey('openlibrary', 'OL893415W')!;
+        expect(current.seriesName, 'Le Cycle de Dune');
+        expect(current.seriesPosition, 2.5);
+        expect(find.text('Series updated'), findsOneWidget);
+        // The header shows the cycle chip with the formatted volume.
+        expect(find.text('Le Cycle de Dune · vol. 2.5'), findsOneWidget);
+      });
+
+      testWidgets('should leave the volume unset when the field is empty', (
+        tester,
+      ) async {
+        final book = await library.addBook(dune);
+        await pumpPage(tester, initial: book);
+
+        await tester.tap(find.byKey(const Key('bookMenuButton')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Edit series'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('bookSeriesNameField')),
+          'Dune',
+        );
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+
+        final current = library.byKey('openlibrary', 'OL893415W')!;
+        expect(current.seriesName, 'Dune');
+        expect(current.seriesPosition, isNull);
+        expect(find.text('Dune · vol. 1'), findsNothing);
+      });
+
+      testWidgets('should require a name before saving', (tester) async {
+        final book = await library.addBook(dune);
+        await pumpPage(tester, initial: book);
+
+        await tester.tap(find.byKey(const Key('bookMenuButton')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Edit series'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Enter a series name'), findsOneWidget);
+        expect(library.byKey('openlibrary', 'OL893415W')!.seriesName, isNull);
+      });
+
+      testWidgets('should reject a volume not above zero', (tester) async {
+        final book = await library.addBook(dune);
+        await pumpPage(tester, initial: book);
+
+        await tester.tap(find.byKey(const Key('bookMenuButton')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Edit series'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('bookSeriesNameField')),
+          'Dune',
+        );
+        await tester.enterText(
+          find.byKey(const Key('bookSeriesPositionField')),
+          '0',
+        );
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Enter a volume above 0'), findsOneWidget);
+        expect(library.byKey('openlibrary', 'OL893415W')!.seriesName, isNull);
+      });
+
+      testWidgets('should remove the book from its cycle', (tester) async {
+        final book = await library.addBook(dune);
+        await library.setSeries(
+          book.id,
+          seriesName: 'Le Cycle de Dune',
+          seriesPosition: 2,
+        );
+        await pumpPage(tester, initial: book);
+
+        await tester.tap(find.byKey(const Key('bookMenuButton')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Edit series'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Remove from series'));
+        await tester.pumpAndSettle();
+
+        final current = library.byKey('openlibrary', 'OL893415W')!;
+        expect(current.seriesName, isNull);
+        expect(current.seriesPosition, isNull);
+        expect(find.text('Series updated'), findsOneWidget);
+      });
+
+      testWidgets('should cancel without changing anything', (tester) async {
+        final book = await library.addBook(dune);
+        await library.setSeries(book.id, seriesName: 'Dune');
+        await pumpPage(tester, initial: book);
+
+        await tester.tap(find.byKey(const Key('bookMenuButton')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Edit series'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+
+        final current = library.byKey('openlibrary', 'OL893415W')!;
+        expect(current.seriesName, 'Dune');
+        expect(current.seriesPosition, isNull);
+      });
+
+      testWidgets('should autocomplete an existing cycle name', (tester) async {
+        final book = await library.addBook(dune);
+        await library.setSeries(book.id, seriesName: 'Le Cycle de Dune');
+        await pumpPage(tester, initial: book);
+
+        await tester.tap(find.byKey(const Key('bookMenuButton')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Edit series'));
+        await tester.pumpAndSettle();
+        // The dialog is pre-filled; retype to trigger the suggestions.
+        await tester.enterText(
+          find.byKey(const Key('bookSeriesNameField')),
+          'cycle',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Le Cycle de Dune').last);
+        await tester.enterText(
+          find.byKey(const Key('bookSeriesNameField')),
+          'Le Cycle de Dune',
+        );
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+
+        expect(
+          library.byKey('openlibrary', 'OL893415W')!.seriesName,
+          'Le Cycle de Dune',
+        );
       });
     });
 

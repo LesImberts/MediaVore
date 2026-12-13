@@ -63,12 +63,6 @@ class MediaDetailSaga extends StatelessWidget {
       orElse: () => searchProvider.listNames.firstOrNull ?? 'watchlist',
     );
 
-    // Missing films: neither seen nor already present in target list.
-    final missingFilms = sorted.where((item) {
-      final inList = searchProvider.isItemInList(item, targetList);
-      return !isItemSeen(item) && !inList;
-    }).toList();
-
     final sagaName = currentItem.collectionName?.trim();
     final headerTitle = (sagaName != null && sagaName.isNotEmpty)
         ? l10n.sagaHeader(sagaName)
@@ -107,7 +101,7 @@ class MediaDetailSaga extends StatelessWidget {
             separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (context, index) {
               final item = sorted[index];
-              return _SagaFilmCard(
+              return SagaFilmCard(
                 item: item,
                 index: index + 1,
                 isCurrent: item.id == currentItem.id,
@@ -117,39 +111,72 @@ class MediaDetailSaga extends StatelessWidget {
             },
           ),
         ),
-        if (missingFilms.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.tonalIcon(
-              onPressed: () async {
-                await searchProvider.addAllToList(missingFilms, targetList);
-                if (context.mounted) {
-                  showAppMessage(
-                    l10n.sagaMissingAdded(
-                      missingFilms.length,
-                      listDisplayName(l10n, targetList),
-                    ),
-                  );
-                }
-              },
-              icon: const Icon(Icons.playlist_add),
-              label: Text(
-                l10n.sagaAddMissing(
-                  missingFilms.length,
-                  listDisplayName(l10n, targetList),
-                ),
-              ),
-            ),
-          ),
-        ],
+        SagaAddMissingButton(films: sorted, targetList: targetList),
       ],
     );
   }
 }
 
-class _SagaFilmCard extends StatelessWidget {
-  const _SagaFilmCard({
+/// « Add missing » button of a saga films row: adds to [targetList] the films
+/// neither seen nor already in it, then confirms with a message.
+///
+/// `SizedBox.shrink` when there is nothing to add.
+class SagaAddMissingButton extends StatelessWidget {
+  const SagaAddMissingButton({
+    super.key,
+    required this.films,
+    required this.targetList,
+  });
+
+  final List<MediaItem> films;
+  final String targetList;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final searchProvider = context.watch<SearchProvider>();
+
+    // Missing films: neither seen nor already present in target list.
+    final missingFilms = films.where((item) {
+      final inList = searchProvider.isItemInList(item, targetList);
+      return searchProvider.getSeenCount(item) == 0 && !inList;
+    }).toList();
+    if (missingFilms.isEmpty) return const SizedBox.shrink();
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.only(top: 12),
+      child: FilledButton.tonalIcon(
+        onPressed: () async {
+          await searchProvider.addAllToList(missingFilms, targetList);
+          if (context.mounted) {
+            showAppMessage(
+              l10n.sagaMissingAdded(
+                missingFilms.length,
+                listDisplayName(l10n, targetList),
+              ),
+            );
+          }
+        },
+        icon: const Icon(Icons.playlist_add),
+        label: Text(
+          l10n.sagaAddMissing(
+            missingFilms.length,
+            listDisplayName(l10n, targetList),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One film card of a saga row: poster with index badge, seen checkmark and
+/// « This title » / « Upcoming » banner, then the title and year.
+///
+/// Shared between the film-only saga (`MediaDetailSaga`) and the mixed
+/// book/film saga (`MixedSagaSection`).
+class SagaFilmCard extends StatelessWidget {
+  const SagaFilmCard({
+    super.key,
     required this.item,
     required this.index,
     required this.isCurrent,

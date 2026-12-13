@@ -2725,6 +2725,43 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get sagaBooksRow => 'Livres';
+
+  @override
+  String get sagaFilmsRow => 'Films';
+
+  @override
+  String sagaReadCount(int read, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      read,
+      locale: localeName,
+      other: '$read livres lus sur $total',
+      one: '1 livre lu sur $total',
+      zero: '0 livre lu sur $total',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sagaMixedCount(int seen, int filmsTotal, int read, int booksTotal) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seen,
+      locale: localeName,
+      other: '$seen films vus sur $filmsTotal',
+      one: '1 film vu sur $filmsTotal',
+      zero: '0 film vu sur $filmsTotal',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      read,
+      locale: localeName,
+      other: '$read livres lus sur $booksTotal',
+      one: '1 livre lu sur $booksTotal',
+      zero: '0 livre lu sur $booksTotal',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
   String detailSeasonEpisodes(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3330,6 +3367,32 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get bookPageCountInvalid =>
       'Saisissez un nombre de pages supérieur à 0';
+
+  @override
+  String get bookEditSeries => 'Modifier le cycle';
+
+  @override
+  String get bookSeriesName => 'Nom du cycle';
+
+  @override
+  String get bookSeriesPosition => 'Tome (facultatif)';
+
+  @override
+  String get bookSeriesRemove => 'Retirer du cycle';
+
+  @override
+  String get bookSeriesNameRequired => 'Saisissez un nom de cycle';
+
+  @override
+  String get bookSeriesInvalid => 'Saisissez un tome supérieur à 0';
+
+  @override
+  String get bookSeriesUpdated => 'Cycle mis à jour';
+
+  @override
+  String bookSeriesChip(String name, String volume) {
+    return '$name · tome $volume';
+  }
 
   @override
   String get bookDeleteLastRead => 'Supprimer la dernière lecture';

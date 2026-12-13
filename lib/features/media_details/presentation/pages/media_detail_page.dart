@@ -16,9 +16,12 @@ import 'package:mediavore/core/utils/genres.dart';
 import 'package:mediavore/core/utils/open_link.dart';
 import 'package:mediavore/core/widgets/app_dialog.dart';
 import 'package:mediavore/core/widgets/offline_banner.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
 import 'package:mediavore/features/books/domain/entities/source_book_link.dart';
 import 'package:mediavore/features/books/domain/repositories/adaptation_repository.dart';
+import 'package:mediavore/features/books/domain/services/mixed_saga_resolver.dart';
 import 'package:mediavore/features/books/presentation/pages/book_detail_page.dart';
+import 'package:mediavore/features/books/presentation/widgets/mixed_saga_section.dart';
 import 'package:mediavore/features/library/presentation/widgets/lists_overview.dart';
 import 'package:mediavore/features/media_details/presentation/pages/manual_media_form_page.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/detail/media_detail_actions.dart';
@@ -125,6 +128,12 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
   late final AdaptationRepository? _adaptationRepository;
   List<SourceBookLink> _sourceBooks = const [];
 
+  late final MixedSagaResolver? _mixedSagaResolver;
+
+  /// Books of the saga, loaded when the collection is known; the « Livres »
+  /// row appears only when a book of the library is linked to it.
+  List<LibraryBook> _sagaBooks = const [];
+
   @override
   void initState() {
     super.initState();
@@ -133,6 +142,7 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
     _searchProvider.addListener(_onSearchProviderChanged);
     _adaptationRepository =
         widget.adaptationRepository ?? locateOrNull<AdaptationRepository>();
+    _mixedSagaResolver = locateOrNull<MixedSagaResolver>();
     _fetchMediaDetails();
     _fetchSeenStatus();
     _openNextSeason();
@@ -179,6 +189,21 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
     );
   }
 
+  /// Loads the library books linked to the saga collection, without
+  /// blocking the page (like [_loadSourceBooks]): manual links and cached
+  /// Wikidata only, never a network request.
+  Future<void> _loadSagaBooks(List<MediaItem> collection) async {
+    final resolver = _mixedSagaResolver;
+    if (resolver == null) return;
+    try {
+      final books = await resolver.booksForCollection(collection);
+      if (!mounted) return;
+      setState(() => _sagaBooks = books);
+    } catch (error) {
+      debugPrint('MediaDetailPage: saga books failed: $error');
+    }
+  }
+
   Future<void> _fetchMediaDetails() async {
     if (!mounted) return;
     setState(() {
@@ -222,6 +247,13 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
               );
             }
           }
+        }
+
+        final collection = details.collection;
+        if (!widget.item.isManual &&
+            collection != null &&
+            collection.isNotEmpty) {
+          unawaited(_loadSagaBooks(collection));
         }
       }
     } catch (e) {
@@ -690,11 +722,27 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
                           details?.collection != null &&
                           details!.collection!.isNotEmpty) ...[
                         gap,
-                        MediaDetailSaga(
-                          currentItem: item,
-                          collection: details.collection,
-                          onOpen: _openRelated,
-                        ),
+                        if (_sagaBooks.isEmpty)
+                          MediaDetailSaga(
+                            currentItem: item,
+                            collection: details.collection,
+                            onOpen: _openRelated,
+                          )
+                        else
+                          MixedSagaSection(
+                            name:
+                                item.collectionName ??
+                                _sagaBooks.first.seriesName ??
+                                '',
+                            books: _sagaBooks,
+                            films: details.collection!,
+                            booksFirst: false,
+                            currentFilm: item,
+                            onOpenBook: (book) => unawaited(
+                              BookDetailPage.showLibraryBook(context, book),
+                            ),
+                            onOpenFilm: _openRelated,
+                          ),
                       ],
                       if (!item.isManual)
                         MediaDetailTrailers(

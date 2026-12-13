@@ -84,4 +84,15 @@ abstract class BookLibraryRepository {
   /// Removes the manual link `[tmdbId]:[type]` from the book; a no-op when
   /// it is absent.
   Future<LibraryBook> removeLinkedMedia(int bookId, int tmdbId, MediaType type);
+
+  /// Sets the series (cycle) of the book.
+  ///
+  /// [seriesName] is trimmed; an empty name clears the series and resets
+  /// [seriesPosition] to `null`. Unlike progress changes, this does not touch
+  /// `updatedAt`. Throws a [StateError] when the book is absent.
+  Future<LibraryBook> setSeries(
+    int bookId, {
+    String? seriesName,
+    double? seriesPosition,
+  });
 }

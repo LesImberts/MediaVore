@@ -46,6 +46,7 @@ import '../../features/books/domain/repositories/adaptation_repository.dart'
 import '../../features/books/domain/repositories/book_library_repository.dart'
     as _i109;
 import '../../features/books/domain/repositories/book_repository.dart' as _i674;
+import '../../features/books/domain/services/mixed_saga_resolver.dart' as _i601;
 import '../../features/media_details/data/datasources/manual_media_local_data_source.dart'
     as _i642;
 import '../../features/media_details/data/datasources/media_list_local_data_source.dart'
@@ -220,6 +221,13 @@ Future<_i174.GetIt> init(
       credentialStore: gh<_i1033.TmdbCredentialStore>(),
       prefs: gh<_i460.SharedPreferences>(),
       autoInit: gh<bool>(),
+    ),
+  );
+  gh.lazySingleton<_i601.MixedSagaResolver>(
+    () => _i601.MixedSagaResolver(
+      libraryRepository: gh<_i109.BookLibraryRepository>(),
+      adaptationRepository: gh<_i901.AdaptationRepository>(),
+      mediaRepository: gh<_i386.MediaRepository>(),
     ),
   );
   return getIt;

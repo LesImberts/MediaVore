@@ -2705,6 +2705,43 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get sagaBooksRow => 'Books';
+
+  @override
+  String get sagaFilmsRow => 'Films';
+
+  @override
+  String sagaReadCount(int read, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      read,
+      locale: localeName,
+      other: '$read of $total books read',
+      one: '1 of $total books read',
+      zero: '0 of $total books read',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sagaMixedCount(int seen, int filmsTotal, int read, int booksTotal) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seen,
+      locale: localeName,
+      other: '$seen of $filmsTotal films seen',
+      one: '1 of $filmsTotal films seen',
+      zero: '0 of $filmsTotal films seen',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      read,
+      locale: localeName,
+      other: '$read of $booksTotal books read',
+      one: '1 of $booksTotal books read',
+      zero: '0 of $booksTotal books read',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
   String detailSeasonEpisodes(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3306,6 +3343,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bookPageCountInvalid => 'Enter a number of pages above 0';
+
+  @override
+  String get bookEditSeries => 'Edit series';
+
+  @override
+  String get bookSeriesName => 'Series name';
+
+  @override
+  String get bookSeriesPosition => 'Volume (optional)';
+
+  @override
+  String get bookSeriesRemove => 'Remove from series';
+
+  @override
+  String get bookSeriesNameRequired => 'Enter a series name';
+
+  @override
+  String get bookSeriesInvalid => 'Enter a volume above 0';
+
+  @override
+  String get bookSeriesUpdated => 'Series updated';
+
+  @override
+  String bookSeriesChip(String name, String volume) {
+    return '$name · vol. $volume';
+  }
 
   @override
   String get bookDeleteLastRead => 'Delete the last read';

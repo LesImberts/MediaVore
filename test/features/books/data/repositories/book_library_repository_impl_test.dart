@@ -352,4 +352,57 @@ void main() {
       await withRead.timeout(const Duration(seconds: 5));
     });
   });
+
+  group('BookLibraryRepositoryImpl.setSeries', () {
+    late LibraryBook book;
+
+    setUp(() async {
+      book = await repository.addBook(dune);
+    });
+
+    test('should store the trimmed series name and position', () async {
+      final updated = await repository.setSeries(
+        book.id,
+        seriesName: '  Le Cycle de Dune  ',
+        seriesPosition: 2.5,
+      );
+
+      expect(updated.seriesName, 'Le Cycle de Dune');
+      expect(updated.seriesPosition, 2.5);
+    });
+
+    test('should not touch updatedAt', () async {
+      now = now.add(const Duration(hours: 1));
+
+      final updated = await repository.setSeries(
+        book.id,
+        seriesName: 'Le Cycle de Dune',
+        seriesPosition: 1,
+      );
+
+      // The clock has moved forward, but the series change must keep the
+      // original last-progress timestamp.
+      expect(updated.updatedAt, isNot(now));
+      expect(updated.updatedAt, book.updatedAt);
+    });
+
+    test('should clear the series and position with an empty name', () async {
+      await repository.setSeries(
+        book.id,
+        seriesName: 'Le Cycle de Dune',
+        seriesPosition: 1,
+      );
+      final cleared = await repository.setSeries(book.id, seriesName: '   ');
+
+      expect(cleared.seriesName, isNull);
+      expect(cleared.seriesPosition, isNull);
+    });
+
+    test('should throw when the book does not exist', () async {
+      expect(
+        () => repository.setSeries(999, seriesName: 'Le Cycle de Dune'),
+        throwsStateError,
+      );
+    });
+  });
 }

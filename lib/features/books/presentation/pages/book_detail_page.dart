@@ -24,6 +24,8 @@ import 'package:mediavore/features/books/domain/entities/library_book.dart';
 import 'package:mediavore/features/books/domain/repositories/adaptation_repository.dart';
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
 import 'package:mediavore/features/books/domain/services/book_progress_rules.dart';
+import 'package:mediavore/features/books/domain/services/mixed_saga_resolver.dart';
+import 'package:mediavore/features/books/domain/services/series_name.dart';
 import 'package:mediavore/features/books/presentation/pages/author_page.dart';
 import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
 import 'package:mediavore/features/books/presentation/utils/adaptation_titles.dart';
@@ -31,6 +33,8 @@ import 'package:mediavore/features/books/presentation/widgets/adaptation_list.da
 import 'package:mediavore/features/books/presentation/widgets/adaptation_media_picker.dart';
 import 'package:mediavore/features/books/presentation/widgets/adaptation_navigation.dart';
 import 'package:mediavore/features/books/presentation/widgets/book_cover.dart';
+import 'package:mediavore/features/books/presentation/widgets/mixed_saga_section.dart';
+import 'package:mediavore/features/media_details/presentation/pages/media_detail_page.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/seen_manager.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
@@ -164,6 +168,13 @@ class _BookDetailPageState extends State<BookDetailPage> {
   /// Manual links already refreshed after a change made on this page.
   List<String> _knownLinkedMedia = const [];
 
+  /// Mixed book/film saga of the cycle, loaded without blocking the page.
+  MixedSaga? _mixedSaga;
+  late final MixedSagaResolver? _mixedSagaResolver;
+
+  /// Latest saga request: an older answer never overwrites a newer one.
+  int _mixedSagaRequest = 0;
+
   /// Tail of the queue of progress changes: each one starts from the result
   /// of the previous one, so fast taps never compute from a stale page.
   Future<void> _pending = Future<void>.value();
@@ -177,11 +188,13 @@ class _BookDetailPageState extends State<BookDetailPage> {
         locator<BookLibraryRepository>();
     _adaptationRepository =
         widget.adaptationRepository ?? locateOrNull<AdaptationRepository>();
+    _mixedSagaResolver = locateOrNull<MixedSagaResolver>();
     _book = widget.initial;
     _knownLinkedMedia = widget.initial?.linkedMedia ?? const [];
     _loaded = widget.initial != null;
     _syncPageField();
     if (widget.initial != null) _loadAdaptations();
+    if (widget.initial != null) unawaited(_loadMixedSaga());
     if (widget.focusPage) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _pageFocus.requestFocus();
@@ -205,6 +218,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
             if (book != null && (!_adaptationsLoaded || manualChanged)) {
               _loadAdaptations();
             }
+            unawaited(_loadMixedSaga());
           },
           onError: (Object error) =>
               debugPrint('BookDetailPage: watch failed: $error'),
@@ -474,6 +488,11 @@ class _BookDetailPageState extends State<BookDetailPage> {
       title: book.title,
       items: [
         AppMenuItem(
+          value: _MenuAction.editSeries,
+          label: l10n.bookEditSeries,
+          icon: Icons.edit_outlined,
+        ),
+        AppMenuItem(
           value: _MenuAction.editPageCount,
           label: l10n.bookEditPageCount,
           icon: Icons.edit_outlined,
@@ -495,6 +514,8 @@ class _BookDetailPageState extends State<BookDetailPage> {
     );
     if (!mounted || action == null) return;
     switch (action) {
+      case _MenuAction.editSeries:
+        await _editSeries(book);
       case _MenuAction.editPageCount:
         await _editPageCount(book);
       case _MenuAction.deleteLastRead:
@@ -529,6 +550,80 @@ class _BookDetailPageState extends State<BookDetailPage> {
       return;
     }
     if (mounted) showAppMessage(l10n.bookPageCountUpdated);
+  }
+
+  Future<void> _editSeries(LibraryBook book) async {
+    final l10n = context.l10n;
+    // Cycles already present in the library, offered by autocompletion.
+    final List<LibraryBook> all;
+    try {
+      all = await _repository.getBooks();
+    } catch (e) {
+      debugPrint('BookDetailPage: series cycles failed: $e');
+      return;
+    }
+    final cycles = <String>{
+      for (final b in all)
+        if ((b.seriesName?.trim().isEmpty ?? true) == false)
+          b.seriesName!.trim(),
+    }.toList()..sort();
+    if (!mounted) return;
+
+    var name = book.seriesName ?? '';
+    var position = book.seriesPosition == null
+        ? ''
+        : SeriesName.formatPosition(book.seriesPosition!);
+    final confirmed = await showAppDialog<bool>(
+      context: context,
+      title: l10n.bookEditSeries,
+      content: _SeriesField(
+        initialName: name,
+        initialPosition: position,
+        cycles: cycles,
+        onNameChanged: (v) => name = v,
+        onPositionChanged: (v) => position = v,
+      ),
+      actions: [
+        AppDialogAction(label: l10n.commonCancel),
+        AppDialogAction(
+          label: l10n.bookSeriesRemove,
+          value: false,
+          danger: true,
+        ),
+        AppDialogAction(label: l10n.commonSave, value: true),
+      ],
+    );
+    if (!mounted || confirmed == null) return;
+    try {
+      if (!confirmed) {
+        // « Retirer du cycle »: an empty name clears the series.
+        await _repository.setSeries(book.id, seriesName: '');
+      } else {
+        final trimmedName = name.trim();
+        // French keyboards type a decimal comma: « 2,5 » is volume 2.5.
+        final trimmedPosition = position.trim().replaceAll(',', '.');
+        if (trimmedName.isEmpty) {
+          showAppMessage(l10n.bookSeriesNameRequired);
+          return;
+        }
+        final parsed = trimmedPosition.isEmpty
+            ? null
+            : double.tryParse(trimmedPosition);
+        if (trimmedPosition.isNotEmpty && (parsed == null || parsed <= 0)) {
+          showAppMessage(l10n.bookSeriesInvalid);
+          return;
+        }
+        await _repository.setSeries(
+          book.id,
+          seriesName: trimmedName,
+          seriesPosition: parsed,
+        );
+      }
+    } catch (e) {
+      debugPrint('BookDetailPage: series update failed: $e');
+      return;
+    }
+    if (mounted) showAppMessage(l10n.bookSeriesUpdated);
   }
 
   Future<void> _deleteRead(BookRead read, {required String title}) async {
@@ -613,6 +708,27 @@ class _BookDetailPageState extends State<BookDetailPage> {
         _adaptationsLoading = false;
         _adaptationsLoaded = true;
       });
+    }
+  }
+
+  /// Reloads the saga after every change of the book: a request started
+  /// later always wins, so an edit of the cycle is never lost to a load
+  /// already in flight.
+  Future<void> _loadMixedSaga() async {
+    final book = _book;
+    final request = ++_mixedSagaRequest;
+    final resolver = _mixedSagaResolver;
+    final hasSeries = (book?.seriesName?.trim().isEmpty ?? true) == false;
+    if (book == null || resolver == null || !hasSeries) {
+      if (_mixedSaga != null) setState(() => _mixedSaga = null);
+      return;
+    }
+    try {
+      final saga = await resolver.forBook(book);
+      if (!mounted || request != _mixedSagaRequest) return;
+      setState(() => _mixedSaga = saga);
+    } catch (error) {
+      debugPrint('BookDetailPage: mixed saga failed: $error');
     }
   }
 
@@ -721,6 +837,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
                     year: book?.firstPublishYear ?? remote?.publishYear,
                     pageCount: book?.pageCount ?? remote?.pageCount,
                     seriesName: book?.seriesName,
+                    seriesPosition: book?.seriesPosition,
                   ),
                   const SizedBox(height: 20),
                   if (book != null) ...[
@@ -766,6 +883,21 @@ class _BookDetailPageState extends State<BookDetailPage> {
                         isSeen: _isSeen,
                       ),
                     ],
+                    if (_mixedSaga != null) ...[
+                      const SizedBox(height: 24),
+                      MixedSagaSection(
+                        name: _mixedSaga!.name,
+                        books: _mixedSaga!.books,
+                        films: _mixedSaga!.films,
+                        booksFirst: true,
+                        currentBookId: book.id,
+                        onOpenBook: (b) => unawaited(
+                          BookDetailPage.showLibraryBook(context, b),
+                        ),
+                        onOpenFilm: (item) =>
+                            unawaited(MediaDetailPage.show(context, item)),
+                      ),
+                    ],
                   ] else if (_loaded && remote != null)
                     _AddButton(
                       onAdd: () => unawaited(_add(BookStatus.toRead)),
@@ -778,7 +910,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
   }
 }
 
-enum _MenuAction { editPageCount, deleteLastRead, remove }
+enum _MenuAction { editSeries, editPageCount, deleteLastRead, remove }
 
 /// Page count input of the edit dialog. Owns its controller so that it is
 /// disposed with the dialog route, after the closing animation.
@@ -814,6 +946,115 @@ class _PageCountFieldState extends State<_PageCountField> {
   }
 }
 
+/// Series fields of the « Edit series » dialog: the cycle name with
+/// autocompletion over the cycles already present in the library, and the
+/// optional decimal volume number.
+class _SeriesField extends StatefulWidget {
+  const _SeriesField({
+    required this.initialName,
+    required this.initialPosition,
+    required this.cycles,
+    required this.onNameChanged,
+    required this.onPositionChanged,
+  });
+
+  final String initialName;
+  final String initialPosition;
+  final List<String> cycles;
+  final ValueChanged<String> onNameChanged;
+  final ValueChanged<String> onPositionChanged;
+
+  @override
+  State<_SeriesField> createState() => _SeriesFieldState();
+}
+
+class _SeriesFieldState extends State<_SeriesField> {
+  late final _nameController = TextEditingController(text: widget.initialName);
+  late final _nameFocusNode = FocusNode();
+  late final _positionController = TextEditingController(
+    text: widget.initialPosition,
+  );
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _nameFocusNode.dispose();
+    _positionController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        RawAutocomplete<String>(
+          textEditingController: _nameController,
+          focusNode: _nameFocusNode,
+          optionsBuilder: (TextEditingValue value) {
+            final text = value.text.trim().toLowerCase();
+            if (text.isEmpty) return const Iterable<String>.empty();
+            return widget.cycles.where((c) => c.toLowerCase().contains(text));
+          },
+          onSelected: (option) {
+            _nameController.text = option;
+            _nameController.selection = TextSelection.collapsed(
+              offset: option.length,
+            );
+            widget.onNameChanged(option);
+          },
+          optionsViewBuilder: (context, onSelected, options) => Align(
+            alignment: Alignment.topLeft,
+            child: Material(
+              elevation: 4,
+              borderRadius: BorderRadius.circular(8),
+              clipBehavior: Clip.antiAlias,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 220),
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: EdgeInsets.zero,
+                  children: [
+                    for (final option in options)
+                      ListTile(
+                        dense: true,
+                        title: Text(option),
+                        onTap: () => onSelected(option),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
+            return TextField(
+              key: const Key('bookSeriesNameField'),
+              controller: controller,
+              focusNode: focusNode,
+              autofocus: true,
+              textInputAction: TextInputAction.next,
+              decoration: InputDecoration(labelText: l10n.bookSeriesName),
+              onChanged: widget.onNameChanged,
+            );
+          },
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          key: const Key('bookSeriesPositionField'),
+          controller: _positionController,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp('[0-9.,]')),
+          ],
+          decoration: InputDecoration(labelText: l10n.bookSeriesPosition),
+          onChanged: widget.onPositionChanged,
+        ),
+      ],
+    );
+  }
+}
+
 class _Header extends StatelessWidget {
   const _Header({
     required this.title,
@@ -823,6 +1064,7 @@ class _Header extends StatelessWidget {
     required this.year,
     required this.pageCount,
     required this.seriesName,
+    required this.seriesPosition,
   });
 
   final String title;
@@ -832,6 +1074,7 @@ class _Header extends StatelessWidget {
   final int? year;
   final int? pageCount;
   final String? seriesName;
+  final double? seriesPosition;
 
   @override
   Widget build(BuildContext context) {
@@ -842,6 +1085,15 @@ class _Header extends StatelessWidget {
       if (year != null) '$year',
       if (pages != null) l10n.bookPageCount(pages),
     ].join(' · ');
+    final seriesName = this.seriesName?.trim();
+    final seriesLabel = (seriesName == null || seriesName.isEmpty)
+        ? null
+        : seriesPosition == null
+        ? seriesName
+        : l10n.bookSeriesChip(
+            seriesName,
+            SeriesName.formatPosition(seriesPosition!),
+          );
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -851,7 +1103,7 @@ class _Header extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TypeChip(kind: MediaKind.book, extra: seriesName),
+              TypeChip(kind: MediaKind.book, extra: seriesLabel),
               const SizedBox(height: 8),
               Text(title, style: theme.textTheme.titleLarge),
               if (authors.isNotEmpty) ...[

@@ -4131,6 +4131,30 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 film added to \"{list}\"} other{{count} films added to \"{list}\"}}'**
   String sagaMissingAdded(int count, String list);
 
+  /// No description provided for @sagaBooksRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Books'**
+  String get sagaBooksRow;
+
+  /// No description provided for @sagaFilmsRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Films'**
+  String get sagaFilmsRow;
+
+  /// No description provided for @sagaReadCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{read, plural, =0{0 of {total} books read} =1{1 of {total} books read} other{{read} of {total} books read}}'**
+  String sagaReadCount(int read, int total);
+
+  /// No description provided for @sagaMixedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{seen, plural, =0{0 of {filmsTotal} films seen} =1{1 of {filmsTotal} films seen} other{{seen} of {filmsTotal} films seen}} · {read, plural, =0{0 of {booksTotal} books read} =1{1 of {booksTotal} books read} other{{read} of {booksTotal} books read}}'**
+  String sagaMixedCount(int seen, int filmsTotal, int read, int booksTotal);
+
   /// No description provided for @detailSeasonEpisodes.
   ///
   /// In en, this message translates to:
@@ -5018,6 +5042,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter a number of pages above 0'**
   String get bookPageCountInvalid;
+
+  /// No description provided for @bookEditSeries.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit series'**
+  String get bookEditSeries;
+
+  /// No description provided for @bookSeriesName.
+  ///
+  /// In en, this message translates to:
+  /// **'Series name'**
+  String get bookSeriesName;
+
+  /// No description provided for @bookSeriesPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume (optional)'**
+  String get bookSeriesPosition;
+
+  /// No description provided for @bookSeriesRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from series'**
+  String get bookSeriesRemove;
+
+  /// No description provided for @bookSeriesNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a series name'**
+  String get bookSeriesNameRequired;
+
+  /// No description provided for @bookSeriesInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a volume above 0'**
+  String get bookSeriesInvalid;
+
+  /// No description provided for @bookSeriesUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Series updated'**
+  String get bookSeriesUpdated;
+
+  /// No description provided for @bookSeriesChip.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · vol. {volume}'**
+  String bookSeriesChip(String name, String volume);
 
   /// No description provided for @bookDeleteLastRead.
   ///
