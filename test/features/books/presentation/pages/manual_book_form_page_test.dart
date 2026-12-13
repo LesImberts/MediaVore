@@ -45,6 +45,7 @@ LibraryBook _libraryBook({required String source, required String sourceId}) {
 void main() {
   late MockBookLibraryRepository library;
   late MockBookRepository bookRepo;
+  late MockBookLinkResolver linkResolver;
 
   setUpAll(() {
     registerFallbackValue(_stranger);
@@ -54,6 +55,7 @@ void main() {
   setUp(() {
     library = MockBookLibraryRepository();
     bookRepo = MockBookRepository();
+    linkResolver = MockBookLinkResolver();
   });
 
   tearDown(appMessageController.dismiss);
@@ -63,6 +65,7 @@ void main() {
   Future<void> pumpForm(
     WidgetTester tester, {
     CodeScannerBuilder? scannerBuilder,
+    String? initialTitle,
     GoogleBooksKeyStore? googleBooksKeyStore,
     SharedPreferences? prefs,
   }) async {
@@ -75,6 +78,8 @@ void main() {
                 builder: (_) => ManualBookFormPage(
                   repository: library,
                   bookRepository: bookRepo,
+                  linkResolver: linkResolver,
+                  initialTitle: initialTitle,
                   scannerBuilder: scannerBuilder,
                   googleBooksKeyStore: googleBooksKeyStore,
                   prefs: prefs,
@@ -416,6 +421,374 @@ void main() {
         );
         verify(() => bookRepo.fetchBookByIsbn(_isbn13)).called(1);
         expect(find.text("L'Étranger"), findsOneWidget);
+      },
+    );
+  });
+
+  group('link prefill', () {
+    testWidgets('should show the link field above the title', (tester) async {
+      await pumpForm(tester);
+
+      final linkBox = tester.getTopLeft(
+        find.byKey(ManualBookFormPage.linkFieldKey),
+      );
+      final titleBox = tester.getTopLeft(
+        find.byKey(ManualBookFormPage.titleFieldKey),
+      );
+      expect(linkBox.dy, lessThan(titleBox.dy));
+      expect(
+        find.text('Link (Babelio, publisher, Wikipedia…)'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+      'should hint and not resolve when the fill button is tapped on an empty '
+      'link',
+      (tester) async {
+        await pumpForm(tester);
+        await tester.tap(find.byKey(ManualBookFormPage.linkFillKey));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Paste a link'), findsOneWidget);
+        verifyNever(() => linkResolver.resolve(any()));
+      },
+    );
+
+    testWidgets('should fill the empty fields and confirm', (tester) async {
+      when(
+        () => linkResolver.resolve(any()),
+      ).thenAnswer((_) async => _stranger);
+      when(() => bookRepo.fetchBookByIsbn(any())).thenAnswer((_) async => null);
+      await pumpForm(tester);
+      await tester.enterText(
+        find.byKey(ManualBookFormPage.linkFieldKey),
+        'https://www.babelio.com/livres/Camus-Letranger/3874',
+      );
+      await tester.tap(find.byKey(ManualBookFormPage.linkFillKey));
+      await tester.pumpAndSettle();
+
+      verify(
+        () => linkResolver.resolve(
+          'https://www.babelio.com/livres/Camus-Letranger/3874',
+        ),
+      ).called(1);
+      expect(
+        tester
+            .widget<TextFormField>(find.byKey(ManualBookFormPage.titleFieldKey))
+            .controller!
+            .text,
+        "L'Étranger",
+      );
+      expect(
+        tester
+            .widget<TextFormField>(
+              find.byKey(ManualBookFormPage.authorsFieldKey),
+            )
+            .controller!
+            .text,
+        'Albert Camus',
+      );
+      expect(
+        tester
+            .widget<TextFormField>(find.byKey(ManualBookFormPage.pagesFieldKey))
+            .controller!
+            .text,
+        '168',
+      );
+      expect(
+        tester
+            .widget<TextFormField>(find.byKey(ManualBookFormPage.isbnFieldKey))
+            .controller!
+            .text,
+        _isbn13,
+      );
+      expect(find.text('Form filled from the link'), findsOneWidget);
+      // The chained ISBN lookup is quiet: nothing found stays silent.
+      verify(() => bookRepo.fetchBookByIsbn(_isbn13)).called(1);
+      expect(
+        find.text('No book found for this ISBN, fill the form by hand'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('should fill from the link on submit of the field', (
+      tester,
+    ) async {
+      when(
+        () => linkResolver.resolve(any()),
+      ).thenAnswer((_) async => const Book(title: 'Just a title'));
+      await pumpForm(tester);
+      await tester.enterText(
+        find.byKey(ManualBookFormPage.linkFieldKey),
+        'https://example.org/book',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<TextFormField>(find.byKey(ManualBookFormPage.titleFieldKey))
+            .controller!
+            .text,
+        'Just a title',
+      );
+      verify(() => linkResolver.resolve('https://example.org/book')).called(1);
+    });
+
+    testWidgets('should overwrite the initial title placeholder', (
+      tester,
+    ) async {
+      when(
+        () => linkResolver.resolve(any()),
+      ).thenAnswer((_) async => _stranger);
+      when(() => bookRepo.fetchBookByIsbn(any())).thenAnswer((_) async => null);
+      await pumpForm(tester, initialTitle: 'Unknown title');
+      await tester.enterText(
+        find.byKey(ManualBookFormPage.linkFieldKey),
+        'https://example.org/book',
+      );
+      await tester.tap(find.byKey(ManualBookFormPage.linkFillKey));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<TextFormField>(find.byKey(ManualBookFormPage.titleFieldKey))
+            .controller!
+            .text,
+        "L'Étranger",
+      );
+    });
+
+    testWidgets('should not overwrite fields the user already filled', (
+      tester,
+    ) async {
+      when(
+        () => linkResolver.resolve(any()),
+      ).thenAnswer((_) async => _stranger);
+      when(() => bookRepo.fetchBookByIsbn(any())).thenAnswer((_) async => null);
+      await pumpForm(tester);
+      await tester.enterText(
+        find.byKey(ManualBookFormPage.titleFieldKey),
+        'My title',
+      );
+      await tester.enterText(
+        find.byKey(ManualBookFormPage.linkFieldKey),
+        'https://example.org/book',
+      );
+      await tester.tap(find.byKey(ManualBookFormPage.linkFillKey));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<TextFormField>(find.byKey(ManualBookFormPage.titleFieldKey))
+            .controller!
+            .text,
+        'My title',
+      );
+      expect(
+        tester
+            .widget<TextFormField>(
+              find.byKey(ManualBookFormPage.authorsFieldKey),
+            )
+            .controller!
+            .text,
+        'Albert Camus',
+      );
+    });
+
+    testWidgets('should show a progress indicator while resolving', (
+      tester,
+    ) async {
+      final pending = Completer<Book>();
+      when(() => linkResolver.resolve(any())).thenAnswer((_) => pending.future);
+      when(() => bookRepo.fetchBookByIsbn(any())).thenAnswer((_) async => null);
+      await pumpForm(tester);
+      await tester.enterText(
+        find.byKey(ManualBookFormPage.linkFieldKey),
+        'https://example.org/book',
+      );
+      await tester.tap(find.byKey(ManualBookFormPage.linkFillKey));
+      await tester.pump();
+
+      // While the link resolves the fill button becomes a spinner, and a
+      // second tap cannot start another resolution.
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byKey(ManualBookFormPage.linkFillKey), findsNothing);
+      verify(() => linkResolver.resolve(any())).called(1);
+
+      pending.complete(_stranger);
+      await tester.pumpAndSettle();
+      expect(find.byKey(ManualBookFormPage.linkFillKey), findsOneWidget);
+      expect(
+        tester
+            .widget<TextFormField>(find.byKey(ManualBookFormPage.titleFieldKey))
+            .controller!
+            .text,
+        "L'Étranger",
+      );
+    });
+
+    testWidgets('should flag an invalid link and keep the form', (
+      tester,
+    ) async {
+      when(() => linkResolver.resolve(any())).thenThrow(
+        const BookLinkException(
+          BookLinkFailure.invalidUrl,
+          'Invalid book link',
+        ),
+      );
+      await pumpForm(tester);
+      await tester.enterText(
+        find.byKey(ManualBookFormPage.linkFieldKey),
+        'nope',
+      );
+      await tester.tap(find.byKey(ManualBookFormPage.linkFillKey));
+      await tester.pumpAndSettle();
+
+      expect(find.text('This is not a valid link'), findsOneWidget);
+      // Typing clears the error, like the ISBN field.
+      await tester.enterText(
+        find.byKey(ManualBookFormPage.linkFieldKey),
+        'https://example.org/other',
+      );
+      await tester.pump();
+      expect(find.text('This is not a valid link'), findsNothing);
+    });
+
+    testWidgets(
+      'should report a page without book information as a message and keep '
+      'the form untouched',
+      (tester) async {
+        when(() => linkResolver.resolve(any())).thenThrow(
+          const BookLinkException(BookLinkFailure.noMetadata, 'No metadata'),
+        );
+        await pumpForm(tester);
+        await tester.enterText(
+          find.byKey(ManualBookFormPage.linkFieldKey),
+          'https://example.org/bare',
+        );
+        await tester.tap(find.byKey(ManualBookFormPage.linkFillKey));
+        await tester.pumpAndSettle();
+
+        // noMetadata is an app message, not a field error: nothing was filled.
+        expect(
+          find.text('No book information in this page, fill the form by hand'),
+          findsOneWidget,
+        );
+        final linkDecorator = tester.widget<InputDecorator>(
+          find.descendant(
+            of: find.byKey(ManualBookFormPage.linkFieldKey),
+            matching: find.byType(InputDecorator),
+          ),
+        );
+        expect(linkDecorator.decoration.errorText, isNull);
+        expect(
+          tester
+              .widget<TextFormField>(
+                find.byKey(ManualBookFormPage.titleFieldKey),
+              )
+              .controller!
+              .text,
+          isEmpty,
+        );
+        expect(find.byType(ManualBookFormPage), findsOneWidget);
+      },
+    );
+
+    testWidgets('should report a missing page as a message', (tester) async {
+      when(() => linkResolver.resolve(any())).thenThrow(
+        const BookLinkException(BookLinkFailure.notFound, 'Not found'),
+      );
+      await pumpForm(tester);
+      await tester.enterText(
+        find.byKey(ManualBookFormPage.linkFieldKey),
+        'https://example.org/gone',
+      );
+      await tester.tap(find.byKey(ManualBookFormPage.linkFillKey));
+      await tester.pumpAndSettle();
+
+      expect(find.text('No book found at this link'), findsOneWidget);
+      expect(find.text('This is not a valid link'), findsNothing);
+      verify(() => linkResolver.resolve(any())).called(1);
+    });
+
+    testWidgets('should report a network failure as a message', (tester) async {
+      when(
+        () => linkResolver.resolve(any()),
+      ).thenThrow(const BookLinkException(BookLinkFailure.network, 'Offline'));
+      await pumpForm(tester);
+      await tester.enterText(
+        find.byKey(ManualBookFormPage.linkFieldKey),
+        'https://example.org/book',
+      );
+      await tester.tap(find.byKey(ManualBookFormPage.linkFillKey));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Could not fetch this link. Check your connection and try again.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('should offer the book found by the chained ISBN lookup', (
+      tester,
+    ) async {
+      when(
+        () => linkResolver.resolve(any()),
+      ).thenAnswer((_) async => _stranger);
+      when(
+        () => bookRepo.fetchBookByIsbn(any()),
+      ).thenAnswer((_) async => _stranger);
+      await pumpForm(tester);
+      await tester.enterText(
+        find.byKey(ManualBookFormPage.linkFieldKey),
+        'https://openlibrary.org/isbn/9782070368228',
+      );
+      await tester.tap(find.byKey(ManualBookFormPage.linkFillKey));
+      await tester.pumpAndSettle();
+
+      verify(() => bookRepo.fetchBookByIsbn(_isbn13)).called(1);
+      expect(find.text('Form filled from the link'), findsOneWidget);
+      // The quiet lookup found the book and opened the add-or-fill dialog.
+      expect(
+        find.text(
+          'This book is in the catalogue: add it directly or use it to fill '
+          'the form.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+      'should stay silent when the chained ISBN lookup fails after a fill',
+      (tester) async {
+        when(
+          () => linkResolver.resolve(any()),
+        ).thenAnswer((_) async => _stranger);
+        when(
+          () => bookRepo.fetchBookByIsbn(any()),
+        ).thenThrow(const NetworkException('offline'));
+        await pumpForm(tester);
+        await tester.enterText(
+          find.byKey(ManualBookFormPage.linkFieldKey),
+          'https://example.org/book',
+        );
+        await tester.tap(find.byKey(ManualBookFormPage.linkFillKey));
+        await tester.pumpAndSettle();
+
+        verify(() => bookRepo.fetchBookByIsbn(_isbn13)).called(1);
+        expect(find.text('Form filled from the link'), findsOneWidget);
+        // The chained lookup is quiet: a lookup error shows no error message.
+        expect(
+          find.text(
+            'Could not look up this ISBN. Check your connection and try again.',
+          ),
+          findsNothing,
+        );
+        expect(find.byType(ManualBookFormPage), findsOneWidget);
       },
     );
   });

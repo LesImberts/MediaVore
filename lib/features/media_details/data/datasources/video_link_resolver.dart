@@ -1,19 +1,19 @@
-import 'dart:convert';
-
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
 import 'package:mediavore/core/error/exceptions.dart';
+import 'package:mediavore/core/network/html_metadata.dart';
 import 'package:mediavore/core/utils/json_maps.dart';
 
-/// Name of the [Dio] dedicated to video link resolution: the app-wide one is
-/// tuned for TMDB (rate limit, retries) and app tests answer it with a fake
-/// TMDB server.
+/// Name of the [Dio] dedicated to video and book link resolution: the
+/// app-wide one is tuned for TMDB (rate limit, retries) and app tests answer
+/// it with a fake TMDB server.
 const String videoLinkDioName = 'video-link';
 
 /// Builds the [Dio] used to resolve video links (oEmbed, Dailymotion API,
-/// Open Graph): bounded timeouts, no rate limiting and no retry (the resolved
-/// HTML pages and oEmbed payloads are small).
+/// Open Graph) and book links (Open Library, scraped book pages): bounded
+/// timeouts, no rate limiting and no retry (the resolved HTML pages and
+/// oEmbed payloads are small).
 Dio createVideoLinkDio() => Dio(
   BaseOptions(
     connectTimeout: const Duration(seconds: 10),
@@ -82,7 +82,7 @@ class VideoLinkResolver {
   static String normalizeVideoUrl(String raw) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return trimmed;
-    final candidate = _withHttpsScheme(trimmed);
+    final candidate = withHttpsScheme(trimmed);
     final uri = Uri.tryParse(candidate);
     if (uri == null || uri.host.isEmpty) return trimmed;
     return switch (detectVideoProvider(candidate)) {
@@ -91,17 +91,6 @@ class VideoLinkResolver {
       VideoLinkProvider.dailymotion => _normalizeDailymotion(uri),
       VideoLinkProvider.web => candidate,
     };
-  }
-
-  /// Completes [input] with `https://` when it has no scheme. Inputs carrying
-  /// whitespace are left unchanged: `Uri` would otherwise parse a made-up
-  /// host out of `https://not a url`, turning garbage into a "valid" link
-  /// that [resolve] would only reject after a network call.
-  static String _withHttpsScheme(String input) {
-    final parsed = Uri.tryParse(input);
-    if (parsed != null && parsed.hasScheme) return input;
-    if (input.contains(RegExp(r'\s'))) return input;
-    return 'https://$input';
   }
 
   /// Detects the video platform of [url] from its host name.
@@ -126,36 +115,12 @@ class VideoLinkResolver {
   }
 
   /// Extracts the metadata of the Open Graph and Twitter-card `<meta>` tags of
-  /// [html], as a map of `property`/`name`/`itemprop` to decoded `content`.
+  /// [html].
   ///
-  /// Attribute order (`property` vs `content` first) does not matter, tags may
-  /// use single or double quotes, and HTML entities (named like `&amp;` and
-  /// numeric like `&#39;` / `&#x27;`) are decoded. Keys are lowercased; the
-  /// first occurrence wins.
+  /// Kept as the public API of the video feature; the extraction itself lives
+  /// in [`parseMetaTags`] ([`html_metadata.dart`]).
   @visibleForTesting
-  static Map<String, String> parseOpenGraph(String html) {
-    final metas = <String, String>{};
-    final metaTag = RegExp(r'<meta\b[^>]*>', caseSensitive: false);
-    final keyAttr = RegExp(
-      r'''(?:property|name|itemprop)\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'>]+))''',
-      caseSensitive: false,
-    );
-    final contentAttr = RegExp(
-      r'''content\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'>]+))''',
-      caseSensitive: false,
-    );
-    for (final match in metaTag.allMatches(html)) {
-      final tag = match.group(0)!;
-      final keyMatch = keyAttr.firstMatch(tag);
-      final contentMatch = contentAttr.firstMatch(tag);
-      if (keyMatch == null || contentMatch == null) continue;
-      final key = _attrGroup(keyMatch)?.toLowerCase() ?? '';
-      final raw = _attrGroup(contentMatch) ?? '';
-      if (key.isEmpty || raw.isEmpty) continue;
-      metas.putIfAbsent(key, () => _decodeEntities(raw));
-    }
-    return metas;
-  }
+  static Map<String, String> parseOpenGraph(String html) => parseMetaTags(html);
 
   /// Parses an ISO-8601 duration string (e.g. `PT1H30M`, `PT45S`, `P1DT2H`)
   /// into a total number of seconds, or `null` when [duration] is not in that
@@ -299,23 +264,8 @@ class VideoLinkResolver {
     );
   }
 
-  /// Desktop-like `User-Agent` so sites serve their full Open Graph tags
-  /// instead of a mobile or bot-blocked page (a bare `Dart/x (dart:io)`
-  /// header turns many pages into 403s or tag-less shells).
-  static const String _desktopUserAgent =
-      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) '
-      'AppleWebKit/537.36 (KHTML, like Gecko) '
-      'Chrome/124.0.0.0 Safari/537.36';
-
-  /// Read cap for Open Graph pages: `og:*` tags live in `<head>`, far below
-  /// this limit, and unbounded bodies must never be buffered in full.
-  static const int _maxHtmlBytes = 1024 * 1024;
-
-  /// ASCII marker that ends the head of an HTML page; reading stops at it.
-  static const String _headMarker = '</head>';
-
   Future<VideoLinkDraft> _resolveFromWeb(String sourceUrl) async {
-    final html = await _fetchOpenGraphPage(sourceUrl);
+    final html = await _fetchWebPage(sourceUrl);
     final og = parseOpenGraph(html);
     final title = og['og:title'] ?? og['twitter:title'];
     if (title == null || title.isEmpty) {
@@ -339,41 +289,11 @@ class VideoLinkResolver {
     );
   }
 
-  /// Streams [sourceUrl] and decodes the HTML, stopping as soon as the full
-  /// `<head>` has been read or the response exceeds [_maxHtmlBytes].
-  Future<String> _fetchOpenGraphPage(String sourceUrl) async {
+  /// Fetches [sourceUrl] for Open Graph extraction: only `<head>` matters, so
+  /// the stream stops as soon as `</head>` has been read.
+  Future<String> _fetchWebPage(String sourceUrl) async {
     try {
-      final response = await dio.get<ResponseBody>(
-        sourceUrl,
-        options: Options(
-          responseType: ResponseType.stream,
-          headers: const {'User-Agent': _desktopUserAgent},
-        ),
-      );
-      final body = response.data;
-      if (body == null) return '';
-      final bytes = <int>[];
-      // A few trailing bytes from the previous chunk, so a `</head>` marker
-      // split across two chunks is still found without re-decoding the whole
-      // (bounded) body on every iteration.
-      var tail = const <int>[];
-      await for (final chunk in body.stream) {
-        bytes.addAll(chunk);
-        if (bytes.length >= _maxHtmlBytes) break;
-        final window = <int>[...tail, ...chunk];
-        // Latin-1 maps bytes 1:1 to code units: the ASCII marker is
-        // searchable before the stream ends.
-        if (latin1
-            .decode(window, allowInvalid: true)
-            .toLowerCase()
-            .contains(_headMarker)) {
-          break;
-        }
-        tail = chunk.length > _headMarker.length
-            ? chunk.sublist(chunk.length - _headMarker.length)
-            : chunk;
-      }
-      return utf8.decode(bytes, allowMalformed: true);
+      return await fetchHtmlPage(dio, sourceUrl);
     } on DioException catch (e) {
       throw _mapDioException(e);
     }
@@ -485,47 +405,5 @@ class VideoLinkResolver {
     final seconds = int.tryParse(raw);
     if (seconds != null && seconds > 0) return seconds;
     return null;
-  }
-
-  /// Captured value of a quoted/unquoted attribute match group.
-  static String? _attrGroup(Match match) =>
-      match.group(2) ?? match.group(3) ?? match.group(4);
-
-  static const Map<String, String> _namedEntities = {
-    'amp': '&',
-    'lt': '<',
-    'gt': '>',
-    'quot': '"',
-    'apos': "'",
-    'nbsp': '\u00a0',
-  };
-
-  static String _decodeEntities(String input) {
-    final pattern = RegExp(r'&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z][a-zA-Z0-9]*);');
-    var result = input;
-    // Decode nested encodings such as `&amp;lt;` up to a small depth.
-    for (var i = 0; i < 4; i++) {
-      final before = result;
-      result = result.replaceAllMapped(pattern, (m) {
-        final raw = m.group(1)!;
-        if (raw.startsWith('#x') || raw.startsWith('#X')) {
-          final code = int.tryParse(raw.substring(2), radix: 16);
-          if (code != null && code >= 0 && code <= 0x10FFFF) {
-            return String.fromCharCode(code);
-          }
-        } else if (raw.startsWith('#')) {
-          final code = int.tryParse(raw.substring(1));
-          if (code != null && code >= 0 && code <= 0x10FFFF) {
-            return String.fromCharCode(code);
-          }
-        } else {
-          final decoded = _namedEntities[raw.toLowerCase()];
-          if (decoded != null) return decoded;
-        }
-        return m.group(0)!;
-      });
-      if (result == before) break;
-    }
-    return result;
   }
 }

@@ -1,0 +1,35 @@
+<!-- Synthetic fixture: JSON-LD Book with list-valued fields — isbn (first valid wins), image (a list whose first entry is an ImageObject) — and an author/publisher that are only @id references to nodes of the same @graph. Recorded: 2026-12-11. -->
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Wrong Title from HTML</title>
+    <meta property="og:title" content="Wrong Title from OG Tags" />
+    <meta property="books:isbn" content="9782070360024" />
+  </head>
+  <body>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          { "@type": "Person", "@id": "#person-hugo", "name": "Victor Hugo" },
+          { "@type": "Organization", "@id": "#publisher-hetzel", "name": "Hetzel" },
+          {
+            "@type": "Book",
+            "@id": "#book",
+            "name": "Les Travailleurs de la mer",
+            "author": { "@id": "#person-hugo" },
+            "publisher": { "@id": "#publisher-hetzel" },
+            "isbn": ["9782070360001", "9782253001010"],
+            "numberOfPages": 736,
+            "image": [
+              { "@type": "ImageObject", "url": "https://example.org/cover-object.jpg" },
+              "https://example.org/cover-string.jpg"
+            ],
+            "datePublished": "1866-01-01"
+          }
+        ]
+      }
+    </script>
+  </body>
+</html>

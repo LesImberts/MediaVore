@@ -11,6 +11,7 @@ import 'package:mediavore/core/security/google_books_key_store.dart';
 import 'package:mediavore/core/widgets/app_dialog.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/core/widgets/code_scanner_sheet.dart';
+import 'package:mediavore/features/books/data/datasources/book_link_resolver.dart';
 import 'package:mediavore/features/books/domain/entities/book.dart';
 import 'package:mediavore/features/books/domain/entities/book_sources.dart';
 import 'package:mediavore/features/books/domain/entities/book_status.dart';
@@ -33,6 +34,7 @@ class ManualBookFormPage extends StatefulWidget {
     this.initialTitle,
     this.repository,
     this.bookRepository,
+    this.linkResolver,
     this.scannerBuilder,
     this.googleBooksKeyStore,
     this.prefs,
@@ -47,6 +49,9 @@ class ManualBookFormPage extends StatefulWidget {
   /// Defaults to the registered [BookRepository] (ISBN lookup).
   final BookRepository? bookRepository;
 
+  /// Defaults to the registered [BookLinkResolver] (link prefill).
+  final BookLinkResolver? linkResolver;
+
   /// Builds the camera view when scanning an ISBN; tests replace it, the
   /// camera being unavailable there.
   final CodeScannerBuilder? scannerBuilder;
@@ -59,6 +64,8 @@ class ManualBookFormPage extends StatefulWidget {
   /// again » flag.
   final SharedPreferences? prefs;
 
+  static const Key linkFieldKey = Key('manualBook.link');
+  static const Key linkFillKey = Key('manualBook.linkFill');
   static const Key titleFieldKey = Key('manualBook.title');
   static const Key authorsFieldKey = Key('manualBook.authors');
   static const Key pagesFieldKey = Key('manualBook.pages');
@@ -78,12 +85,18 @@ class ManualBookFormPage extends StatefulWidget {
 
 class _ManualBookFormPageState extends State<ManualBookFormPage> {
   final _formKey = GlobalKey<FormState>();
+  final _link = TextEditingController();
   late final TextEditingController _title = TextEditingController(
     text: widget.initialTitle ?? '',
   );
   final _authors = TextEditingController();
   final _pages = TextEditingController();
   final _isbn = TextEditingController();
+
+  /// Field error of the link prefill (an invalid link or an empty field).
+  /// Kept apart from the form validator, which would also flag the title.
+  String? _linkError;
+  bool _resolvingLink = false;
 
   /// Field error of the ISBN lookup (an invalid ISBN or an empty field).
   /// Kept apart from the form validator, which would also flag the title.
@@ -93,6 +106,7 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
 
   @override
   void dispose() {
+    _link.dispose();
     _title.dispose();
     _authors.dispose();
     _pages.dispose();
@@ -131,7 +145,14 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
 
   /// Looks up [scannedIsbn] (already normalized) or the typed ISBN. The
   /// field error is shown first, and a running lookup ignores extra calls.
-  Future<void> _lookupIsbn([String? scannedIsbn]) async {
+  ///
+  /// When [quietIfMissing] (the lookup chained to a link prefill), a missing
+  /// book or a lookup failure is silently ignored: the form was already
+  /// filled, and only a found book opens the add-or-fill dialog.
+  Future<void> _lookupIsbn({
+    String? scannedIsbn,
+    bool quietIfMissing = false,
+  }) async {
     if (_lookingUp) return;
     final isbn13 = scannedIsbn ?? Isbn.toIsbn13(_isbn.text);
     if (isbn13 == null) {
@@ -157,7 +178,7 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
       // message, otherwise it would keep animating underneath them.
       setState(() => _lookingUp = false);
       if (book == null) {
-        await _onLookupMiss(isbn13);
+        if (!quietIfMissing) await _onLookupMiss(isbn13);
         return;
       }
       await _showFoundDialog(book);
@@ -165,17 +186,94 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
       debugPrint('ManualBookFormPage: ISBN lookup quota exceeded');
       if (!mounted) return;
       setState(() => _lookingUp = false);
-      showAppMessage(context.l10n.googleBooksQuotaExceeded);
+      if (!quietIfMissing) {
+        showAppMessage(context.l10n.googleBooksQuotaExceeded);
+      }
     } on InvalidApiKeyException {
       debugPrint('ManualBookFormPage: ISBN lookup rejected the API key');
       if (!mounted) return;
       setState(() => _lookingUp = false);
-      showAppMessage(context.l10n.googleBooksInvalidApiKey);
+      if (!quietIfMissing) {
+        showAppMessage(context.l10n.googleBooksInvalidApiKey);
+      }
     } on AppException catch (e) {
       debugPrint('ManualBookFormPage: ISBN lookup failed: $e');
       if (!mounted) return;
       setState(() => _lookingUp = false);
-      showAppMessage(context.l10n.manualBookLookupError);
+      if (!quietIfMissing) {
+        showAppMessage(context.l10n.manualBookLookupError);
+      }
+    }
+  }
+
+  /// Resolves the pasted link into a book and prefills the empty fields.
+  ///
+  /// The title is overwritten when empty or still the placeholder
+  /// [ManualBookFormPage.initialTitle]; authors and pages only when empty;
+  /// the ISBN when empty and valid. A resolved ISBN then triggers the quiet
+  /// catalogue lookup, which can offer adding the found book directly.
+  Future<void> _fillFromLink() async {
+    if (_resolvingLink) return;
+    final link = _link.text.trim();
+    if (link.isEmpty) {
+      setState(() => _linkError = context.l10n.manualBookLinkEmpty);
+      return;
+    }
+    setState(() {
+      _resolvingLink = true;
+      _linkError = null;
+    });
+    final resolver = widget.linkResolver ?? locator<BookLinkResolver>();
+    try {
+      final book = await resolver.resolve(link);
+      if (!mounted) return;
+      if (_title.text.trim().isEmpty ||
+          _title.text.trim() == (widget.initialTitle ?? '').trim()) {
+        _title.text = book.title;
+      }
+      if (_authors.text.trim().isEmpty && book.authors.isNotEmpty) {
+        _authors.text = book.authorsDisplay;
+      }
+      if (_pages.text.trim().isEmpty && book.pageCount != null) {
+        _pages.text = '${book.pageCount}';
+      }
+      if (_isbn.text.trim().isEmpty && book.isbn != null) {
+        _isbn.text = book.isbn!;
+      }
+      setState(() => _resolvingLink = false);
+      showAppMessage(context.l10n.manualBookLinkFilled);
+      // The chained catalogue lookup always runs on a resolved ISBN: it is
+      // quiet when nothing comes back, and offers adding the book when found.
+      final isbn = book.isbn;
+      if (isbn != null && mounted) {
+        await _lookupIsbn(scannedIsbn: isbn, quietIfMissing: true);
+      }
+    } on BookLinkException catch (e) {
+      debugPrint('ManualBookFormPage: link resolution failed: $e');
+      if (!mounted) return;
+      setState(() {
+        _resolvingLink = false;
+        switch (e.reason) {
+          case BookLinkFailure.invalidUrl:
+            _linkError = context.l10n.manualBookLinkInvalid;
+          case BookLinkFailure.noMetadata:
+          case BookLinkFailure.notFound:
+          case BookLinkFailure.network:
+            break;
+        }
+      });
+      // The spinner is stopped before the message, otherwise it would keep
+      // animating underneath the app message.
+      switch (e.reason) {
+        case BookLinkFailure.notFound:
+          showAppMessage(context.l10n.manualBookLinkNotFound);
+        case BookLinkFailure.network:
+          showAppMessage(context.l10n.manualBookLinkNetworkError);
+        case BookLinkFailure.noMetadata:
+          showAppMessage(context.l10n.manualBookLinkNoMetadata);
+        case BookLinkFailure.invalidUrl:
+          break;
+      }
     }
   }
 
@@ -230,7 +328,7 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
             GoogleBooksKeyPage(keyStore: widget.googleBooksKeyStore),
       ),
     );
-    if (saved == true && mounted) await _lookupIsbn(isbn13);
+    if (saved == true && mounted) await _lookupIsbn(scannedIsbn: isbn13);
   }
 
   Future<void> _scanIsbn() async {
@@ -252,7 +350,7 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
     );
     if (isbn13 == null || !mounted) return;
     _isbn.text = isbn13;
-    await _lookupIsbn(isbn13);
+    await _lookupIsbn(scannedIsbn: isbn13);
   }
 
   /// Offers adding the found [book] directly to the library, or filling the
@@ -336,6 +434,37 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
+            TextFormField(
+              key: ManualBookFormPage.linkFieldKey,
+              controller: _link,
+              keyboardType: TextInputType.url,
+              decoration: InputDecoration(
+                labelText: l10n.manualBookLinkLabel,
+                border: const OutlineInputBorder(),
+                errorText: _linkError,
+                suffixIcon: _resolvingLink
+                    ? const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : IconButton(
+                        key: ManualBookFormPage.linkFillKey,
+                        icon: const Icon(Icons.link),
+                        tooltip: l10n.manualBookLinkFillTooltip,
+                        onPressed: () => unawaited(_fillFromLink()),
+                      ),
+              ),
+              textInputAction: TextInputAction.done,
+              onChanged: (_) {
+                if (_linkError != null) setState(() => _linkError = null);
+              },
+              onFieldSubmitted: (_) => unawaited(_fillFromLink()),
+            ),
+            const SizedBox(height: 12),
             TextFormField(
               key: ManualBookFormPage.titleFieldKey,
               controller: _title,

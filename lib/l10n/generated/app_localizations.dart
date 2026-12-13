@@ -5205,6 +5205,54 @@ abstract class AppLocalizations {
   /// **'Already in your library'**
   String get manualBookAlreadyInLibrary;
 
+  /// Label of the link field that prefills the manual book form from a pasted link.
+  ///
+  /// In en, this message translates to:
+  /// **'Link (Babelio, publisher, Wikipedia…)'**
+  String get manualBookLinkLabel;
+
+  /// Tooltip of the button that prefills the manual book form from the pasted link.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill the form from this link'**
+  String get manualBookLinkFillTooltip;
+
+  /// Hint when the fill-from-link action is triggered with an empty link field.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste a link'**
+  String get manualBookLinkEmpty;
+
+  /// Field error when the pasted link is not a valid URL.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not a valid link'**
+  String get manualBookLinkInvalid;
+
+  /// Message when the page of the link does not exist (HTTP 404 or blocked).
+  ///
+  /// In en, this message translates to:
+  /// **'No book found at this link'**
+  String get manualBookLinkNotFound;
+
+  /// Field error when the page loads but exposes no book information.
+  ///
+  /// In en, this message translates to:
+  /// **'No book information in this page, fill the form by hand'**
+  String get manualBookLinkNoMetadata;
+
+  /// Message when the link could not be fetched because of a network or server error.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not fetch this link. Check your connection and try again.'**
+  String get manualBookLinkNetworkError;
+
+  /// Message confirming the manual book form was prefilled from the pasted link.
+  ///
+  /// In en, this message translates to:
+  /// **'Form filled from the link'**
+  String get manualBookLinkFilled;
+
   /// Explanation of the Google Books API key page.
   ///
   /// In en, this message translates to:

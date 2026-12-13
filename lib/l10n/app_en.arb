@@ -2480,6 +2480,38 @@
   "@manualBookAlreadyInLibrary": {
     "description": "Message when the found book is already in the library."
   },
+  "manualBookLinkLabel": "Link (Babelio, publisher, Wikipedia…)",
+  "@manualBookLinkLabel": {
+    "description": "Label of the link field that prefills the manual book form from a pasted link."
+  },
+  "manualBookLinkFillTooltip": "Fill the form from this link",
+  "@manualBookLinkFillTooltip": {
+    "description": "Tooltip of the button that prefills the manual book form from the pasted link."
+  },
+  "manualBookLinkEmpty": "Paste a link",
+  "@manualBookLinkEmpty": {
+    "description": "Hint when the fill-from-link action is triggered with an empty link field."
+  },
+  "manualBookLinkInvalid": "This is not a valid link",
+  "@manualBookLinkInvalid": {
+    "description": "Field error when the pasted link is not a valid URL."
+  },
+  "manualBookLinkNotFound": "No book found at this link",
+  "@manualBookLinkNotFound": {
+    "description": "Message when the page of the link does not exist (HTTP 404 or blocked)."
+  },
+  "manualBookLinkNoMetadata": "No book information in this page, fill the form by hand",
+  "@manualBookLinkNoMetadata": {
+    "description": "Field error when the page loads but exposes no book information."
+  },
+  "manualBookLinkNetworkError": "Could not fetch this link. Check your connection and try again.",
+  "@manualBookLinkNetworkError": {
+    "description": "Message when the link could not be fetched because of a network or server error."
+  },
+  "manualBookLinkFilled": "Form filled from the link",
+  "@manualBookLinkFilled": {
+    "description": "Message confirming the manual book form was prefilled from the pasted link."
+  },
   "googleBooksKeyExplanation": "When a book is not found by ISBN on Open Library, MediaVore can look it up on Google Books with a free API key. Your key is stored securely on this device.",
   "@googleBooksKeyExplanation": {
     "description": "Explanation of the Google Books API key page."

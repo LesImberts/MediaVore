@@ -60,3 +60,13 @@ class VideoLinkException extends AppException {
 
   const VideoLinkException(this.reason, super.message, [super.cause]);
 }
+
+/// Why a book link could not be resolved to book metadata.
+enum BookLinkFailure { invalidUrl, notFound, network, noMetadata }
+
+/// Exception thrown when resolving a book link to metadata fails.
+class BookLinkException extends AppException {
+  final BookLinkFailure reason;
+
+  const BookLinkException(this.reason, super.message, [super.cause]);
+}

@@ -1,0 +1,21 @@
+<!-- Synthetic fixture: the JSON-LD Book ISBN has a bad check digit, so the resolver must fall through to the books:isbn meta tag. Recorded: 2026-12-11. -->
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta property="og:title" content="Wrong OG Title" />
+    <meta property="books:isbn" content="9782070360024" />
+  </head>
+  <body>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Book",
+        "name": "L'Étranger",
+        "author": { "@type": "Person", "name": "Albert Camus" },
+        "isbn": "9782070360001",
+        "numberOfPages": 184
+      }
+    </script>
+  </body>
+</html>

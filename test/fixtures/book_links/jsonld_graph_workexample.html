@@ -1,0 +1,38 @@
+<!-- Synthetic fixture: JSON-LD in a @graph, the Book lacking isbn and numberOfPages that its workExample edition provides. Recorded: 2026-12-11. -->
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Wrong Title from HTML</title>
+    <meta property="og:title" content="Wrong Title from OG Tags" />
+    <meta property="og:site_name" content="Publisher" />
+    <meta property="og:image" content="https://example.org/wrong-og-cover.jpg" />
+    <meta property="books:isbn" content="9782070360024" />
+  </head>
+  <body>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          { "@type": "WebSite", "name": "Publisher Home" },
+          {
+            "@type": "Book",
+            "@id": "https://example.org/books/condamne#book",
+            "name": "Le Dernier Jour d'un Condamné",
+            "url": "https://example.org/books/condamne",
+            "image": "https://example.org/condamne-cover.jpg",
+            "author": { "@type": "Person", "name": "Victor Hugo" },
+            "publisher": { "@type": "Organization", "name": "Hetzel" },
+            "datePublished": "1829-03-01",
+            "description": "Les dernières heures d'un condamné à mort.",
+            "workExample": {
+              "@type": "Book",
+              "isbn": "9782253001010",
+              "numberOfPages": 128
+            }
+          }
+        ]
+      }
+    </script>
+  </body>
+</html>

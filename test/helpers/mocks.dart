@@ -14,6 +14,7 @@ import 'package:mediavore/core/security/tmdb_credential_store.dart';
 import 'package:mediavore/features/achievements/domain/repositories/achievement_repository.dart';
 import 'package:mediavore/features/achievements/presentation/providers/achievement_provider.dart';
 import 'package:mediavore/features/books/data/datasources/adaptation_cache.dart';
+import 'package:mediavore/features/books/data/datasources/book_link_resolver.dart';
 import 'package:mediavore/features/books/data/datasources/book_local_data_source.dart';
 import 'package:mediavore/features/books/data/datasources/google_books_data_source.dart';
 import 'package:mediavore/features/books/data/datasources/wikidata_data_source.dart';
@@ -376,6 +377,8 @@ class FakeQuickAddItem extends Fake implements QuickAddItem {}
 class MockFlutterSecureStorage extends Mock implements FlutterSecureStorage {}
 
 class MockBookRepository extends Mock implements BookRepository {}
+
+class MockBookLinkResolver extends Mock implements BookLinkResolver {}
 
 class MockBookLibraryRepository extends Mock implements BookLibraryRepository {}
 
