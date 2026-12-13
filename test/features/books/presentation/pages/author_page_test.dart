@@ -158,6 +158,40 @@ void main() {
       expect(find.text('1 of 2 seen or read'), findsOneWidget);
     });
 
+    testWidgets('should show a work as read when only its ISBN matches the '
+        'library', (tester) async {
+      when(() => repository.fetchAuthorWorks('/authors/OL79034A')).thenAnswer(
+        (_) async => const [
+          Book(
+            openLibraryKey: '/works/OL893415W',
+            title: 'Dune',
+            isbn: '9780441172719',
+          ),
+        ],
+      );
+      when(() => libraryRepository.getBooks()).thenAnswer(
+        (_) async => [
+          LibraryBook(
+            id: 1,
+            source: 'isbn',
+            sourceId: '9780441172719',
+            isbn13: '9780441172719',
+            title: 'Dune',
+            status: BookStatus.read,
+            currentPage: 0,
+            addedAt: DateTime(2026),
+            updatedAt: DateTime(2026),
+            reads: [BookRead(id: 1, bookId: 1, finishedAt: DateTime(2026, 6))],
+          ),
+        ],
+      );
+
+      await pumpPage(tester);
+
+      expect(find.text('Read'), findsOneWidget);
+      expect(find.text('1 of 1 seen or read'), findsOneWidget);
+    });
+
     testWidgets('should show the empty message when the author has no works', (
       tester,
     ) async {

@@ -135,6 +135,54 @@ void main() {
       );
     });
 
+    const isbn13 = '9780441172719';
+    const byIsbn = Book(title: 'Dune', isbn: isbn13);
+    const byWork = Book(
+      title: 'Dune',
+      openLibraryKey: '/works/OL893415W',
+      // ISBN-10 of the same edition.
+      isbn: '0441172717',
+    );
+    const byVolume = Book(title: 'Dune', googleBooksId: 'vol-1', isbn: isbn13);
+
+    for (final (name, first, manual, second) in [
+      ('isbn then openlibrary', byIsbn, false, byWork),
+      ('openlibrary then isbn', byWork, false, byIsbn),
+      ('google then openlibrary', byVolume, false, byWork),
+      ('openlibrary then google', byWork, false, byVolume),
+      ('manual then openlibrary', byIsbn, true, byWork),
+    ]) {
+      test('should keep the existing entry and its reads: $name', () async {
+        final existing = await repository.addBook(
+          first,
+          source: manual ? BookSources.manual : null,
+          sourceId: manual ? 'local-1' : null,
+          status: BookStatus.read,
+        );
+
+        final again = await repository.addBook(second);
+
+        expect(again.id, existing.id);
+        expect(again.source, existing.source);
+        expect(again.sourceId, existing.sourceId);
+        expect(again.status, BookStatus.read);
+        expect(again.reads.single.id, existing.reads.single.id);
+        expect(await repository.getBooks(), hasLength(1));
+      });
+    }
+
+    test('should add a new entry when a book has no ISBN', () async {
+      await repository.addBook(byIsbn);
+      await repository.addBook(
+        const Book(title: 'Dune', openLibraryKey: '/works/OL893415W'),
+      );
+      await repository.addBook(
+        const Book(title: 'Dune', googleBooksId: 'vol-1'),
+      );
+
+      expect(await repository.getBooks(), hasLength(3));
+    });
+
     test('should not duplicate a book whose ISBN is already in the library '
         'under another source', () async {
       final first = await repository.addBook(dune);

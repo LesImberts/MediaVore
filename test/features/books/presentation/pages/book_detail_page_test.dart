@@ -444,6 +444,20 @@ void main() {
         expect(find.byKey(const Key('bookAddButton')), findsNothing);
         expect(library.byKey(BookSources.openLibrary, 'OL893415W'), isNull);
         expect(library.byIsbn('9780441172719')!.id, existing.id);
+
+        // Actions target the matched entry.
+        await tester.tap(find.byKey(const Key('bookMenuButton')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Edit number of pages'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('bookPageCountField')),
+          '412',
+        );
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect((await library.getBook(existing.id))!.pageCount, 412);
+        expect(await library.getBooks(), hasLength(1));
       },
     );
 

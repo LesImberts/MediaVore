@@ -91,6 +91,20 @@ void main() {
       expect(index.byIsbn('9780441172719')!.id, 1);
     });
 
+    test('should pick the lowest id when duplicates were added together', () {
+      final index = LibraryBookIndex.from([
+        for (final id in [2, 1, 3])
+          _entry(
+            id: id,
+            source: BookSources.google,
+            sourceId: 'vol-$id',
+            isbn13: '9780441172719',
+          ),
+      ]);
+
+      expect(index.byIsbn('9780441172719')!.id, 1);
+    });
+
     test('should ignore invalid ISBNs', () {
       final index = LibraryBookIndex.from([
         _entry(id: 1, source: BookSources.openLibrary, sourceId: 'OL1W'),

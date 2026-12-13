@@ -126,6 +126,47 @@ void main() {
     await tester.enterText(find.byKey(ManualBookFormPage.isbnFieldKey), isbn);
   }
 
+  group('save', () {
+    const message = 'Already in your library';
+
+    Future<void> save(WidgetTester tester) async {
+      await pumpForm(tester, initialTitle: _stranger.title);
+      await enterIsbn(tester, _isbn13);
+      await tester.ensureVisible(find.byKey(ManualBookFormPage.saveButtonKey));
+      await tester.tap(find.byKey(ManualBookFormPage.saveButtonKey));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('should say so when the ISBN is already in the library', (
+      tester,
+    ) async {
+      when(
+        () => library.addBook(
+          any(),
+          source: any(named: 'source'),
+          sourceId: any(named: 'sourceId'),
+          status: any(named: 'status'),
+        ),
+      ).thenAnswer(
+        (_) async => _libraryBook(source: 'openlibrary', sourceId: 'OL1W'),
+      );
+
+      await save(tester);
+
+      expect(find.byType(ManualBookFormPage), findsNothing);
+      expect(find.text(message), findsOneWidget);
+    });
+
+    testWidgets('should close silently when the book is new', (tester) async {
+      mockAdd();
+
+      await save(tester);
+
+      expect(find.byType(ManualBookFormPage), findsNothing);
+      expect(find.text(message), findsNothing);
+    });
+  });
+
   group('ISBN lookup', () {
     testWidgets(
       'should show the invalid ISBN error and not fetch when the ISBN is invalid',
