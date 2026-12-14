@@ -80,7 +80,7 @@
 - **Bibliothèque** : listes personnalisées avec tri, filtres, sélection multiple, partage (l'ordre de la liste est conservé) et films d'une même saga regroupés en une entrée dépliable, ainsi qu'un historique de visionnage groupé par jour.
 - **Ensemble** : choisissez quoi regarder ou lire à plusieurs hors ligne — échangez vos listes par QR code, affichez les titres en commun et votez en vous passant le téléphone. Les médias manuels restent sur votre appareil.
 - **Moi, Stats & Succès** : statistiques de visionnage et de lecture, succès à débloquer (dont des succès Livres) avec paliers et badges cachés, 15 palettes de thème (clair et sombre), interface en français et en anglais, et sauvegarde/restauration complète au format `.mdv` (ajout, remplacement, fusion).
-- **Premier lancement & mises à jour** : un parcours d'accueil guidé (langue, visite, clé TMDB, import d'une sauvegarde), rejouable depuis les Paramètres. L'APK des GitHub Releases vérifie les nouvelles versions, puis les télécharge, vérifie et installe depuis l'application.
+- **Premier lancement & mises à jour** : un parcours d'accueil guidé (langue, visite, clé TMDB, import d'une sauvegarde), dont l'introduction peut être revue depuis les Paramètres. L'APK des GitHub Releases vérifie les nouvelles versions, puis les télécharge, vérifie et installe depuis l'application.
 
 Pour les fonctionnalités prévues et les prochaines étapes, consultez les [issues GitHub](https://github.com/Zimberts/MediaVore/issues) (notamment le label [`v1.5.0`](https://github.com/Zimberts/MediaVore/labels/v1.5.0)).
 

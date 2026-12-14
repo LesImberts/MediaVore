@@ -80,7 +80,7 @@
 - **Library**: Custom lists with sorting, filtering, multi-select, sharing (the list order is kept), and movies of the same saga stacked into one collapsible entry, alongside a daily-grouped watch history.
 - **Together**: Find what to watch or read with friends offline — exchange watchlists via QR code, view common titles, and vote pass-the-phone style. Manual media stay on your device.
 - **Me, Stats & Achievements**: Watch-time and reading statistics, gamified achievements (including Books achievements) with tiers and hidden badges, 15 theme palettes (light & dark), English & French localization, and full `.mdv` backup & restore (append, replace, merge).
-- **First launch & updates**: A guided onboarding (language, tour, TMDB key, backup import) that can be replayed from Settings. The APK from GitHub Releases checks for new versions, then downloads, verifies and installs them in the app.
+- **First launch & updates**: A guided onboarding (language, tour, TMDB key, backup import), whose introduction can be replayed from Settings. The APK from GitHub Releases checks for new versions, then downloads, verifies and installs them in the app.
 
 For planned features and upcoming milestones, see [GitHub Issues](https://github.com/Zimberts/MediaVore/issues) (including the [`v1.5.0`](https://github.com/Zimberts/MediaVore/labels/v1.5.0) label).
 
