@@ -41,9 +41,13 @@ class UpcomingPage extends StatelessWidget {
   /// Current time; overridable for tests.
   final DateTime Function() clock;
 
-  static Future<void> show(BuildContext context) => Navigator.of(
+  /// Opens the page; [clock] is Home's, so both agree on the current time.
+  static Future<void> show(
+    BuildContext context, {
+    DateTime Function() clock = DateTime.now,
+  }) => Navigator.of(
     context,
-  ).push(MaterialPageRoute<void>(builder: (_) => const UpcomingPage()));
+  ).push(MaterialPageRoute<void>(builder: (_) => UpcomingPage(clock: clock)));
 
   static const double _gutter = 16;
 
