@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  A local-first Flutter app to track movies and TV series you have watched or want to watch.
+  A local-first Flutter app to track the movies, TV series and books you have watched, read, or want to.
 </p>
 
 <p align="center">
@@ -72,12 +72,15 @@
 
 ## Features
 
-- **Home**: *Tonight* watchlist picks, *In Progress* series tracker with next-episode suggestions, and *Upcoming* movie and episode releases grouped by period.
-- **Discover**: Search movies, TV series, and people on TMDB with filters (sort, decade, genres, rating, runtime, hide seen), trending titles, personalized *Because you watched* rows, and an optional swipe mode.
+- **Home**: *Tonight* watchlist picks, *In Progress* series and books with next-episode suggestions, and *Upcoming* movie and episode releases grouped by period.
+- **Discover**: Search movies, TV series, people (TMDB) and books (Open Library) with filters (sort, decade, genres, rating, runtime, hide seen), trending titles, personalized *Because you watched* rows, and a swipe mode with its own persistent filters that mixes movies, series and books.
 - **Media Details**: Ratings, *Where to Watch* streaming availability (JustWatch via TMDB), clickable cast and person pages, saga/collection tracking, collapsible seasons with episode checklists, rewatch cycles, and editable watch dates/counts (Advanced Mode).
-- **Library**: Custom lists with sorting, filtering, multi-select, and sharing, alongside a daily-grouped watch history.
-- **Together**: Find what to watch with friends offline — exchange watchlists via QR code, view common titles, and vote pass-the-phone style.
-- **Me, Stats & Achievements**: Watch-time statistics, gamified achievements with tiers and hidden badges, 6 theme palettes (light & dark), English & French localization, and full ZIP/CSV backup & restore (append, replace, merge).
+- **Books**: Track books alongside movies and series, with a reading status, page progress and multiple reads. Add a book by searching, by scanning or typing its ISBN (Open Library, then Google Books with your own optional key), or by pasting a link to prefill it. Book pages show screen adaptations (Wikidata) and open the author's works, and a saga can mix a book cycle with its film collection.
+- **Manual media**: Add movies, series and videos that TMDB does not know. Pasting a YouTube, Vimeo or Dailymotion link prefills the entry, and several links can form a video series.
+- **Library**: Custom lists with sorting, filtering, multi-select, sharing (the list order is kept), and movies of the same saga stacked into one collapsible entry, alongside a daily-grouped watch history.
+- **Together**: Find what to watch or read with friends offline — exchange watchlists via QR code, view common titles, and vote pass-the-phone style. Manual media stay on your device.
+- **Me, Stats & Achievements**: Watch-time and reading statistics, gamified achievements (including Books achievements) with tiers and hidden badges, 15 theme palettes (light & dark), English & French localization, and full `.mdv` backup & restore (append, replace, merge).
+- **First launch & updates**: A guided onboarding (language, tour, TMDB key, backup import) that can be replayed from Settings. The APK from GitHub Releases checks for new versions, then downloads, verifies and installs them in the app.
 
 For planned features and upcoming milestones, see [GitHub Issues](https://github.com/Zimberts/MediaVore/issues) (including the [`v1.5.0`](https://github.com/Zimberts/MediaVore/labels/v1.5.0) label).
 
@@ -102,6 +105,10 @@ There is no public iOS distribution at this time. Building for iOS requires Xcod
 MediaVore fetches movie and series metadata (posters, synopses, release dates, streaming providers) from The Movie Database (TMDB) using your own free personal key.
 
 On first launch, the onboarding screen guides you to [TMDB API Settings](https://www.themoviedb.org/settings/api) to create and paste your v3 API key or v4 Read Access Token. You can also skip this step and configure it later in **Me › Settings › TMDB API Credential**.
+
+### Google Books API Key (optional)
+
+Books are looked up on [Open Library](https://openlibrary.org/), which needs no key. When an ISBN is not found there, MediaVore can also query Google Books with your own free API key, set in **Me › Settings › Google Books API Key**. The key is stored securely on the device.
 
 ## Development
 
@@ -132,7 +139,7 @@ pre-commit install
 - [AGENTS.md](AGENTS.md) — architecture, conventions, and development workflow
 - [DOCS/deep-links.md](DOCS/deep-links.md) — Android App Links (`assetlinks.json`) configuration
 - [DOCS/i18n.md](DOCS/i18n.md) — localization guide
-- [DOCS/export-format.md](DOCS/export-format.md) — ZIP/CSV backup & import format
+- [DOCS/export-format.md](DOCS/export-format.md) — `.mdv` backup & import format (ZIP of CSV files)
 - [DOCS/releasing.md](DOCS/releasing.md) — release process
 
 ## Contributing

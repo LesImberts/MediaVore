@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  Une application Flutter locale pour suivre les films et séries que vous avez vus ou souhaitez regarder.
+  Une application Flutter locale pour suivre les films, séries et livres que vous avez vus, lus ou souhaitez découvrir.
 </p>
 
 <p align="center">
@@ -72,12 +72,15 @@
 
 ## Fonctionnalités
 
-- **Accueil** : sélections « À regarder ce soir », suivi des séries en cours avec suggestion du prochain épisode, et sorties à venir (films et épisodes) groupées par période.
-- **Découvrir** : recherche de films, séries et personnes sur TMDB avec filtres (tri, décennie, genres, note, durée, masquer les vus), tendances, rangées personnalisées « Parce que vous avez vu » et mode swipe optionnel.
+- **Accueil** : sélections « À regarder ce soir », séries et livres en cours avec suggestion du prochain épisode, et sorties à venir (films et épisodes) groupées par période.
+- **Découvrir** : recherche de films, séries, personnes (TMDB) et livres (Open Library) avec filtres (tri, décennie, genres, note, durée, masquer les vus), tendances, rangées personnalisées « Parce que vous avez vu » et mode swipe avec ses propres filtres persistants, qui mélange films, séries et livres.
 - **Fiche média** : notes, plateformes de streaming « Où regarder » (JustWatch via TMDB), distribution cliquable et fiches de personnes, suivi des sagas/collections, saisons dépliables avec cases à cocher par épisode, cycles de revisionnage et édition des dates/nombre de vues (Mode avancé).
-- **Bibliothèque** : listes personnalisées avec tri, filtres, sélection multiple et partage, ainsi qu'un historique de visionnage groupé par jour.
-- **Ensemble** : choisissez quoi regarder à plusieurs hors ligne — échangez vos listes par QR code, affichez les titres en commun et votez en vous passant le téléphone.
-- **Moi, Stats & Succès** : statistiques de temps de visionnage, succès à débloquer avec paliers et badges cachés, 6 palettes de thème (clair et sombre), interface en français et en anglais, et sauvegarde/restauration complète en ZIP/CSV (ajout, remplacement, fusion).
+- **Livres** : suivez vos livres avec vos films et séries : statut de lecture, progression en pages et lectures multiples. Ajoutez un livre par recherche, en scannant ou en saisissant son ISBN (Open Library, puis Google Books avec votre clé facultative), ou en collant un lien pour préremplir la fiche. La fiche d'un livre affiche ses adaptations à l'écran (Wikidata) et ouvre les œuvres de l'auteur, et une saga peut mêler un cycle de livres et sa collection de films.
+- **Médias manuels** : ajoutez des films, séries et vidéos absents de TMDB. Coller un lien YouTube, Vimeo ou Dailymotion préremplit la fiche, et plusieurs liens peuvent former une série de vidéos.
+- **Bibliothèque** : listes personnalisées avec tri, filtres, sélection multiple, partage (l'ordre de la liste est conservé) et films d'une même saga regroupés en une entrée dépliable, ainsi qu'un historique de visionnage groupé par jour.
+- **Ensemble** : choisissez quoi regarder ou lire à plusieurs hors ligne — échangez vos listes par QR code, affichez les titres en commun et votez en vous passant le téléphone. Les médias manuels restent sur votre appareil.
+- **Moi, Stats & Succès** : statistiques de visionnage et de lecture, succès à débloquer (dont des succès Livres) avec paliers et badges cachés, 15 palettes de thème (clair et sombre), interface en français et en anglais, et sauvegarde/restauration complète au format `.mdv` (ajout, remplacement, fusion).
+- **Premier lancement & mises à jour** : un parcours d'accueil guidé (langue, visite, clé TMDB, import d'une sauvegarde), rejouable depuis les Paramètres. L'APK des GitHub Releases vérifie les nouvelles versions, puis les télécharge, vérifie et installe depuis l'application.
 
 Pour les fonctionnalités prévues et les prochaines étapes, consultez les [issues GitHub](https://github.com/Zimberts/MediaVore/issues) (notamment le label [`v1.5.0`](https://github.com/Zimberts/MediaVore/labels/v1.5.0)).
 
@@ -102,6 +105,10 @@ Il n'y a pas de distribution publique sur iOS pour le moment. Compiler pour iOS 
 MediaVore récupère les métadonnées des films et séries (affiches, synopsis, dates de sortie, plateformes de streaming) depuis The Movie Database (TMDB) avec votre clé personnelle gratuite.
 
 Au premier lancement, l'écran d'accueil vous guide vers les [paramètres API TMDB](https://www.themoviedb.org/settings/api) pour créer et coller votre clé API v3 ou votre jeton d'accès en lecture v4. Vous pouvez aussi passer cette étape et la configurer plus tard dans **Moi › Paramètres › Identifiant API TMDB**.
+
+### Clé API Google Books (facultative)
+
+Les livres sont recherchés sur [Open Library](https://openlibrary.org/), sans clé. Quand un ISBN n'y est pas trouvé, MediaVore peut aussi interroger Google Books avec votre propre clé API gratuite, à saisir dans **Moi › Paramètres › Identifiant d'API Google Books**. La clé est stockée de façon sécurisée sur l'appareil.
 
 ## Développement
 
@@ -132,7 +139,7 @@ pre-commit install
 - [AGENTS.md](AGENTS.md) — architecture, conventions et workflow
 - [DOCS/deep-links.md](DOCS/deep-links.md) — configuration des Android App Links (`assetlinks.json`)
 - [DOCS/i18n.md](DOCS/i18n.md) — guide d'internationalisation
-- [DOCS/export-format.md](DOCS/export-format.md) — format d'export/import ZIP/CSV
+- [DOCS/export-format.md](DOCS/export-format.md) — format de sauvegarde et d'import `.mdv` (archive ZIP de fichiers CSV)
 - [DOCS/releasing.md](DOCS/releasing.md) — processus de release
 
 ## Contribuer
