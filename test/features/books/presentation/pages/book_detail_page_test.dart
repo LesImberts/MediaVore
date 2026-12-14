@@ -12,6 +12,7 @@ import 'package:mediavore/features/books/domain/entities/library_book.dart';
 import 'package:mediavore/features/books/domain/repositories/adaptation_repository.dart';
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
 import 'package:mediavore/features/books/domain/services/book_progress_rules.dart';
+import 'package:mediavore/features/books/domain/services/isbn.dart';
 import 'package:mediavore/features/books/presentation/pages/book_detail_page.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 import 'package:mediavore/features/settings/presentation/providers/settings_provider.dart';
@@ -37,6 +38,24 @@ class _FakeLibrary implements BookLibraryRepository {
       .where((b) => b.source == source && b.sourceId == sourceId)
       .firstOrNull;
 
+  /// Oldest entry carrying the normalized ISBN-13 of [isbn], if any.
+  LibraryBook? byIsbn(String? isbn) {
+    final isbn13 = Isbn.toIsbn13(isbn);
+    if (isbn13 == null) return null;
+    LibraryBook? oldest;
+    for (final b in _books.values) {
+      if (b.isbn13 != isbn13) continue;
+      if (oldest == null || _isOlder(b, oldest)) oldest = b;
+    }
+    return oldest;
+  }
+
+  static bool _isOlder(LibraryBook a, LibraryBook b) {
+    final byDate = a.addedAt.compareTo(b.addedAt);
+    if (byDate != 0) return byDate < 0;
+    return a.id < b.id;
+  }
+
   LibraryBook _put(LibraryBook book) {
     _books[book.id] = book;
     _changes.add(null);
@@ -57,6 +76,7 @@ class _FakeLibrary implements BookLibraryRepository {
     id: b.id,
     source: b.source,
     sourceId: b.sourceId,
+    isbn13: b.isbn13,
     title: b.title,
     authors: b.authors,
     pageCount: pageCount ?? b.pageCount,
@@ -97,12 +117,14 @@ class _FakeLibrary implements BookLibraryRepository {
     BookStatus status = BookStatus.toRead,
   }) async {
     final key = BookSources.keyOf(book)!;
-    final existing = byKey(source ?? key.$1, sourceId ?? key.$2);
+    final existing =
+        byKey(source ?? key.$1, sourceId ?? key.$2) ?? byIsbn(book.isbn);
     if (existing != null) return existing;
     final created = LibraryBook(
       id: _nextId++,
       source: source ?? key.$1,
       sourceId: sourceId ?? key.$2,
+      isbn13: Isbn.toIsbn13(book.isbn),
       title: book.title,
       authors: book.authors,
       pageCount: book.pageCount,
@@ -129,6 +151,13 @@ class _FakeLibrary implements BookLibraryRepository {
       byKey(source, sourceId);
 
   @override
+  Future<LibraryBook?> findMatching({
+    required String source,
+    required String sourceId,
+    String? isbn13,
+  }) async => byKey(source, sourceId) ?? byIsbn(isbn13);
+
+  @override
   Future<List<LibraryBook>> getBooks({BookStatus? status}) async => [
     for (final b in _books.values)
       if (status == null || b.status == status) b,
@@ -138,10 +167,15 @@ class _FakeLibrary implements BookLibraryRepository {
   Stream<List<LibraryBook>> watchBooks() => throw UnimplementedError();
 
   @override
-  Stream<LibraryBook?> watchBook(String source, String sourceId) async* {
-    yield byKey(source, sourceId);
+  Stream<LibraryBook?> watchBook(
+    String source,
+    String sourceId, {
+    String? isbn13,
+  }) async* {
+    LibraryBook? current() => byKey(source, sourceId) ?? byIsbn(isbn13);
+    yield current();
     await for (final _ in _changes.stream) {
-      yield byKey(source, sourceId);
+      yield current();
     }
   }
 
@@ -388,6 +422,78 @@ void main() {
       expect(library.byKey(BookSources.openLibrary, 'OL893415W'), isNull);
       expect(find.byKey(const Key('bookAddButton')), findsOneWidget);
     });
+
+    testWidgets(
+      'should show the existing entry when the remote book matches by ISBN '
+      'under another source',
+      (tester) async {
+        final existing = await library.addBook(
+          const Book(title: 'Dune', isbn: '9780441172719'),
+        );
+        const remote = Book(
+          openLibraryKey: '/works/OL893415W',
+          title: 'Dune',
+          authors: ['Frank Herbert'],
+          isbn: '9780441172719',
+          pageCount: 600,
+        );
+
+        await pumpPage(tester, remote: remote);
+
+        // No "add" action: the entry was resolved through the ISBN.
+        expect(find.byKey(const Key('bookAddButton')), findsNothing);
+        expect(library.byKey(BookSources.openLibrary, 'OL893415W'), isNull);
+        expect(library.byIsbn('9780441172719')!.id, existing.id);
+
+        // Actions target the matched entry.
+        await tester.tap(find.byKey(const Key('bookMenuButton')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Edit number of pages'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('bookPageCountField')),
+          '412',
+        );
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect((await library.getBook(existing.id))!.pageCount, 412);
+        expect(await library.getBooks(), hasLength(1));
+      },
+    );
+
+    testWidgets(
+      'should not offer to undo when the add returns an existing entry',
+      (tester) async {
+        const remote = Book(
+          openLibraryKey: '/works/OL893415W',
+          title: 'Dune',
+          isbn: '9780441172719',
+        );
+        await pumpPage(tester, remote: remote);
+        // An entry with the same ISBN appears without the page being told
+        // (e.g. added elsewhere before the library stream refreshed).
+        final twin = LibraryBook(
+          id: 99,
+          source: BookSources.isbn,
+          sourceId: '9780441172719',
+          isbn13: '9780441172719',
+          title: 'Dune',
+          status: BookStatus.read,
+          currentPage: 0,
+          addedAt: DateTime(2025),
+          updatedAt: DateTime(2025),
+        );
+        library._books[twin.id] = twin;
+
+        await tester.tap(find.byKey(const Key('bookAddButton')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Already in your library'), findsOneWidget);
+        expect(find.text('Undo'), findsNothing);
+        expect(library.byKey(BookSources.openLibrary, 'OL893415W'), isNull);
+        expect(await library.getBook(twin.id), twin);
+      },
+    );
 
     testWidgets('should add directly as reading from the arrow menu', (
       tester,

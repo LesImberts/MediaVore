@@ -203,7 +203,7 @@ MockBookLibraryRepository _bookRepository(List<LibraryBook> books) {
   final repository = MockBookLibraryRepository();
   when(repository.watchBooks).thenAnswer((_) => Stream.value(books));
   when(
-    () => repository.watchBook(any(), any()),
+    () => repository.watchBook(any(), any(), isbn13: any(named: 'isbn13')),
   ).thenAnswer((invocation) => const Stream<LibraryBook?>.empty());
   return repository;
 }
