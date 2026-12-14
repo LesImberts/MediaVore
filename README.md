@@ -72,7 +72,7 @@
 
 ## Features
 
-- **Home**: *Tonight* watchlist picks, *In Progress* series and books with next-episode suggestions, and *Upcoming* movie and episode releases grouped by period.
+- **Home**: *Tonight* watchlist picks, *In Progress* series (with next-episode suggestions) and books (with page progress), and *Upcoming* movie and episode releases grouped by period.
 - **Discover**: Search movies, TV series, people (TMDB) and books (Open Library) with filters (sort, decade, genres, rating, runtime, hide seen), trending titles, personalized *Because you watched* rows, and a swipe mode with its own persistent filters that mixes movies, series and books.
 - **Media Details**: Ratings, *Where to Watch* streaming availability (JustWatch via TMDB), clickable cast and person pages, saga/collection tracking, collapsible seasons with episode checklists, rewatch cycles, and editable watch dates/counts (Advanced Mode).
 - **Books**: Track books alongside movies and series, with a reading status, page progress and multiple reads. Add a book by searching, by scanning or typing its ISBN (Open Library, then Google Books with your own optional key), or by pasting a link to prefill it. Book pages show screen adaptations (Wikidata) and open the author's works, and a saga can mix a book cycle with its film collection.

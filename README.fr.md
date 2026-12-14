@@ -72,7 +72,7 @@
 
 ## Fonctionnalités
 
-- **Accueil** : sélections « À regarder ce soir », séries et livres en cours avec suggestion du prochain épisode, et sorties à venir (films et épisodes) groupées par période.
+- **Accueil** : sélections « À regarder ce soir », séries en cours (avec suggestion du prochain épisode) et livres en cours (avec progression en pages), et sorties à venir (films et épisodes) groupées par période.
 - **Découvrir** : recherche de films, séries, personnes (TMDB) et livres (Open Library) avec filtres (tri, décennie, genres, note, durée, masquer les vus), tendances, rangées personnalisées « Parce que vous avez vu » et mode swipe avec ses propres filtres persistants, qui mélange films, séries et livres.
 - **Fiche média** : notes, plateformes de streaming « Où regarder » (JustWatch via TMDB), distribution cliquable et fiches de personnes, suivi des sagas/collections, saisons dépliables avec cases à cocher par épisode, cycles de revisionnage et édition des dates/nombre de vues (Mode avancé).
 - **Livres** : suivez vos livres avec vos films et séries : statut de lecture, progression en pages et lectures multiples. Ajoutez un livre par recherche, en scannant ou en saisissant son ISBN (Open Library, puis Google Books avec votre clé facultative), ou en collant un lien pour préremplir la fiche. La fiche d'un livre affiche ses adaptations à l'écran (Wikidata) et ouvre les œuvres de l'auteur, et une saga peut mêler un cycle de livres et sa collection de films.
