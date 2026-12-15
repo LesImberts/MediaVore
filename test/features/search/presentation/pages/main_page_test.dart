@@ -128,7 +128,7 @@ void main() {
       () => bookRepo.watchBooks(),
     ).thenAnswer((_) => Stream.value(const <LibraryBook>[]));
     when(
-      () => bookRepo.watchBook(any(), any()),
+      () => bookRepo.watchBook(any(), any(), isbn13: any(named: 'isbn13')),
     ).thenAnswer((_) => const Stream.empty());
     bookProvider = BookLibraryProvider(bookRepo);
 

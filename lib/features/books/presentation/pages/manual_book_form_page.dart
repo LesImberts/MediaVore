@@ -128,12 +128,18 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
         pageCount: int.tryParse(_pages.text.trim()),
         isbn: Isbn.toIsbn13(_isbn.text),
       );
+      final sourceId = ManualBookFormPage.newSourceId(DateTime.now());
       final saved = await repository.addBook(
         book,
         source: BookSources.manual,
-        sourceId: ManualBookFormPage.newSourceId(DateTime.now()),
+        sourceId: sourceId,
       );
-      if (mounted) Navigator.of(context).pop(saved);
+      if (!mounted) return;
+      // Another entry came back: its ISBN was already in the library.
+      if (saved.source != BookSources.manual || saved.sourceId != sourceId) {
+        showAppMessage(context.l10n.manualBookAlreadyInLibrary);
+      }
+      Navigator.of(context).pop(saved);
     } catch (e) {
       debugPrint('ManualBookFormPage: save failed: $e');
       if (mounted) {
@@ -384,7 +390,8 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
   }
 
   /// Adds [book] to the library under its Open Library/ISBN key; reports and
-  /// closes with the existing entry when it is already there.
+  /// closes with the existing entry when it is already there (by key or by
+  /// ISBN under another source).
   Future<void> _addFoundBook(Book book) async {
     final l10n = context.l10n;
     final key = BookSources.keyOf(book);
@@ -394,7 +401,11 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
     }
     final library = widget.repository ?? locator<BookLibraryRepository>();
     try {
-      final existing = await library.findBySource(key.$1, key.$2);
+      final existing = await library.findMatching(
+        source: key.$1,
+        sourceId: key.$2,
+        isbn13: book.isbn,
+      );
       if (existing != null) {
         if (!mounted) return;
         showAppMessage(l10n.manualBookAlreadyInLibrary);

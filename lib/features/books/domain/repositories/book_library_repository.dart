@@ -10,7 +10,8 @@ import 'package:mediavore/features/books/domain/entities/library_book.dart';
 /// no transition deletes a past read: only [deleteRead] does.
 abstract class BookLibraryRepository {
   /// Adds [book] to the library, or returns the existing entry with the same
-  /// `(source, sourceId)` unchanged.
+  /// `(source, sourceId)` — or with the same normalized ISBN-13 across
+  /// sources — unchanged.
   ///
   /// Without [source] and [sourceId], the book is keyed by
   /// `BookSources.keyOf`: its normalized Open Library key, else its Google
@@ -30,6 +31,16 @@ abstract class BookLibraryRepository {
 
   Future<LibraryBook?> findBySource(String source, String sourceId);
 
+  /// Returns the library entry matching a book: the one keyed
+  /// `(source, sourceId)`, else — when [isbn13] normalizes to a non-null
+  /// ISBN-13 — the oldest entry carrying that ISBN across all sources.
+  /// `null` when none matches.
+  Future<LibraryBook?> findMatching({
+    required String source,
+    required String sourceId,
+    String? isbn13,
+  });
+
   /// All books, optionally filtered by [status], most recently updated first.
   Future<List<LibraryBook>> getBooks({BookStatus? status});
 
@@ -37,8 +48,14 @@ abstract class BookLibraryRepository {
   Stream<List<LibraryBook>> watchBooks();
 
   /// Emits the book keyed `(source, sourceId)` now and after every change,
-  /// `null` while it is not in the library.
-  Stream<LibraryBook?> watchBook(String source, String sourceId);
+  /// `null` while it is not in the library. With [isbn13], a book not keyed
+  /// this way falls back to the oldest entry carrying the normalized ISBN-13
+  /// across all sources.
+  Stream<LibraryBook?> watchBook(
+    String source,
+    String sourceId, {
+    String? isbn13,
+  });
 
   /// Sets status, page and update time exactly as given, without transition
   /// rules nor read changes: undoes a change whose previous state is known.

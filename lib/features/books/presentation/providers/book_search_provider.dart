@@ -10,6 +10,7 @@ import 'package:mediavore/features/books/domain/repositories/book_library_reposi
 import 'package:mediavore/features/books/domain/repositories/book_repository.dart';
 import 'package:mediavore/features/books/domain/services/book_search_rules.dart';
 import 'package:mediavore/features/books/domain/services/isbn.dart';
+import 'package:mediavore/features/books/domain/services/library_book_index.dart';
 import 'package:mediavore/features/search/domain/entities/search_filters.dart';
 
 /// Book results of the Discover search, queried next to TMDB.
@@ -39,7 +40,7 @@ class BookSearchProvider extends ChangeNotifier {
   StreamSubscription<List<LibraryBook>>? _librarySubscription;
 
   List<Book> _results = const [];
-  Map<String, LibraryBook> _library = const {};
+  LibraryBookIndex _library = LibraryBookIndex.from(const []);
   String _query = '';
   bool _isLoading = false;
   bool _failed = false;
@@ -56,11 +57,8 @@ class BookSearchProvider extends ChangeNotifier {
   /// Whether the last search failed (offline, server error…).
   bool get failed => _failed;
 
-  /// Library entry of [book], if it was added.
-  LibraryBook? libraryEntry(Book book) {
-    final key = BookSources.keyOf(book);
-    return key == null ? null : _library[_libraryKey(key.$1, key.$2)];
-  }
+  /// Library entry of [book], if it was added (by key or by ISBN).
+  LibraryBook? libraryEntry(Book book) => _library.lookup(book);
 
   /// Reading status of [book] in the library, `null` when not added.
   BookStatus? statusOf(Book book) => libraryEntry(book)?.status;
@@ -125,12 +123,9 @@ class BookSearchProvider extends ChangeNotifier {
   }
 
   void _onLibrary(List<LibraryBook> books) {
-    _library = {for (final b in books) _libraryKey(b.source, b.sourceId): b};
+    _library = LibraryBookIndex.from(books);
     notifyListeners();
   }
-
-  static String _libraryKey(String source, String sourceId) =>
-      '$source\u0000$sourceId';
 
   @override
   void dispose() {
