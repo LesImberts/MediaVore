@@ -111,6 +111,13 @@ class SearchProvider
   List<QuickAddItem> _quickAddItems = [];
   List<InProgressItem> _inProgressItems = [];
   List<MediaItem> _tonightListItems = [];
+
+  /// Id of the latest [_loadTonightListItems] call: loads run unawaited and
+  /// can finish out of order, so only the latest one may write its result.
+  int _tonightLoadGeneration = 0;
+
+  /// Whether a superseded load still owes listeners a notification.
+  bool _tonightNotifyPending = false;
   List<QuickAddOptOut> _quickAddOptOuts = [];
   List<QuickAddOmission> _quickAddOmissions = [];
   bool _isQuickAddOmissionsLoading = false;
@@ -299,14 +306,26 @@ class SearchProvider
 
   /// Reloads the titles behind [tonightCandidates]. Never throws: the Home
   /// screen then simply has no pick to offer.
+  ///
+  /// A load superseded by a later one drops its result (the latest load
+  /// notifies in its place): otherwise a read started before a list change
+  /// could finish last and restore stale items.
   Future<void> _loadTonightListItems({bool notify = true}) async {
+    final generation = ++_tonightLoadGeneration;
+    _tonightNotifyPending |= notify;
+    List<MediaItem> items;
     try {
-      _tonightListItems = await repository.getListMediaItems(tonightListName);
+      items = await repository.getListMediaItems(tonightListName);
     } catch (e) {
       debugPrint('[SearchProvider] loadTonightListItems error: $e');
-      _tonightListItems = [];
+      items = [];
     }
-    if (notify) notifyListeners();
+    if (generation != _tonightLoadGeneration) return;
+    _tonightListItems = items;
+    if (_tonightNotifyPending) {
+      _tonightNotifyPending = false;
+      notifyListeners();
+    }
   }
 
   Future<void> loadListNames() => _libraryProvider.loadListNames();
