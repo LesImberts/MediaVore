@@ -236,6 +236,7 @@ void registerFirstLaunchJourney() {
               )
               .first,
         );
+        await centreForTap(tester, settingsTile);
         await tester.tap(settingsTile);
         await pumpUntilSettled(tester);
 
@@ -245,6 +246,7 @@ void registerFirstLaunchJourney() {
           200,
           scrollable: find.byType(Scrollable).first,
         );
+        await centreForTap(tester, reviewTile);
         await tester.tap(reviewTile);
         await pumpUntilSettled(tester);
 
