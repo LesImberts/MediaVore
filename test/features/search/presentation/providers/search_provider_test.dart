@@ -1051,6 +1051,52 @@ void main() {
       },
     );
   });
+
+  group('SearchProvider - Tonight list reloads', () {
+    test(
+      'should keep the latest tonight items when an older reload finishes last',
+      () async {
+        const item = MediaItem(
+          id: 42,
+          title: 'Saga part',
+          overview: '',
+          releaseDate: '2000-01-01',
+        );
+        final reads = <Completer<List<MediaItem>>>[];
+        when(() => mockRepository.getListMediaItems(any())).thenAnswer((_) {
+          final read = Completer<List<MediaItem>>();
+          reads.add(read);
+          return read.future;
+        });
+        when(
+          () => mockRepository.addAllToList(any(), any()),
+        ).thenAnswer((_) async {});
+
+        // Each library notification (one before the write) starts an
+        // unawaited reload, and the provider awaits a last one.
+        final adding = provider.addAllToList([item], 'watchlist');
+        await pumpEventQueue();
+        expect(reads.length, greaterThan(1));
+
+        // Newest reads finish first, with the written item; the older ones,
+        // which may have read the list before the write, finish last with
+        // stale contents.
+        var done = false;
+        unawaited(adding.then((_) => done = true));
+        while (!done) {
+          final pending = reads.where((r) => !r.isCompleted).toList();
+          for (final read in pending.reversed) {
+            read.complete(
+              identical(read, pending.last) ? [item] : <MediaItem>[],
+            );
+          }
+          await pumpEventQueue();
+        }
+
+        expect(provider.tonightCandidates().map((m) => m.id), [item.id]);
+      },
+    );
+  });
 }
 
 /// [item] as the database returns it once stored: with its [id] and the
