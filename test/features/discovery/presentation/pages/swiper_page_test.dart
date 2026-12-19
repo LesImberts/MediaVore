@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:mediavore/core/domain/entities/seen_item.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/security/tmdb_credential_store.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
+import 'package:mediavore/core/utils/tmdb_image_utils.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/core/widgets/empty_state.dart';
 import 'package:mediavore/features/books/domain/entities/book.dart';
@@ -150,7 +152,9 @@ void main() {
     swiperProvider = SwiperProvider(repo);
   });
 
-  Widget buildTestWidget() {
+  Widget buildTestWidget({
+    Future<void> Function(BuildContext context, String url)? imagePreloader,
+  }) {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<SearchProvider>.value(value: searchProvider),
@@ -167,7 +171,10 @@ void main() {
         ],
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => AppMessageHost(child: child!),
-        home: SwiperPage(customSwiperProvider: swiperProvider),
+        home: SwiperPage(
+          customSwiperProvider: swiperProvider,
+          imagePreloader: imagePreloader,
+        ),
       ),
     );
   }
@@ -586,6 +593,68 @@ void main() {
         expect(find.text('Ursula K. Le Guin'), findsOneWidget);
       },
     );
+
+    testWidgets('preloads the covers of the next book candidates', (
+      tester,
+    ) async {
+      const coverBooks = [
+        Book(
+          openLibraryKey: '/works/OL1W',
+          title: 'Dune',
+          authors: ['Frank Herbert'],
+          publishYear: 1965,
+          coverUrl: 'https://covers.openlibrary.org/b/id/2-L.jpg',
+        ),
+        Book(
+          openLibraryKey: '/works/OL2W',
+          title: 'Solaris',
+          authors: ['Stanisław Lem'],
+          publishYear: 1961,
+          coverUrl: 'https://covers.openlibrary.org/b/id/3-L.jpg',
+        ),
+        Book(
+          openLibraryKey: '/works/OL3W',
+          title: 'Neuromancer',
+          authors: ['William Gibson'],
+          publishYear: 1984,
+          coverUrl: 'https://covers.openlibrary.org/b/id/4-L.jpg',
+        ),
+        Book(
+          openLibraryKey: '/works/OL4W',
+          title: 'Kindred',
+          authors: ['Octavia E. Butler'],
+          publishYear: 1979,
+          coverUrl: 'https://covers.openlibrary.org/b/id/5-L.jpg',
+        ),
+      ];
+      when(
+        () => bookRepo.fetchTrendingBooks(),
+      ).thenAnswer((_) async => coverBooks);
+      when(
+        () => repo.discoverMedia(
+          type: any(named: 'type'),
+          page: any(named: 'page'),
+          filters: any(named: 'filters'),
+          genresMatchAny: any(named: 'genresMatchAny'),
+        ),
+      ).thenAnswer((_) async => []);
+      final requested = <String>[];
+
+      await tester.pumpWidget(
+        buildTestWidget(imagePreloader: (_, url) async => requested.add(url)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Livres'));
+      await tester.pumpAndSettle();
+
+      expect(requested, [
+        'https://covers.openlibrary.org/b/id/2-L.jpg',
+        'https://covers.openlibrary.org/b/id/3-L.jpg',
+        'https://covers.openlibrary.org/b/id/4-L.jpg',
+        'https://covers.openlibrary.org/b/id/5-L.jpg',
+      ]);
+    });
   });
 
   testWidgets(
@@ -665,5 +734,154 @@ void main() {
     );
     expect(badgeIcon.color, isNot(Colors.white));
     expect(badgeIcon.color, context.appColors.onSuccess);
+  });
+
+  group('cover preloading', () {
+    // The movie card's poster placeholder is an indeterminate spinner: it only
+    // stops when the image resolves. Seed the Flutter image cache (what the
+    // production preloader does with `precacheImage`) with a decoded image
+    // under each poster's exact provider key, so the card paints it without
+    // touching the cache manager. The URL mirrors the card:
+    // `TmdbImageUtils.buildUrl(posterPath, size: TmdbImageSize.w780)`.
+    Future<void> seedPosterImages(
+      WidgetTester tester,
+      List<MediaItem> items,
+    ) async {
+      await tester.runAsync(() async {
+        final image = await createTestImage();
+        for (final item in items) {
+          final url = TmdbImageUtils.buildUrl(
+            item.posterPath,
+            size: TmdbImageSize.w780,
+          )!;
+          PaintingBinding.instance.imageCache.putIfAbsent(
+            CachedNetworkImageProvider(url),
+            () => OneFrameImageStreamCompleter(
+              Future.value(ImageInfo(image: image)),
+            ),
+          );
+        }
+      });
+    }
+
+    const posterMovies = [
+      MediaItem(
+        id: 101,
+        title: 'Inception',
+        overview: 'Dream within a dream',
+        releaseDate: '2010-07-16',
+        posterPath: '/inception.jpg',
+      ),
+      MediaItem(
+        id: 102,
+        title: 'Interstellar',
+        overview: 'Space exploration',
+        releaseDate: '2014-11-07',
+        posterPath: '/interstellar.jpg',
+      ),
+      MediaItem(
+        id: 103,
+        title: 'Tenet',
+        overview: 'Time inversion',
+        releaseDate: '2020-08-26',
+        posterPath: '/tenet.jpg',
+      ),
+      MediaItem(
+        id: 104,
+        title: 'Dunkirk',
+        overview: 'Evacuation',
+        releaseDate: '2017-07-21',
+        posterPath: '/dunkirk.jpg',
+      ),
+      MediaItem(
+        id: 105,
+        title: 'Oppenheimer',
+        overview: 'Atomic',
+        releaseDate: '2023-07-21',
+        posterPath: '/oppenheimer.jpg',
+      ),
+      MediaItem(
+        id: 106,
+        title: 'Memento',
+        overview: 'Backwards',
+        releaseDate: '2000-09-06',
+        posterPath: '/memento.jpg',
+      ),
+    ];
+
+    void stubPosterDeck() {
+      when(
+        () => repo.discoverMedia(
+          type: any(named: 'type'),
+          page: any(named: 'page'),
+          filters: any(named: 'filters'),
+          genresMatchAny: any(named: 'genresMatchAny'),
+        ),
+      ).thenAnswer((_) async => posterMovies);
+      when(
+        () => repo.getMediaDetails(any(), type: any(named: 'type')),
+      ).thenAnswer((inv) async {
+        final id = inv.positionalArguments[0] as int;
+        return MediaDetails(
+          item: posterMovies.firstWhere((m) => m.id == id),
+          cast: const [],
+        );
+      });
+    }
+
+    testWidgets(
+      'preloads the covers of the current and next movie candidates',
+      (tester) async {
+        stubPosterDeck();
+        await seedPosterImages(tester, posterMovies);
+        final requested = <String>[];
+
+        await tester.pumpWidget(
+          buildTestWidget(imagePreloader: (_, url) async => requested.add(url)),
+        );
+        await tester.pumpAndSettle();
+
+        // Current card + the 3 next ones, at w780 like the card.
+        expect(requested, [
+          'https://image.tmdb.org/t/p/w780/inception.jpg',
+          'https://image.tmdb.org/t/p/w780/interstellar.jpg',
+          'https://image.tmdb.org/t/p/w780/tenet.jpg',
+          'https://image.tmdb.org/t/p/w780/dunkirk.jpg',
+        ]);
+      },
+    );
+
+    testWidgets('preloads the cover of each candidate entering after a swipe', (
+      tester,
+    ) async {
+      stubPosterDeck();
+      await seedPosterImages(tester, posterMovies);
+      final requested = <String>[];
+
+      await tester.pumpWidget(
+        buildTestWidget(imagePreloader: (_, url) async => requested.add(url)),
+      );
+      await tester.pumpAndSettle();
+      expect(requested, hasLength(4));
+
+      // One swipe: the remaining candidates were already covered by the
+      // lookahead, nothing new is requested yet.
+      await tester.tap(find.byKey(const Key('swiper_discard_button')));
+      await tester.pumpAndSettle();
+      expect(requested, hasLength(4));
+
+      // A second swipe refills the deck: only the new entrants are requested.
+      await tester.tap(find.byKey(const Key('swiper_discard_button')));
+      await tester.pumpAndSettle();
+      expect(requested, hasLength(6));
+      expect(
+        requested,
+        contains('https://image.tmdb.org/t/p/w780/oppenheimer.jpg'),
+      );
+      expect(
+        requested,
+        contains('https://image.tmdb.org/t/p/w780/memento.jpg'),
+      );
+    });
   });
 }
