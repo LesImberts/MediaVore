@@ -7,6 +7,7 @@ import 'package:mediavore/features/search/presentation/providers/search_provider
 import 'package:mediavore/features/settings/presentation/pages/tmdb_credential_page.dart';
 import 'package:mediavore/features/settings/presentation/providers/settings_provider.dart';
 import 'package:mediavore/features/settings/presentation/utils/data_import_flow.dart';
+import 'package:mediavore/features/settings/presentation/widgets/palette_picker_grid.dart';
 import 'package:provider/provider.dart';
 
 /// Multi-step onboarding flow shown on first launch, or in [reviewOnly] mode
@@ -209,6 +210,11 @@ class _WelcomeStep extends StatelessWidget {
     final colors = context.appColors;
     final theme = Theme.of(context);
     final settings = context.watch<SettingsProvider>();
+    final brightness = settings.themeMode == ThemeMode.system
+        ? MediaQuery.platformBrightnessOf(context)
+        : settings.themeMode == ThemeMode.light
+        ? Brightness.light
+        : Brightness.dark;
 
     return SafeArea(
       child: Padding(
@@ -270,6 +276,56 @@ class _WelcomeStep extends StatelessWidget {
                       ],
                       selected: settings.appLanguageOverride,
                       onChanged: settings.setAppLanguage,
+                    ),
+                    const SizedBox(height: 24),
+                    Text(
+                      l10n.settingsSectionAppearance,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: colors.text2,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    AppSegmented<ThemeMode>(
+                      key: const Key('onboarding_theme_mode_selector'),
+                      segments: [
+                        AppSegment(
+                          value: ThemeMode.system,
+                          label: l10n.settingsThemeModeSystem,
+                          icon: Icons.brightness_auto,
+                        ),
+                        AppSegment(
+                          value: ThemeMode.light,
+                          label: l10n.settingsThemeModeLight,
+                          icon: Icons.light_mode,
+                        ),
+                        AppSegment(
+                          value: ThemeMode.dark,
+                          label: l10n.settingsThemeModeDark,
+                          icon: Icons.dark_mode,
+                        ),
+                      ],
+                      selected: settings.themeMode,
+                      onChanged: settings.setThemeMode,
+                    ),
+                    const SizedBox(height: 8),
+                    PalettePickerGrid(
+                      compact: true,
+                      padding: const EdgeInsets.only(top: 12),
+                      label: brightness == Brightness.light
+                          ? l10n.settingsLightTheme
+                          : l10n.settingsDarkTheme,
+                      gridKey: const Key('onboarding_palette_row'),
+                      selected:
+                          (brightness == Brightness.light
+                                  ? settings.lightPalette
+                                  : settings.darkPalette)
+                              .id,
+                      palettes: brightness == Brightness.light
+                          ? AppPalette.lightPalettes
+                          : AppPalette.darkPalettes,
+                      onChanged: brightness == Brightness.light
+                          ? settings.setLightPalette
+                          : settings.setDarkPalette,
                     ),
                   ],
                 ),
