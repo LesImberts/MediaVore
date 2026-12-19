@@ -11,6 +11,9 @@ final Uri tmdbApiSettingsUri = Uri.parse(
   'https://www.themoviedb.org/settings/api',
 );
 
+/// TMDB sign-up page, first step of getting an API key.
+final Uri tmdbSignupUri = Uri.parse('https://www.themoviedb.org/signup');
+
 /// Opens [uri] outside the app; returns whether it worked.
 typedef UrlOpener = Future<bool> Function(Uri uri);
 
@@ -60,6 +63,11 @@ class _TmdbCredentialPageState extends State<TmdbCredentialPage> {
   bool _obscure = true;
   bool _verifying = false;
 
+  /// Whether the help section starts expanded. Read once in [initState]: no
+  /// stored key means the user is new here and the steps should be visible,
+  /// and saving a key must not collapse the section mid-screen.
+  late final bool _helpInitiallyExpanded;
+
   /// Why the last check failed; `null` before any check.
   SearchErrorType? _checkError;
 
@@ -70,6 +78,10 @@ class _TmdbCredentialPageState extends State<TmdbCredentialPage> {
       text: context.read<SettingsProvider>().tmdbApiKey,
     )..addListener(_onTextChanged);
     _lastText = _controller.text;
+    _helpInitiallyExpanded = context
+        .read<SettingsProvider>()
+        .tmdbApiKey
+        .isEmpty;
   }
 
   @override
@@ -88,10 +100,10 @@ class _TmdbCredentialPageState extends State<TmdbCredentialPage> {
     setState(() => _checkError = null);
   }
 
-  Future<void> _openTmdb() async {
-    final opened = await widget.openUrl(tmdbApiSettingsUri);
+  Future<void> _open(Uri uri) async {
+    final opened = await widget.openUrl(uri);
     if (opened || !mounted) return;
-    final url = tmdbApiSettingsUri.toString();
+    final url = uri.toString();
     await Clipboard.setData(ClipboardData(text: url));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -186,19 +198,42 @@ class _TmdbCredentialPageState extends State<TmdbCredentialPage> {
           ],
           Text(l10n.tmdbOnboardingWhy, style: theme.textTheme.bodyLarge),
           const SizedBox(height: 24),
-          Text(l10n.tmdbOnboardingStepGetKey),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              key: const Key('tmdb_open_api_page'),
-              icon: const Icon(Icons.open_in_new),
-              label: Text(l10n.tmdbOnboardingOpenTmdb),
-              onPressed: _openTmdb,
-            ),
+          ExpansionTile(
+            key: const Key('tmdb_help_steps'),
+            initiallyExpanded: _helpInitiallyExpanded,
+            title: Text(l10n.tmdbHelpHowToGet),
+            children: [
+              _StepRow(number: 1, text: l10n.tmdbHelpStep1),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  key: const Key('tmdb_open_signup'),
+                  icon: const Icon(Icons.open_in_new),
+                  label: Text(l10n.tmdbHelpOpenSignup),
+                  onPressed: () => _open(tmdbSignupUri),
+                ),
+              ),
+              const SizedBox(height: 16),
+              _StepRow(number: 2, text: l10n.tmdbHelpStep2),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  key: const Key('tmdb_open_api_page'),
+                  icon: const Icon(Icons.open_in_new),
+                  label: Text(l10n.tmdbOnboardingOpenTmdb),
+                  onPressed: () => _open(tmdbApiSettingsUri),
+                ),
+              ),
+              const SizedBox(height: 16),
+              _StepRow(number: 3, text: l10n.tmdbHelpStep3),
+              const SizedBox(height: 16),
+              _StepRow(number: 4, text: l10n.tmdbHelpStep4),
+            ],
           ),
-          const SizedBox(height: 24),
-          Text(l10n.tmdbOnboardingStepPaste),
+          const SizedBox(height: 16),
+          Text(l10n.tmdbHelpPasteHere),
           const SizedBox(height: 12),
           TextField(
             key: const Key('tmdb_credential_field'),
@@ -295,6 +330,38 @@ class _TmdbCredentialPageState extends State<TmdbCredentialPage> {
         ),
       ),
       body: body,
+    );
+  }
+}
+
+/// A numbered row of the "how to get a key" help section.
+class _StepRow extends StatelessWidget {
+  const _StepRow({required this.number, required this.text});
+
+  final int number;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CircleAvatar(
+            radius: 12,
+            child: Text('$number', style: theme.textTheme.labelMedium),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(text, style: theme.textTheme.bodyMedium),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

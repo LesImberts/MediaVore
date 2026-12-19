@@ -197,14 +197,32 @@ abstract class AppLocalizations {
   /// No description provided for @tmdbOnboardingWhy.
   ///
   /// In en, this message translates to:
-  /// **'MediaVore gets movie and series data (posters, synopses, release dates) from The Movie Database (TMDB). TMDB asks each user for a free personal key.'**
+  /// **'MediaVore gets posters, synopses and release dates from The Movie Database (TMDB), a community-built database. An API key is a free personal identifier that lets the app query TMDB on your behalf; it stays on this device only.'**
   String get tmdbOnboardingWhy;
 
-  /// No description provided for @tmdbOnboardingStepGetKey.
+  /// No description provided for @tmdbHelpHowToGet.
   ///
   /// In en, this message translates to:
-  /// **'1. Create a free TMDB account, then open its API settings page.'**
-  String get tmdbOnboardingStepGetKey;
+  /// **'How to get a key (free, about 5 min)'**
+  String get tmdbHelpHowToGet;
+
+  /// No description provided for @tmdbHelpStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a free account on themoviedb.org and confirm it with the link sent by e-mail.'**
+  String get tmdbHelpStep1;
+
+  /// No description provided for @tmdbHelpOpenSignup.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a TMDB account'**
+  String get tmdbHelpOpenSignup;
+
+  /// No description provided for @tmdbHelpStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Once signed in, open Settings > API and request a \"Developer\" key.'**
+  String get tmdbHelpStep2;
 
   /// No description provided for @tmdbOnboardingOpenTmdb.
   ///
@@ -212,11 +230,23 @@ abstract class AppLocalizations {
   /// **'Open the TMDB API page'**
   String get tmdbOnboardingOpenTmdb;
 
-  /// No description provided for @tmdbOnboardingStepPaste.
+  /// No description provided for @tmdbHelpStep3.
   ///
   /// In en, this message translates to:
-  /// **'2. Copy the \"API Read Access Token\" (or the \"API Key\") and paste it below.'**
-  String get tmdbOnboardingStepPaste;
+  /// **'Accept the terms and fill in the form: personal use, application name \"MediaVore\"; for the URL, the project\'s GitHub address will do.'**
+  String get tmdbHelpStep3;
+
+  /// No description provided for @tmdbHelpStep4.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the \"API Read Access Token\" (recommended) or the \"API Key\", then paste it below.'**
+  String get tmdbHelpStep4;
+
+  /// No description provided for @tmdbHelpPasteHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Your key or token:'**
+  String get tmdbHelpPasteHere;
 
   /// No description provided for @tmdbCredentialLinkCopied.
   ///

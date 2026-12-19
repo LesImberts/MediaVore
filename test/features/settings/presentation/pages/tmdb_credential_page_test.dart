@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mediavore/core/error/exceptions.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
@@ -76,9 +77,26 @@ void main() {
     return results;
   }
 
+  /// Scrolls [finder] into view, building lazily-listed children as needed.
+  Future<void> reveal(WidgetTester tester, Finder finder) async {
+    await tester.scrollUntilVisible(
+      finder,
+      150,
+      scrollable: find
+          .descendant(
+            of: find.byType(TmdbCredentialPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+  }
+
   Future<void> submit(WidgetTester tester, String key) async {
+    await reveal(tester, find.byKey(const Key('tmdb_credential_field')));
     await tester.enterText(find.byKey(const Key('tmdb_credential_field')), key);
     await tester.pump();
+    await reveal(tester, find.byKey(const Key('tmdb_credential_verify')));
     await tester.tap(find.byKey(const Key('tmdb_credential_verify')));
     await tester.pumpAndSettle();
   }
@@ -146,6 +164,10 @@ void main() {
       );
       expect(settingsProvider.tmdbApiKey, isEmpty);
 
+      await reveal(
+        tester,
+        find.byKey(const Key('tmdb_credential_save_anyway')),
+      );
       await tester.tap(find.byKey(const Key('tmdb_credential_save_anyway')));
       await tester.pumpAndSettle();
 
@@ -177,10 +199,23 @@ void main() {
     ) async {
       await pumpPage(tester, const TmdbCredentialPage(onboarding: true));
 
+      await reveal(tester, find.byKey(const Key('tmdb_credential_verify')));
       final button = tester.widget<ButtonStyleButton>(
         find.byKey(const Key('tmdb_credential_verify')),
       );
       expect(button.onPressed, isNull);
+    });
+
+    testWidgets('should show the help steps expanded when no key is stored', (
+      tester,
+    ) async {
+      await pumpPage(tester, const TmdbCredentialPage(onboarding: true));
+
+      expect(find.text(l10n.tmdbOnboardingWhy), findsOneWidget);
+      expect(find.text(l10n.tmdbHelpStep1), findsOneWidget);
+      expect(find.text(l10n.tmdbHelpStep2), findsOneWidget);
+      expect(find.text(l10n.tmdbHelpStep3), findsOneWidget);
+      expect(find.text(l10n.tmdbHelpStep4), findsOneWidget);
     });
 
     testWidgets('should open the TMDB API page', (tester) async {
@@ -196,11 +231,100 @@ void main() {
         ),
       );
 
+      await reveal(tester, find.byKey(const Key('tmdb_open_api_page')));
       await tester.tap(find.byKey(const Key('tmdb_open_api_page')));
       await tester.pump();
 
       expect(opened, [tmdbApiSettingsUri]);
     });
+
+    testWidgets('should open the TMDB signup page from the help steps', (
+      tester,
+    ) async {
+      final opened = <Uri>[];
+      await pumpPage(
+        tester,
+        TmdbCredentialPage(
+          onboarding: true,
+          openUrl: (uri) async {
+            opened.add(uri);
+            return true;
+          },
+        ),
+      );
+
+      await reveal(tester, find.byKey(const Key('tmdb_open_signup')));
+      await tester.tap(find.byKey(const Key('tmdb_open_signup')));
+      await tester.pump();
+
+      expect(opened, [tmdbSignupUri]);
+    });
+
+    testWidgets(
+      'should copy the signup link and show a SnackBar when it cannot open',
+      (tester) async {
+        // In tests the platform channel never answers, which would leave the
+        // await on [Clipboard.setData] hanging; answer it to let the fallback
+        // run, and record what was copied.
+        final copied = <String>[];
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async {
+            if (call.method == 'Clipboard.setData') {
+              final args = call.arguments as Map<Object?, Object?>;
+              copied.add(args['text'] as String);
+            }
+            return null;
+          },
+        );
+
+        await pumpPage(
+          tester,
+          TmdbCredentialPage(onboarding: true, openUrl: (_) async => false),
+        );
+
+        await reveal(tester, find.byKey(const Key('tmdb_open_signup')));
+        await tester.tap(find.byKey(const Key('tmdb_open_signup')));
+        await tester.pumpAndSettle();
+
+        expect(copied, [tmdbSignupUri.toString()]);
+        expect(
+          find.text(l10n.tmdbCredentialLinkCopied(tmdbSignupUri.toString())),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'should keep the field and verify reachable while the help is expanded',
+      (tester) async {
+        await pumpPage(tester, const TmdbCredentialPage(onboarding: true));
+
+        await reveal(tester, find.byKey(const Key('tmdb_credential_verify')));
+        expect(find.byKey(const Key('tmdb_credential_field')), findsOneWidget);
+        expect(find.byKey(const Key('tmdb_credential_verify')), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'should start the help collapsed with a stored key and expand on tap',
+      (tester) async {
+        await settingsProvider.setTmdbApiKey('stored_key');
+        await pumpPage(tester, const TmdbCredentialPage());
+
+        // Collapsed: the steps are hidden, the field and verify stay visible.
+        expect(find.text(l10n.tmdbHelpStep1), findsNothing);
+        expect(find.byKey(const Key('tmdb_credential_field')), findsOneWidget);
+        await reveal(tester, find.byKey(const Key('tmdb_credential_verify')));
+        expect(find.byKey(const Key('tmdb_credential_verify')), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('tmdb_help_steps')));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.tmdbHelpStep1), findsOneWidget);
+        expect(find.text(l10n.tmdbHelpStep4), findsOneWidget);
+      },
+    );
 
     testWidgets('should pop false when skipped during onboarding', (
       tester,
@@ -210,6 +334,7 @@ void main() {
         const TmdbCredentialPage(onboarding: true),
       );
 
+      await reveal(tester, find.byKey(const Key('tmdb_credential_skip')));
       await tester.tap(find.byKey(const Key('tmdb_credential_skip')));
       await tester.pumpAndSettle();
 
@@ -222,6 +347,7 @@ void main() {
       final results = await pumpPage(tester, const TmdbCredentialPage());
 
       expect(find.byKey(const Key('tmdb_credential_skip')), findsNothing);
+      await reveal(tester, find.byKey(const Key('tmdb_credential_remove')));
       await tester.tap(find.byKey(const Key('tmdb_credential_remove')));
       await tester.pumpAndSettle();
 

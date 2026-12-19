@@ -147,6 +147,25 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Scrolls [finder] into view inside the embedded [TmdbCredentialPage]'s
+  /// lazy [ListView] (the expanded help pushes the buttons below the fold).
+  Future<void> revealInCredentialPage(
+    WidgetTester tester,
+    Finder finder,
+  ) async {
+    await tester.scrollUntilVisible(
+      finder,
+      150,
+      scrollable: find
+          .descendant(
+            of: find.byType(TmdbCredentialPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+  }
+
   group('OnboardingPage', () {
     testWidgets(
       'should go back one step on system back, and stay on Welcome at first launch',
@@ -236,6 +255,10 @@ void main() {
 
         // Step 3: TMDB Key (embedded TmdbCredentialPage)
         expect(find.byType(TmdbCredentialPage), findsOneWidget);
+        await revealInCredentialPage(
+          tester,
+          find.byKey(const Key('tmdb_credential_skip')),
+        );
         await tester.tap(find.byKey(const Key('tmdb_credential_skip')));
         await tester.pumpAndSettle();
 
@@ -321,6 +344,10 @@ void main() {
           await tester.tap(find.byKey(const Key('onboarding_tour_next')));
           await tester.pumpAndSettle();
         }
+        await revealInCredentialPage(
+          tester,
+          find.byKey(const Key('tmdb_credential_skip')),
+        );
         await tester.tap(find.byKey(const Key('tmdb_credential_skip')));
         await tester.pumpAndSettle();
 

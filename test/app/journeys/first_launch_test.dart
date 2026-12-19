@@ -36,8 +36,26 @@ SearchProvider _search(WidgetTester tester) =>
 
 /// Types [credential] in the credential page and taps "Verify and save".
 Future<void> _submit(WidgetTester tester, String credential) async {
+  // The expanded help section pushes the field into the lazily-built part of
+  // the page's ListView; scroll it into view before typing.
+  await tester.scrollUntilVisible(
+    find.byKey(_field),
+    150,
+    scrollable: find
+        .descendant(
+          of: find.byType(TmdbCredentialPage),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
   await tester.enterText(find.byKey(_field), credential);
   await tester.pump();
+  // The expanded help pushes the verify button to the bottom edge, where the
+  // "set your API key later" SnackBar shown after onboarding overlays it.
+  ScaffoldMessenger.of(
+    tester.element(find.byKey(_verify)),
+  ).hideCurrentSnackBar();
+  await pumpUntilSettled(tester);
   await tester.tap(find.byKey(_verify));
   await pumpUntilSettled(tester);
 }
