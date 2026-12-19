@@ -199,5 +199,33 @@ void main() {
 
       expect(picked, isNull);
     });
+
+    testWidgets('should render a horizontal scrolling row when compact', (
+      tester,
+    ) async {
+      AppPaletteId? picked;
+      await tester.pumpWidget(
+        wrap(
+          PalettePickerGrid(
+            compact: true,
+            label: 'Dark Theme',
+            gridKey: const Key('compact_row'),
+            selected: AppPaletteId.ink,
+            palettes: AppPalette.darkPalettes,
+            onChanged: (id) => picked = id,
+          ),
+        ),
+      );
+
+      final listView = tester.widget<ListView>(
+        find.byKey(const Key('compact_row')),
+      );
+      expect(listView.scrollDirection, Axis.horizontal);
+
+      await tester.tap(find.byKey(const Key('settings_palette_night')));
+      await tester.pumpAndSettle();
+
+      expect(picked, AppPaletteId.night);
+    });
   });
 }
