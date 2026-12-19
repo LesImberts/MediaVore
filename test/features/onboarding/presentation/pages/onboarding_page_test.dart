@@ -221,6 +221,36 @@ void main() {
       expect(prefs.getInt('themeMode'), ThemeMode.dark.index);
     });
 
+    testWidgets(
+      'should swap the palette row from light to dark when switching the '
+      'theme mode on the Welcome step',
+      (tester) async {
+        await settings.setThemeMode(ThemeMode.light);
+        await openOnboarding(tester);
+
+        // Only the light palettes are offered in light mode.
+        expect(find.byKey(const Key('settings_palette_mist')), findsOneWidget);
+        expect(find.byKey(const Key('settings_palette_ink')), findsNothing);
+
+        await tester.ensureVisible(
+          find.byKey(const Key('onboarding_theme_mode_selector')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(const Key('onboarding_theme_mode_selector')),
+            matching: find.text('Dark'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(settings.themeMode, ThemeMode.dark);
+        // The row now offers only the dark palettes.
+        expect(find.byKey(const Key('settings_palette_mist')), findsNothing);
+        expect(find.byKey(const Key('settings_palette_ink')), findsOneWidget);
+      },
+    );
+
     testWidgets('should pick a non-default light palette on the Welcome step', (
       tester,
     ) async {
@@ -239,6 +269,30 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(settings.lightPalette.id, AppPaletteId.mist);
+    });
+
+    testWidgets('should persist the picked palette on the Welcome step', (
+      tester,
+    ) async {
+      await settings.setThemeMode(ThemeMode.light);
+      await openOnboarding(tester);
+
+      await tester.ensureVisible(
+        find.byKey(const Key('settings_palette_mist')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings_palette_mist')));
+      await tester.pumpAndSettle();
+
+      expect(settings.lightPalette.id, AppPaletteId.mist);
+
+      // The SharedPreferences behind the provider now holds the picked id.
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(SettingsProvider.lightPaletteKey), 'mist');
+
+      // A fresh provider reading the same prefs restores the same palette.
+      final reloaded = SettingsProvider(prefs, FakeTmdbCredentialStore());
+      expect(reloaded.lightPalette.id, AppPaletteId.mist);
     });
 
     testWidgets(
