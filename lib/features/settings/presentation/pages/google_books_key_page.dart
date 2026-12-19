@@ -248,7 +248,12 @@ class _StepTile extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(text, style: theme.textTheme.bodyMedium),
+              Text(
+                text,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: highlight ? colors.onPrimaryContainer : null,
+                ),
+              ),
               if (action != null) ...[const SizedBox(height: 8), action!],
             ],
           ),

@@ -105,22 +105,21 @@ class GoogleBooksDataSource {
     if (reasons.any(_invalidKeyReasons.contains)) {
       return InvalidApiKeyException(
         'The Google Books API key was rejected',
-        ApiKeyRejection.invalid,
-        e,
+        cause: e,
       );
     }
     if (reasons.any(_serviceDisabledReasons.contains)) {
       return InvalidApiKeyException(
         'The Google Books API is not enabled for this key',
-        ApiKeyRejection.serviceDisabled,
-        e,
+        reason: ApiKeyRejection.serviceDisabled,
+        cause: e,
       );
     }
     if (reasons.any(_serviceBlockedReasons.contains)) {
       return InvalidApiKeyException(
         'The Google Books API key is restricted to other APIs',
-        ApiKeyRejection.serviceBlocked,
-        e,
+        reason: ApiKeyRejection.serviceBlocked,
+        cause: e,
       );
     }
     return null;

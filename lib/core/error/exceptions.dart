@@ -65,10 +65,10 @@ class InvalidApiKeyException extends AppException {
   final ApiKeyRejection reason;
 
   const InvalidApiKeyException(
-    super.message, [
+    String message, {
     this.reason = ApiKeyRejection.invalid,
-    super.cause,
-  ]);
+    Object? cause,
+  }) : super(message, cause);
 }
 
 /// Why a video link could not be resolved to media metadata.

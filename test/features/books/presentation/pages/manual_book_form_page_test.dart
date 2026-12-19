@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mediavore/core/constants/storage_keys.dart';
 import 'package:mediavore/core/error/exceptions.dart';
+import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/security/google_books_key_store.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/core/widgets/code_scanner_sheet.dart';
@@ -906,7 +907,7 @@ void main() {
       when(() => bookRepo.fetchBookByIsbn(any())).thenThrow(
         const InvalidApiKeyException(
           'disabled',
-          ApiKeyRejection.serviceDisabled,
+          reason: ApiKeyRejection.serviceDisabled,
         ),
       );
       await pumpForm(tester);
@@ -928,7 +929,10 @@ void main() {
       tester,
     ) async {
       when(() => bookRepo.fetchBookByIsbn(any())).thenThrow(
-        const InvalidApiKeyException('blocked', ApiKeyRejection.serviceBlocked),
+        const InvalidApiKeyException(
+          'blocked',
+          reason: ApiKeyRejection.serviceBlocked,
+        ),
       );
       await pumpForm(tester);
       await enterIsbn(tester, _isbn13);
@@ -1042,6 +1046,28 @@ void main() {
         find.text('No book found for this ISBN, fill the form by hand'),
         findsOneWidget,
       );
+    });
+  });
+
+  group('googleBooksKeyErrorMessage', () {
+    test('should give a distinct message for each rejection reason', () {
+      for (final locale in const [Locale('en'), Locale('fr')]) {
+        final l10n = lookupAppLocalizations(locale);
+        final messages = ApiKeyRejection.values
+            .map((reason) => googleBooksKeyErrorMessage(l10n, reason))
+            .toList();
+
+        expect(messages.toSet(), hasLength(ApiKeyRejection.values.length));
+        expect(messages.first, l10n.googleBooksInvalidApiKey);
+        expect(
+          googleBooksKeyErrorMessage(l10n, ApiKeyRejection.serviceDisabled),
+          l10n.googleBooksServiceDisabled,
+        );
+        expect(
+          googleBooksKeyErrorMessage(l10n, ApiKeyRejection.serviceBlocked),
+          l10n.googleBooksKeyServiceBlocked,
+        );
+      }
     });
   });
 }
