@@ -8,6 +8,7 @@ import 'package:mediavore/features/settings/presentation/pages/tmdb_credential_p
 import 'package:mediavore/features/settings/presentation/providers/settings_provider.dart';
 import 'package:mediavore/features/settings/presentation/utils/data_import_flow.dart';
 import 'package:mediavore/features/settings/presentation/widgets/palette_picker_grid.dart';
+import 'package:mediavore/features/settings/presentation/widgets/theme_mode_segments.dart';
 import 'package:provider/provider.dart';
 
 /// Multi-step onboarding flow shown on first launch, or in [reviewOnly] mode
@@ -287,23 +288,7 @@ class _WelcomeStep extends StatelessWidget {
                     const SizedBox(height: 8),
                     AppSegmented<ThemeMode>(
                       key: const Key('onboarding_theme_mode_selector'),
-                      segments: [
-                        AppSegment(
-                          value: ThemeMode.system,
-                          label: l10n.settingsThemeModeSystem,
-                          icon: Icons.brightness_auto,
-                        ),
-                        AppSegment(
-                          value: ThemeMode.light,
-                          label: l10n.settingsThemeModeLight,
-                          icon: Icons.light_mode,
-                        ),
-                        AppSegment(
-                          value: ThemeMode.dark,
-                          label: l10n.settingsThemeModeDark,
-                          icon: Icons.dark_mode,
-                        ),
-                      ],
+                      segments: themeModeSegments(l10n),
                       selected: settings.themeMode,
                       onChanged: settings.setThemeMode,
                     ),
