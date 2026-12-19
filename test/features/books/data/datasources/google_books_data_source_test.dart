@@ -158,7 +158,11 @@ void main() {
 
         await expectLater(
           dataSource.fetchBookByIsbn(isbn),
-          throwsA(isA<InvalidApiKeyException>()),
+          throwsA(
+            isA<InvalidApiKeyException>()
+                .having((e) => e.reason, 'reason', ApiKeyRejection.invalid)
+                .having((e) => e.cause, 'cause', isA<DioException>()),
+          ),
         );
       },
     );
@@ -177,7 +181,86 @@ void main() {
 
         await expectLater(
           dataSource.fetchBookByIsbn(isbn),
-          throwsA(isA<InvalidApiKeyException>()),
+          throwsA(
+            isA<InvalidApiKeyException>()
+                .having((e) => e.reason, 'reason', ApiKeyRejection.invalid)
+                .having((e) => e.cause, 'cause', isA<DioException>()),
+          ),
+        );
+      },
+    );
+
+    test('should throw a service-disabled exception on an accessNotConfigured '
+        'response', () async {
+      mockError(
+        403,
+        jsonDecode(fixture('google_books/service_disabled_403.json')),
+      );
+
+      await expectLater(
+        dataSource.fetchBookByIsbn(isbn),
+        throwsA(
+          isA<InvalidApiKeyException>()
+              .having(
+                (e) => e.reason,
+                'reason',
+                ApiKeyRejection.serviceDisabled,
+              )
+              .having((e) => e.cause, 'cause', isA<DioException>()),
+        ),
+      );
+    });
+
+    test(
+      'should throw a service-disabled exception when only the details carry '
+      'the reason',
+      () async {
+        mockError(403, {
+          'error': {
+            'code': 403,
+            'status': 'PERMISSION_DENIED',
+            'errors': [
+              {'reason': 'forbidden'},
+            ],
+            'details': [
+              {'reason': 'SERVICE_DISABLED'},
+            ],
+          },
+        });
+
+        await expectLater(
+          dataSource.fetchBookByIsbn(isbn),
+          throwsA(
+            isA<InvalidApiKeyException>().having(
+              (e) => e.reason,
+              'reason',
+              ApiKeyRejection.serviceDisabled,
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'should throw a service-blocked exception on an API_KEY_SERVICE_BLOCKED '
+      'response',
+      () async {
+        mockError(
+          403,
+          jsonDecode(fixture('google_books/service_blocked_403.json')),
+        );
+
+        await expectLater(
+          dataSource.fetchBookByIsbn(isbn),
+          throwsA(
+            isA<InvalidApiKeyException>()
+                .having(
+                  (e) => e.reason,
+                  'reason',
+                  ApiKeyRejection.serviceBlocked,
+                )
+                .having((e) => e.cause, 'cause', isA<DioException>()),
+          ),
         );
       },
     );

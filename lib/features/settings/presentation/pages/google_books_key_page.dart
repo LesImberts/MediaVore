@@ -6,13 +6,18 @@ import 'package:mediavore/core/security/google_books_key_store.dart';
 import 'package:mediavore/features/settings/presentation/pages/tmdb_credential_page.dart'
     show openUrlExternally, UrlOpener;
 
-/// Page where a user can request a Google Books API key.
-final Uri googleBooksApiSettingsUri = Uri.parse(
-  'https://developers.google.com/books/docs/v1/using#APIKey',
+/// Google Cloud console page that enables the Books API for a project.
+final Uri googleBooksEnableApiUri = Uri.parse(
+  'https://console.cloud.google.com/apis/library/books.googleapis.com',
+);
+
+/// Google Cloud console page listing a project's API keys.
+final Uri googleCloudCredentialsUri = Uri.parse(
+  'https://console.cloud.google.com/apis/credentials',
 );
 
 /// Lets the user save or remove the Google Books API key used as the ISBN
-/// lookup fallback.
+/// lookup fallback, with step-by-step instructions on how to create one.
 ///
 /// Pops `true` once a key was saved (or removed), `false`/`null` when the
 /// user left without saving.
@@ -57,10 +62,12 @@ class _GoogleBooksKeyPageState extends State<GoogleBooksKeyPage> {
     super.dispose();
   }
 
-  Future<void> _openApiPage() async {
-    final opened = await widget.openUrl(googleBooksApiSettingsUri);
+  /// Opens [uri] in the browser; when that fails, copies the link instead so
+  /// the user can still reach the console.
+  Future<void> _openUrl(Uri uri) async {
+    final opened = await widget.openUrl(uri);
     if (opened || !mounted) return;
-    final url = googleBooksApiSettingsUri.toString();
+    final url = uri.toString();
     await Clipboard.setData(ClipboardData(text: url));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -103,6 +110,49 @@ class _GoogleBooksKeyPageState extends State<GoogleBooksKeyPage> {
               style: theme.textTheme.bodyLarge,
             ),
             const SizedBox(height: 24),
+            Text(
+              l10n.googleBooksKeyStepsTitle,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 16),
+            _StepTile(number: 1, text: l10n.googleBooksKeyStep1),
+            const SizedBox(height: 12),
+            _StepTile(
+              number: 2,
+              text: l10n.googleBooksKeyStep2,
+              highlight: true,
+              action: OutlinedButton.icon(
+                key: const Key('google_books_key_open_enable_api'),
+                icon: const Icon(Icons.open_in_new),
+                label: Text(l10n.googleBooksKeyEnableApi),
+                onPressed: () => _openUrl(googleBooksEnableApiUri),
+              ),
+            ),
+            const SizedBox(height: 12),
+            _StepTile(
+              number: 3,
+              text: l10n.googleBooksKeyStep3,
+              action: OutlinedButton.icon(
+                key: const Key('google_books_key_open_credentials'),
+                icon: const Icon(Icons.open_in_new),
+                label: Text(l10n.googleBooksKeyOpenCredentials),
+                onPressed: () => _openUrl(googleCloudCredentialsUri),
+              ),
+            ),
+            const SizedBox(height: 12),
+            _StepTile(number: 4, text: l10n.googleBooksKeyStep4),
+            const SizedBox(height: 12),
+            _StepTile(number: 5, text: l10n.googleBooksKeyStep5),
+            const SizedBox(height: 16),
+            Text(
+              l10n.googleBooksKeyFreeNote,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 24),
             TextField(
               key: const Key('google_books_key_field'),
               controller: _controller,
@@ -138,19 +188,100 @@ class _GoogleBooksKeyPageState extends State<GoogleBooksKeyPage> {
               label: Text(l10n.commonSave),
               onPressed: hasText ? _save : null,
             ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              key: const Key('google_books_key_open_api_page'),
-              icon: const Icon(Icons.open_in_new),
-              label: Text(l10n.googleBooksKeyOpen),
-              onPressed: _openApiPage,
-            ),
             if (_keyStore.hasValue)
               TextButton(
                 key: const Key('google_books_key_remove'),
                 onPressed: _remove,
                 child: Text(l10n.googleBooksKeyRemove),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One numbered step of the how-to, a circled number next to its text.
+///
+/// [highlight] marks the step as a prerequisite: it gets a primary container
+/// card and an explicit « do this first » label.
+class _StepTile extends StatelessWidget {
+  const _StepTile({
+    required this.number,
+    required this.text,
+    this.highlight = false,
+    this.action,
+  });
+
+  final int number;
+  final String text;
+
+  /// Whether the step is a prerequisite shown as a highlighted card.
+  final bool highlight;
+
+  /// Optional button below the step text (opens the matching console page).
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    final row = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        CircleAvatar(
+          radius: 12,
+          backgroundColor: highlight
+              ? colors.primary
+              : colors.surfaceContainerHighest,
+          child: Text(
+            '$number',
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: highlight ? colors.onPrimary : colors.onSurfaceVariant,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(text, style: theme.textTheme.bodyMedium),
+              if (action != null) ...[const SizedBox(height: 8), action!],
+            ],
+          ),
+        ),
+      ],
+    );
+
+    if (!highlight) return row;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      color: colors.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: colors.primary,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                context.l10n.googleBooksKeyFirstLabel,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: colors.onPrimary,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            row,
           ],
         ),
       ),

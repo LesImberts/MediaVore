@@ -1,0 +1,25 @@
+{
+  "error": {
+    "code": 403,
+    "message": "Requests to this API books.googleapis.com method books.volumes.get are blocked.",
+    "errors": [
+      {
+        "message": "Requests to this API books.googleapis.com method books.volumes.get are blocked.",
+        "domain": "global",
+        "reason": "forbidden"
+      }
+    ],
+    "status": "PERMISSION_DENIED",
+    "details": [
+      {
+        "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+        "reason": "API_KEY_SERVICE_BLOCKED",
+        "domain": "googleapis.com",
+        "metadata": {
+          "service": "books.googleapis.com",
+          "consumer": "projects/123456789"
+        }
+      }
+    ]
+  }
+}

@@ -2564,10 +2564,6 @@
   "@googleBooksKeyExplanation": {
     "description": "Explanation of the Google Books API key page."
   },
-  "googleBooksKeyOpen": "Get a Google Books API key",
-  "@googleBooksKeyOpen": {
-    "description": "Button of the Google Books key page opening the Google API console."
-  },
   "googleBooksKeyHint": "Paste your Google Books API key",
   "@googleBooksKeyHint": {
     "description": "Hint of the Google Books key field."
@@ -2607,6 +2603,54 @@
   "googleBooksInvalidApiKey": "Your Google Books API key was rejected. Check it in your settings and try again.",
   "@googleBooksInvalidApiKey": {
     "description": "Message when the Google Books API rejects the stored key during an ISBN lookup."
+  },
+  "googleBooksServiceDisabled": "Books API is not enabled in your Google Cloud project. Enable it (step 2 in Me › Google Books API Key) and try again.",
+  "@googleBooksServiceDisabled": {
+    "description": "Message when the Books API is not enabled in the Google Cloud project backing the stored key."
+  },
+  "googleBooksKeyServiceBlocked": "Your API key is restricted to other APIs. Add Books API to the key's restrictions (step 4 in Me › Google Books API Key).",
+  "@googleBooksKeyServiceBlocked": {
+    "description": "Message when the stored key is restricted to other APIs and cannot call Books API."
+  },
+  "googleBooksKeyStepsTitle": "How to get a key",
+  "@googleBooksKeyStepsTitle": {
+    "description": "Title of the step-by-step instructions on the Google Books key page."
+  },
+  "googleBooksKeyStep1": "Open the Google Cloud console and create a project (or pick an existing one).",
+  "@googleBooksKeyStep1": {
+    "description": "First step of the how-to: create or pick a Google Cloud project."
+  },
+  "googleBooksKeyStep2": "In APIs & Services > Library, search for “Books API” and click Enable. Do this first: otherwise Books API is missing from the key restrictions and lookups fail.",
+  "@googleBooksKeyStep2": {
+    "description": "Second step of the how-to: enable the Books API in the project; the prerequisite for every other step."
+  },
+  "googleBooksKeyStep3": "In APIs & Services > Credentials, click Create credentials > API key.",
+  "@googleBooksKeyStep3": {
+    "description": "Third step of the how-to: create an API key in the credentials page."
+  },
+  "googleBooksKeyStep4": "Edit the key: under API restrictions, choose Restrict key, tick Books API, then Save.",
+  "@googleBooksKeyStep4": {
+    "description": "Fourth step of the how-to: restrict the key to Books API."
+  },
+  "googleBooksKeyStep5": "Copy the key and paste it below.",
+  "@googleBooksKeyStep5": {
+    "description": "Fifth step of the how-to: paste the new key into the field below."
+  },
+  "googleBooksKeyFirstLabel": "Required first",
+  "@googleBooksKeyFirstLabel": {
+    "description": "Label marking the enable-Books-API step as a prerequisite of the other steps."
+  },
+  "googleBooksKeyEnableApi": "Enable Books API",
+  "@googleBooksKeyEnableApi": {
+    "description": "Button of the second step opening the console page that enables Books API."
+  },
+  "googleBooksKeyOpenCredentials": "Open credentials",
+  "@googleBooksKeyOpenCredentials": {
+    "description": "Button of the third step opening the console credentials page."
+  },
+  "googleBooksKeyFreeNote": "The key is free: Google grants a daily quota and Books API needs no billing account. It stays stored on this device.",
+  "@googleBooksKeyFreeNote": {
+    "description": "Note on the Google Books key page reassuring that the key is free and stays on the device."
   },
   "homeUpdateBookPage": "Update the page of {title}",
   "@homeUpdateBookPage": {

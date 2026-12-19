@@ -901,6 +901,50 @@ void main() {
       expect(find.byKey(ManualBookFormPage.isbnLookupKey), findsOneWidget);
     });
 
+    testWidgets('should report a disabled Books API and keep the form '
+        'editable', (tester) async {
+      when(() => bookRepo.fetchBookByIsbn(any())).thenThrow(
+        const InvalidApiKeyException(
+          'disabled',
+          ApiKeyRejection.serviceDisabled,
+        ),
+      );
+      await pumpForm(tester);
+      await enterIsbn(tester, _isbn13);
+      await tester.tap(find.byKey(ManualBookFormPage.isbnLookupKey));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Books API is not enabled in your Google Cloud project. Enable it '
+          '(step 2 in Me › Google Books API Key) and try again.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(ManualBookFormPage.isbnLookupKey), findsOneWidget);
+    });
+
+    testWidgets('should report a blocked key and keep the form editable', (
+      tester,
+    ) async {
+      when(() => bookRepo.fetchBookByIsbn(any())).thenThrow(
+        const InvalidApiKeyException('blocked', ApiKeyRejection.serviceBlocked),
+      );
+      await pumpForm(tester);
+      await enterIsbn(tester, _isbn13);
+      await tester.tap(find.byKey(ManualBookFormPage.isbnLookupKey));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Your API key is restricted to other APIs. Add Books API to the '
+          "key's restrictions (step 4 in Me › Google Books API Key).",
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(ManualBookFormPage.isbnLookupKey), findsOneWidget);
+    });
+
     testWidgets('should offer to add a key after a miss when none is set', (
       tester,
     ) async {
@@ -956,11 +1000,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(GoogleBooksKeyPage), findsOneWidget);
 
+      await tester.dragUntilVisible(
+        find.byKey(const Key('google_books_key_field')),
+        find.byType(ListView),
+        const Offset(0, -200),
+      );
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('google_books_key_field')),
         'new-key',
       );
       await tester.pump();
+      await tester.dragUntilVisible(
+        find.byKey(const Key('google_books_key_save')),
+        find.byType(ListView),
+        const Offset(0, -200),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('google_books_key_save')));
       await tester.pumpAndSettle();
 

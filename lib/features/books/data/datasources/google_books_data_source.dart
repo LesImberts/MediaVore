@@ -29,6 +29,18 @@ class GoogleBooksDataSource {
     'API_KEY_INVALID',
   };
 
+  /// Google Books error reasons that mean the API is not enabled in the
+  /// project backing the key (e.g. `accessNotConfigured` on `errors[]` and
+  /// `SERVICE_DISABLED` on `details[]`).
+  static const Set<String> _serviceDisabledReasons = {
+    'accessNotConfigured',
+    'SERVICE_DISABLED',
+  };
+
+  /// Google Books error reasons that mean the key is restricted to other APIs
+  /// and cannot call Books API (`API_KEY_SERVICE_BLOCKED` on `details[]`).
+  static const Set<String> _serviceBlockedReasons = {'API_KEY_SERVICE_BLOCKED'};
+
   final Dio dio;
   final GoogleBooksKeyStore keyStore;
 
@@ -77,6 +89,10 @@ class GoogleBooksDataSource {
 
   /// Maps a Google Books [DioException] to the matching [AppException], or
   /// `null` when [guardDioRequest] should normalize it as a generic failure.
+  ///
+  /// Order matters: quota first, then a rejected key split by
+  /// [ApiKeyRejection] so the user is told exactly what to fix (wrong key,
+  /// API not enabled, key restricted elsewhere).
   AppException? _mapError(DioException e) {
     final reasons = _errorReasons(e);
     if (e.response?.statusCode == 429 || reasons.any(_quotaReasons.contains)) {
@@ -87,8 +103,24 @@ class GoogleBooksDataSource {
       );
     }
     if (reasons.any(_invalidKeyReasons.contains)) {
-      return const InvalidApiKeyException(
+      return InvalidApiKeyException(
         'The Google Books API key was rejected',
+        ApiKeyRejection.invalid,
+        e,
+      );
+    }
+    if (reasons.any(_serviceDisabledReasons.contains)) {
+      return InvalidApiKeyException(
+        'The Google Books API is not enabled for this key',
+        ApiKeyRejection.serviceDisabled,
+        e,
+      );
+    }
+    if (reasons.any(_serviceBlockedReasons.contains)) {
+      return InvalidApiKeyException(
+        'The Google Books API key is restricted to other APIs',
+        ApiKeyRejection.serviceBlocked,
+        e,
       );
     }
     return null;
@@ -96,8 +128,12 @@ class GoogleBooksDataSource {
 
   /// Every reason of a failed Google Books response: `error.reason`,
   /// `error.errors[].reason` and `error.details[].reason` (the current API
-  /// reports an invalid key only there, as `API_KEY_INVALID`, with a generic
-  /// `badRequest` in `errors`).
+  /// usually reports them on `details[]` only, as `ErrorInfo.reason`).
+  ///
+  /// The `API_KEY_INVALID` shape was captured live; the
+  /// `accessNotConfigured`/`SERVICE_DISABLED` and
+  /// `API_KEY_SERVICE_BLOCKED` shapes follow the documented Google error
+  /// format.
   static Set<String> _errorReasons(DioException e) {
     final error = jsonObject(jsonObject(e.response?.data)?['error']);
     if (error == null) return const {};
