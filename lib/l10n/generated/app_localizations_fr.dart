@@ -3587,11 +3587,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get googleBooksKeyStep2 =>
-      'Dans API et services > Bibliothèque, recherchez « Books API » et cliquez sur Activer. À faire en premier : sinon Books API n\'apparaît pas dans les restrictions de la clé et les recherches échouent.';
+      'Dans API et services › Bibliothèque, recherchez « Books API » et cliquez sur Activer. À faire en premier : sinon Books API n\'apparaît pas dans les restrictions de la clé et les recherches échouent.';
 
   @override
   String get googleBooksKeyStep3 =>
-      'Dans API et services > Identifiants, cliquez sur Créer des identifiants > Clé API.';
+      'Dans API et services › Identifiants, cliquez sur Créer des identifiants › Clé API.';
 
   @override
   String get googleBooksKeyStep4 =>

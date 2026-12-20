@@ -2620,11 +2620,11 @@
   "@googleBooksKeyStep1": {
     "description": "First step of the how-to: create or pick a Google Cloud project."
   },
-  "googleBooksKeyStep2": "In APIs & Services > Library, search for “Books API” and click Enable. Do this first: otherwise Books API is missing from the key restrictions and lookups fail.",
+  "googleBooksKeyStep2": "In APIs & Services › Library, search for “Books API” and click Enable. Do this first: otherwise Books API is missing from the key restrictions and lookups fail.",
   "@googleBooksKeyStep2": {
     "description": "Second step of the how-to: enable the Books API in the project; the prerequisite for every other step."
   },
-  "googleBooksKeyStep3": "In APIs & Services > Credentials, click Create credentials > API key.",
+  "googleBooksKeyStep3": "In APIs & Services › Credentials, click Create credentials › API key.",
   "@googleBooksKeyStep3": {
     "description": "Third step of the how-to: create an API key in the credentials page."
   },

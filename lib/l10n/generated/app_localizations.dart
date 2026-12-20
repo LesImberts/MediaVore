@@ -5418,13 +5418,13 @@ abstract class AppLocalizations {
   /// Second step of the how-to: enable the Books API in the project; the prerequisite for every other step.
   ///
   /// In en, this message translates to:
-  /// **'In APIs & Services > Library, search for “Books API” and click Enable. Do this first: otherwise Books API is missing from the key restrictions and lookups fail.'**
+  /// **'In APIs & Services › Library, search for “Books API” and click Enable. Do this first: otherwise Books API is missing from the key restrictions and lookups fail.'**
   String get googleBooksKeyStep2;
 
   /// Third step of the how-to: create an API key in the credentials page.
   ///
   /// In en, this message translates to:
-  /// **'In APIs & Services > Credentials, click Create credentials > API key.'**
+  /// **'In APIs & Services › Credentials, click Create credentials › API key.'**
   String get googleBooksKeyStep3;
 
   /// Fourth step of the how-to: restrict the key to Books API.

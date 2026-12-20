@@ -187,14 +187,14 @@ void main() {
       await scrollTo(
         tester,
         find.text(
-          'In APIs & Services > Library, search for “Books API” and click '
+          'In APIs & Services › Library, search for “Books API” and click '
           'Enable. Do this first: otherwise Books API is missing from the key '
           'restrictions and lookups fail.',
         ),
       );
       expect(
         find.text(
-          'In APIs & Services > Library, search for “Books API” and click '
+          'In APIs & Services › Library, search for “Books API” and click '
           'Enable. Do this first: otherwise Books API is missing from the key '
           'restrictions and lookups fail.',
         ),
@@ -203,13 +203,13 @@ void main() {
       await scrollTo(
         tester,
         find.text(
-          'In APIs & Services > Credentials, click Create credentials > API '
+          'In APIs & Services › Credentials, click Create credentials › API '
           'key.',
         ),
       );
       expect(
         find.text(
-          'In APIs & Services > Credentials, click Create credentials > API '
+          'In APIs & Services › Credentials, click Create credentials › API '
           'key.',
         ),
         findsOneWidget,

@@ -3564,11 +3564,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get googleBooksKeyStep2 =>
-      'In APIs & Services > Library, search for “Books API” and click Enable. Do this first: otherwise Books API is missing from the key restrictions and lookups fail.';
+      'In APIs & Services › Library, search for “Books API” and click Enable. Do this first: otherwise Books API is missing from the key restrictions and lookups fail.';
 
   @override
   String get googleBooksKeyStep3 =>
-      'In APIs & Services > Credentials, click Create credentials > API key.';
+      'In APIs & Services › Credentials, click Create credentials › API key.';
 
   @override
   String get googleBooksKeyStep4 =>
