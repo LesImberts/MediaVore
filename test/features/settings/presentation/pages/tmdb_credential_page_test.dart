@@ -277,6 +277,12 @@ void main() {
             return null;
           },
         );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            null,
+          ),
+        );
 
         await pumpPage(
           tester,
