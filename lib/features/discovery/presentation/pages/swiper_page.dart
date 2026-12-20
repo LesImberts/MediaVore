@@ -80,14 +80,19 @@ class _SwiperPageState extends State<SwiperPage> {
 
   /// Loads a cover image into the Flutter image cache, or asks the injected
   /// [SwiperPage.imagePreloader] in tests. Errors keep the placeholder.
-  Future<void> _preloadCover(String url) {
+  ///
+  /// `precacheImage` completes normally even when the image fails, so the
+  /// failure is rethrown: the prefetcher then forgets the URL and retries it.
+  Future<void> _preloadCover(String url) async {
     final preloader = widget.imagePreloader;
     if (preloader != null) return preloader(context, url);
-    return precacheImage(
+    Object? failure;
+    await precacheImage(
       CachedNetworkImageProvider(url),
       context,
-      onError: (_, _) {},
+      onError: (error, _) => failure = error,
     );
+    if (failure != null) throw failure!;
   }
 
   /// Prefetches the covers of the current and upcoming candidates, without
