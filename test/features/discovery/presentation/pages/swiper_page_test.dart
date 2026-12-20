@@ -864,23 +864,33 @@ void main() {
       await tester.pumpAndSettle();
       expect(requested, hasLength(4));
 
-      // One swipe: the remaining candidates were already covered by the
-      // lookahead, nothing new is requested yet.
-      await tester.tap(find.byKey(const Key('swiper_discard_button')));
-      await tester.pumpAndSettle();
-      expect(requested, hasLength(4));
+      // After each swipe, the current card and the 3 next ones have all been
+      // requested, and no cover was requested twice.
+      void expectWindowRequested() {
+        final window = swiperProvider.candidates
+            .take(4)
+            .map(
+              (c) => TmdbImageUtils.buildUrl(
+                c.item.posterPath,
+                size: TmdbImageSize.w780,
+              ),
+            );
+        expect(requested, containsAll(window));
+        expect(requested.toSet(), hasLength(requested.length));
+      }
 
-      // A second swipe refills the deck: only the new entrants are requested.
-      await tester.tap(find.byKey(const Key('swiper_discard_button')));
-      await tester.pumpAndSettle();
-      expect(requested, hasLength(6));
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.byKey(const Key('swiper_discard_button')));
+        await tester.pumpAndSettle();
+        expectWindowRequested();
+      }
+      // The deck refilled: the new entrants were requested too.
       expect(
         requested,
-        contains('https://image.tmdb.org/t/p/w780/oppenheimer.jpg'),
-      );
-      expect(
-        requested,
-        contains('https://image.tmdb.org/t/p/w780/memento.jpg'),
+        containsAll([
+          'https://image.tmdb.org/t/p/w780/oppenheimer.jpg',
+          'https://image.tmdb.org/t/p/w780/memento.jpg',
+        ]),
       );
     });
   });
