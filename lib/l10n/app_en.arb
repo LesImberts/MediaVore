@@ -27,7 +27,7 @@
   "tmdbHelpHowToGet": "How to get a key (free, about 5 min)",
   "tmdbHelpStep1": "Create a free account on themoviedb.org and confirm it with the link sent by e-mail.",
   "tmdbHelpOpenSignup": "Create a TMDB account",
-  "tmdbHelpStep2": "Once signed in, open Settings > API and request a \"Developer\" key.",
+  "tmdbHelpStep2": "Once signed in, open Settings › API and request a \"Developer\" key.",
   "tmdbOnboardingOpenTmdb": "Open the TMDB API page",
   "tmdbHelpStep3": "Accept the terms and fill in the form: personal use, application name \"MediaVore\"; for the URL, the project's GitHub address will do.",
   "tmdbHelpStep4": "Copy the \"API Read Access Token\" (recommended) or the \"API Key\", then paste it below.",

@@ -201,6 +201,9 @@ class _TmdbCredentialPageState extends State<TmdbCredentialPage> {
           ExpansionTile(
             key: const Key('tmdb_help_steps'),
             initiallyExpanded: _helpInitiallyExpanded,
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(bottom: 8),
+            expandedCrossAxisAlignment: CrossAxisAlignment.start,
             title: Text(l10n.tmdbHelpHowToGet),
             children: [
               _StepRow(number: 1, text: l10n.tmdbHelpStep1),

@@ -221,7 +221,7 @@ abstract class AppLocalizations {
   /// No description provided for @tmdbHelpStep2.
   ///
   /// In en, this message translates to:
-  /// **'Once signed in, open Settings > API and request a \"Developer\" key.'**
+  /// **'Once signed in, open Settings › API and request a \"Developer\" key.'**
   String get tmdbHelpStep2;
 
   /// No description provided for @tmdbOnboardingOpenTmdb.

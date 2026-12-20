@@ -81,7 +81,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tmdbHelpStep2 =>
-      'Once signed in, open Settings > API and request a \"Developer\" key.';
+      'Once signed in, open Settings › API and request a \"Developer\" key.';
 
   @override
   String get tmdbOnboardingOpenTmdb => 'Open the TMDB API page';

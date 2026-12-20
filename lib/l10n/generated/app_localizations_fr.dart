@@ -82,7 +82,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get tmdbHelpStep2 =>
-      'Une fois connecté, ouvrez Paramètres > API et demandez une clé de type « Developer ».';
+      'Une fois connecté, ouvrez Paramètres › API et demandez une clé de type « Developer ».';
 
   @override
   String get tmdbOnboardingOpenTmdb => 'Ouvrir la page API de TMDB';
