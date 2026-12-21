@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:mediavore/core/di/injection.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
@@ -10,6 +11,7 @@ import 'package:mediavore/core/widgets/media_kind.dart';
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
 import 'package:mediavore/features/books/domain/repositories/book_repository.dart';
 import 'package:mediavore/features/discovery/presentation/providers/swipe_session_provider.dart';
+import 'package:mediavore/features/discovery/presentation/services/swipe_image_prefetcher.dart';
 import 'package:mediavore/features/discovery/presentation/widgets/swipe_card.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/seen_manager.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
@@ -23,7 +25,11 @@ import 'package:provider/provider.dart';
 class SwiperPage extends StatefulWidget {
   final SwiperProvider? customSwiperProvider;
 
-  const SwiperPage({super.key, this.customSwiperProvider});
+  /// Test seam replacing `precacheImage` in the cover preloader.
+  @visibleForTesting
+  final Future<void> Function(BuildContext context, String url)? imagePreloader;
+
+  const SwiperPage({super.key, this.customSwiperProvider, this.imagePreloader});
 
   @override
   State<SwiperPage> createState() => _SwiperPageState();
@@ -32,6 +38,7 @@ class SwiperPage extends StatefulWidget {
 class _SwiperPageState extends State<SwiperPage> {
   late final SwiperProvider _swiper;
   late final bool _ownsSwiper;
+  late final SwipeImagePrefetcher _coverPrefetcher;
 
   @override
   void initState() {
@@ -62,13 +69,42 @@ class _SwiperPageState extends State<SwiperPage> {
       );
     }
 
+    _coverPrefetcher = SwipeImagePrefetcher(load: _preloadCover);
+    _swiper.addListener(_onSwiperDeckChanged);
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _initSwiper();
+      _onSwiperDeckChanged();
     });
+  }
+
+  /// Loads a cover image into the Flutter image cache, or asks the injected
+  /// [SwiperPage.imagePreloader] in tests. Errors keep the placeholder.
+  ///
+  /// `precacheImage` completes normally even when the image fails, so the
+  /// failure is rethrown: the prefetcher then forgets the URL and retries it.
+  Future<void> _preloadCover(String url) async {
+    final preloader = widget.imagePreloader;
+    if (preloader != null) return preloader(context, url);
+    Object? failure;
+    await precacheImage(
+      CachedNetworkImageProvider(url),
+      context,
+      onError: (error, _) => failure = error,
+    );
+    if (failure != null) throw failure!;
+  }
+
+  /// Prefetches the covers of the current and upcoming candidates, without
+  /// blocking the swipe, undo or the build.
+  void _onSwiperDeckChanged() {
+    if (!mounted) return;
+    _coverPrefetcher.prefetch(_swiper.candidates);
   }
 
   @override
   void dispose() {
+    _swiper.removeListener(_onSwiperDeckChanged);
     if (_ownsSwiper) {
       _swiper.dispose();
     }

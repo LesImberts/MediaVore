@@ -13,6 +13,8 @@ class PalettePickerGrid extends StatelessWidget {
     required this.palettes,
     required this.onChanged,
     this.enabled = true,
+    this.compact = false,
+    this.padding = const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
   });
 
   final String label;
@@ -21,6 +23,13 @@ class PalettePickerGrid extends StatelessWidget {
   final List<AppPalette> palettes;
   final ValueChanged<AppPaletteId> onChanged;
   final bool enabled;
+
+  /// When `true`, renders the swatches as a single horizontally-scrolling row
+  /// instead of the wrapping grid (used on the onboarding Welcome step).
+  final bool compact;
+
+  /// Padding around the picker; overridden by the onboarding Welcome step.
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +40,7 @@ class PalettePickerGrid extends StatelessWidget {
     return Opacity(
       opacity: enabled ? 1.0 : 0.45,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+        padding: padding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -45,42 +54,65 @@ class PalettePickerGrid extends StatelessWidget {
             const SizedBox(height: 8),
             IgnorePointer(
               ignoring: !enabled,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  const spacing = 10.0;
-                  const maxExtent = 140.0;
-                  final columns = (constraints.maxWidth / (maxExtent + spacing))
-                      .ceil()
-                      .clamp(2, 6);
-                  final itemWidth =
-                      (constraints.maxWidth - spacing * (columns - 1)) /
-                      columns;
-                  final itemHeight = (itemWidth / 1.35).clamp(56.0, 92.0);
-                  return Wrap(
-                    key: gridKey,
-                    spacing: spacing,
-                    runSpacing: spacing,
-                    children: [
-                      for (final palette in palettes)
-                        SizedBox(
-                          width: itemWidth,
-                          height: itemHeight,
-                          child: PaletteSwatchCard(
-                            key: Key('settings_palette_${palette.id.name}'),
-                            palette: palette,
-                            name: paletteName(l10n, palette.id),
-                            selected: palette.id == selected,
-                            onTap: () => onChanged(palette.id),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
+              child: compact ? _buildCompactRow(l10n) : _buildWrapGrid(l10n),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildWrapGrid(AppLocalizations l10n) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const spacing = 10.0;
+        const maxExtent = 140.0;
+        final columns = (constraints.maxWidth / (maxExtent + spacing))
+            .ceil()
+            .clamp(2, 6);
+        final itemWidth =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+        final itemHeight = (itemWidth / 1.35).clamp(56.0, 92.0);
+        return Wrap(
+          key: gridKey,
+          spacing: spacing,
+          runSpacing: spacing,
+          children: [
+            for (final palette in palettes)
+              SizedBox(
+                width: itemWidth,
+                height: itemHeight,
+                child: _buildSwatchCard(l10n, palette),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildCompactRow(AppLocalizations l10n) {
+    return SizedBox(
+      height: 76,
+      child: ListView.separated(
+        key: gridKey,
+        scrollDirection: Axis.horizontal,
+        itemCount: palettes.length,
+        separatorBuilder: (context, index) => const SizedBox(width: 10),
+        itemBuilder: (context, index) => SizedBox(
+          width: 104,
+          child: _buildSwatchCard(l10n, palettes[index]),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSwatchCard(AppLocalizations l10n, AppPalette palette) {
+    return PaletteSwatchCard(
+      key: Key('settings_palette_${palette.id.name}'),
+      palette: palette,
+      name: paletteName(l10n, palette.id),
+      selected: palette.id == selected,
+      onTap: () => onChanged(palette.id),
     );
   }
 }

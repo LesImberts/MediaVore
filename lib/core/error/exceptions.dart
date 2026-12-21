@@ -46,9 +46,29 @@ class QuotaExceededException extends AppException {
   const QuotaExceededException(this.source, super.message, [super.cause]);
 }
 
+/// Why an API key was rejected by the service using it.
+enum ApiKeyRejection {
+  /// The key itself was rejected (missing, mistyped or revoked).
+  invalid,
+
+  /// The service the key belongs to was not enabled for the Google Cloud
+  /// project.
+  serviceDisabled,
+
+  /// The key is restricted to other APIs and cannot call the service.
+  serviceBlocked,
+}
+
 /// Exception thrown when an API key was rejected by the service using it.
 class InvalidApiKeyException extends AppException {
-  const InvalidApiKeyException(super.message, [super.cause]);
+  /// Why the key was rejected; defaults to [ApiKeyRejection.invalid].
+  final ApiKeyRejection reason;
+
+  const InvalidApiKeyException(
+    String message, {
+    this.reason = ApiKeyRejection.invalid,
+    Object? cause,
+  }) : super(message, cause);
 }
 
 /// Why a video link could not be resolved to media metadata.

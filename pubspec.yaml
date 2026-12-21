@@ -14,15 +14,15 @@ dependencies:
     sdk: flutter
   cupertino_icons: ^2.0.0
   dio: ^5.11.1
-  provider: ^6.1.2
+  provider: ^6.1.6
   shared_preferences: ^2.5.6
   equatable: ^3.0.0
   get_it: ^9.3.0
   injectable: ^3.0.0
-  cached_network_image: ^4.1.1
+  cached_network_image: ^4.1.2
   isar_community: ^3.3.2
   isar_community_flutter_libs: ^3.4.1
-  path_provider: ^2.1.6
+  path_provider: ^2.1.7
   intl: ^0.20.2
   share_plus: ^13.3.1
   file_picker: ^13.6.3
@@ -34,7 +34,7 @@ dependencies:
   scrollable_positioned_list: ^0.3.8
   rxdart: ^0.28.0
   archive: ^4.7.1
-  csv: ^8.0.0
+  csv: ^8.1.0
   workmanager: ^0.10.10
   flutter_secure_storage: ^11.2.0
   url_launcher: ^6.3.1

@@ -197,14 +197,32 @@ abstract class AppLocalizations {
   /// No description provided for @tmdbOnboardingWhy.
   ///
   /// In en, this message translates to:
-  /// **'MediaVore gets movie and series data (posters, synopses, release dates) from The Movie Database (TMDB). TMDB asks each user for a free personal key.'**
+  /// **'MediaVore gets posters, synopses and release dates from The Movie Database (TMDB), a community-built database. An API key is a free personal identifier that lets the app query TMDB on your behalf; it stays on this device only.'**
   String get tmdbOnboardingWhy;
 
-  /// No description provided for @tmdbOnboardingStepGetKey.
+  /// No description provided for @tmdbHelpHowToGet.
   ///
   /// In en, this message translates to:
-  /// **'1. Create a free TMDB account, then open its API settings page.'**
-  String get tmdbOnboardingStepGetKey;
+  /// **'How to get a key (free, about 5 min)'**
+  String get tmdbHelpHowToGet;
+
+  /// No description provided for @tmdbHelpStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a free account on themoviedb.org and confirm it with the link sent by e-mail.'**
+  String get tmdbHelpStep1;
+
+  /// No description provided for @tmdbHelpOpenSignup.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a TMDB account'**
+  String get tmdbHelpOpenSignup;
+
+  /// No description provided for @tmdbHelpStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Once signed in, open Settings › API and request a \"Developer\" key.'**
+  String get tmdbHelpStep2;
 
   /// No description provided for @tmdbOnboardingOpenTmdb.
   ///
@@ -212,11 +230,23 @@ abstract class AppLocalizations {
   /// **'Open the TMDB API page'**
   String get tmdbOnboardingOpenTmdb;
 
-  /// No description provided for @tmdbOnboardingStepPaste.
+  /// No description provided for @tmdbHelpStep3.
   ///
   /// In en, this message translates to:
-  /// **'2. Copy the \"API Read Access Token\" (or the \"API Key\") and paste it below.'**
-  String get tmdbOnboardingStepPaste;
+  /// **'Accept the terms and fill in the form: personal use, application name \"MediaVore\"; for the URL, the project\'s GitHub address will do.'**
+  String get tmdbHelpStep3;
+
+  /// No description provided for @tmdbHelpStep4.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the \"API Read Access Token\" (recommended) or the \"API Key\", then paste it below.'**
+  String get tmdbHelpStep4;
+
+  /// No description provided for @tmdbHelpPasteHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Your key or token:'**
+  String get tmdbHelpPasteHere;
 
   /// No description provided for @tmdbCredentialLinkCopied.
   ///
@@ -5331,12 +5361,6 @@ abstract class AppLocalizations {
   /// **'When a book is not found by ISBN on Open Library, MediaVore can look it up on Google Books with a free API key. Your key is stored securely on this device.'**
   String get googleBooksKeyExplanation;
 
-  /// Button of the Google Books key page opening the Google API console.
-  ///
-  /// In en, this message translates to:
-  /// **'Get a Google Books API key'**
-  String get googleBooksKeyOpen;
-
   /// Hint of the Google Books key field.
   ///
   /// In en, this message translates to:
@@ -5396,6 +5420,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your Google Books API key was rejected. Check it in your settings and try again.'**
   String get googleBooksInvalidApiKey;
+
+  /// Message when the Books API is not enabled in the Google Cloud project backing the stored key.
+  ///
+  /// In en, this message translates to:
+  /// **'Books API is not enabled in your Google Cloud project. Enable it (step 2 in Me › Google Books API Key) and try again.'**
+  String get googleBooksServiceDisabled;
+
+  /// Message when the stored key is restricted to other APIs and cannot call Books API.
+  ///
+  /// In en, this message translates to:
+  /// **'Your API key is restricted to other APIs. Add Books API to the key\'s restrictions (step 4 in Me › Google Books API Key).'**
+  String get googleBooksKeyServiceBlocked;
+
+  /// Title of the step-by-step instructions on the Google Books key page.
+  ///
+  /// In en, this message translates to:
+  /// **'How to get a key'**
+  String get googleBooksKeyStepsTitle;
+
+  /// First step of the how-to: create or pick a Google Cloud project.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the Google Cloud console and create a project (or pick an existing one).'**
+  String get googleBooksKeyStep1;
+
+  /// Second step of the how-to: enable the Books API in the project; the prerequisite for every other step.
+  ///
+  /// In en, this message translates to:
+  /// **'In APIs & Services › Library, search for “Books API” and click Enable. Do this first: otherwise Books API is missing from the key restrictions and lookups fail.'**
+  String get googleBooksKeyStep2;
+
+  /// Third step of the how-to: create an API key in the credentials page.
+  ///
+  /// In en, this message translates to:
+  /// **'In APIs & Services › Credentials, click Create credentials › API key.'**
+  String get googleBooksKeyStep3;
+
+  /// Fourth step of the how-to: restrict the key to Books API.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit the key: under API restrictions, choose Restrict key, tick Books API, then Save.'**
+  String get googleBooksKeyStep4;
+
+  /// Fifth step of the how-to: paste the new key into the field below.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the key and paste it below.'**
+  String get googleBooksKeyStep5;
+
+  /// Label marking the enable-Books-API step as a prerequisite of the other steps.
+  ///
+  /// In en, this message translates to:
+  /// **'Required first'**
+  String get googleBooksKeyFirstLabel;
+
+  /// Button of the second step opening the console page that enables Books API.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable Books API'**
+  String get googleBooksKeyEnableApi;
+
+  /// Button of the third step opening the console credentials page.
+  ///
+  /// In en, this message translates to:
+  /// **'Open credentials'**
+  String get googleBooksKeyOpenCredentials;
+
+  /// Note on the Google Books key page reassuring that the key is free and stays on the device.
+  ///
+  /// In en, this message translates to:
+  /// **'The key is free: Google grants a daily quota and Books API needs no billing account. It stays stored on this device.'**
+  String get googleBooksKeyFreeNote;
 
   /// No description provided for @homeUpdateBookPage.
   ///

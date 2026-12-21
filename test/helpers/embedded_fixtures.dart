@@ -514,6 +514,58 @@ const Map<String, String> embeddedTextFixtures = {
   }
 }
 ''',
+  'google_books/service_blocked_403.json': r'''{
+  "error": {
+    "code": 403,
+    "message": "Requests to this API books.googleapis.com method books.volumes.get are blocked.",
+    "errors": [
+      {
+        "message": "Requests to this API books.googleapis.com method books.volumes.get are blocked.",
+        "domain": "global",
+        "reason": "forbidden"
+      }
+    ],
+    "status": "PERMISSION_DENIED",
+    "details": [
+      {
+        "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+        "reason": "API_KEY_SERVICE_BLOCKED",
+        "domain": "googleapis.com",
+        "metadata": {
+          "service": "books.googleapis.com",
+          "consumer": "projects/123456789"
+        }
+      }
+    ]
+  }
+}
+''',
+  'google_books/service_disabled_403.json': r'''{
+  "error": {
+    "code": 403,
+    "message": "Google Books API has not been used in project 123456789 before or it is disabled. Enable it by visiting https://console.developers.google.com/apis/api/books.googleapis.com/overview?project=123456789 then retry. If you enabled this API recently, wait a few minutes for the action to propagate to our systems and retry.",
+    "errors": [
+      {
+        "message": "Google Books API has not been used in project 123456789 before or it is disabled. Enable it by visiting https://console.developers.google.com/apis/api/books.googleapis.com/overview?project=123456789 then retry. If you enabled this API recently, wait a few minutes for the action to propagate to our systems and retry.",
+        "domain": "usageLimits",
+        "reason": "accessNotConfigured"
+      }
+    ],
+    "status": "PERMISSION_DENIED",
+    "details": [
+      {
+        "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+        "reason": "SERVICE_DISABLED",
+        "domain": "googleapis.com",
+        "metadata": {
+          "service": "books.googleapis.com",
+          "consumer": "projects/123456789"
+        }
+      }
+    ]
+  }
+}
+''',
   'google_books/no_volumes.json': r'''{
   "kind": "books#volumes",
   "totalItems": 0

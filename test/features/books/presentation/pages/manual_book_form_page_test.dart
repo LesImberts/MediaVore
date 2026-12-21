@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mediavore/core/constants/storage_keys.dart';
 import 'package:mediavore/core/error/exceptions.dart';
+import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/security/google_books_key_store.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/core/widgets/code_scanner_sheet.dart';
@@ -901,6 +902,53 @@ void main() {
       expect(find.byKey(ManualBookFormPage.isbnLookupKey), findsOneWidget);
     });
 
+    testWidgets('should report a disabled Books API and keep the form '
+        'editable', (tester) async {
+      when(() => bookRepo.fetchBookByIsbn(any())).thenThrow(
+        const InvalidApiKeyException(
+          'disabled',
+          reason: ApiKeyRejection.serviceDisabled,
+        ),
+      );
+      await pumpForm(tester);
+      await enterIsbn(tester, _isbn13);
+      await tester.tap(find.byKey(ManualBookFormPage.isbnLookupKey));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Books API is not enabled in your Google Cloud project. Enable it '
+          '(step 2 in Me › Google Books API Key) and try again.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(ManualBookFormPage.isbnLookupKey), findsOneWidget);
+    });
+
+    testWidgets('should report a blocked key and keep the form editable', (
+      tester,
+    ) async {
+      when(() => bookRepo.fetchBookByIsbn(any())).thenThrow(
+        const InvalidApiKeyException(
+          'blocked',
+          reason: ApiKeyRejection.serviceBlocked,
+        ),
+      );
+      await pumpForm(tester);
+      await enterIsbn(tester, _isbn13);
+      await tester.tap(find.byKey(ManualBookFormPage.isbnLookupKey));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Your API key is restricted to other APIs. Add Books API to the '
+          "key's restrictions (step 4 in Me › Google Books API Key).",
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(ManualBookFormPage.isbnLookupKey), findsOneWidget);
+    });
+
     testWidgets('should offer to add a key after a miss when none is set', (
       tester,
     ) async {
@@ -956,11 +1004,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(GoogleBooksKeyPage), findsOneWidget);
 
+      await tester.dragUntilVisible(
+        find.byKey(const Key('google_books_key_field')),
+        find.byType(ListView),
+        const Offset(0, -200),
+      );
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('google_books_key_field')),
         'new-key',
       );
       await tester.pump();
+      await tester.dragUntilVisible(
+        find.byKey(const Key('google_books_key_save')),
+        find.byType(ListView),
+        const Offset(0, -200),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('google_books_key_save')));
       await tester.pumpAndSettle();
 
@@ -986,6 +1046,28 @@ void main() {
         find.text('No book found for this ISBN, fill the form by hand'),
         findsOneWidget,
       );
+    });
+  });
+
+  group('googleBooksKeyErrorMessage', () {
+    test('should give a distinct message for each rejection reason', () {
+      for (final locale in const [Locale('en'), Locale('fr')]) {
+        final l10n = lookupAppLocalizations(locale);
+        final messages = ApiKeyRejection.values
+            .map((reason) => googleBooksKeyErrorMessage(l10n, reason))
+            .toList();
+
+        expect(messages.toSet(), hasLength(ApiKeyRejection.values.length));
+        expect(messages.first, l10n.googleBooksInvalidApiKey);
+        expect(
+          googleBooksKeyErrorMessage(l10n, ApiKeyRejection.serviceDisabled),
+          l10n.googleBooksServiceDisabled,
+        );
+        expect(
+          googleBooksKeyErrorMessage(l10n, ApiKeyRejection.serviceBlocked),
+          l10n.googleBooksKeyServiceBlocked,
+        );
+      }
     });
   });
 }
