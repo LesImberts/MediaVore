@@ -28,6 +28,7 @@ class MediaDetailSaga extends StatelessWidget {
     required this.currentItem,
     required this.collection,
     required this.onOpen,
+    this.clock = DateTime.now,
   });
 
   /// « n films vus sur m » counter.
@@ -36,6 +37,9 @@ class MediaDetailSaga extends StatelessWidget {
   final MediaItem currentItem;
   final List<MediaItem>? collection;
   final ValueChanged<MediaItem> onOpen;
+
+  /// Current time, injectable in tests; passed to every [SagaFilmCard].
+  final DateTime Function() clock;
 
   @override
   Widget build(BuildContext context) {
@@ -107,6 +111,7 @@ class MediaDetailSaga extends StatelessWidget {
                 isCurrent: item.id == currentItem.id,
                 isSeen: isItemSeen(item),
                 onTap: item.id == currentItem.id ? null : () => onOpen(item),
+                clock: clock,
               );
             },
           ),
@@ -182,6 +187,7 @@ class SagaFilmCard extends StatelessWidget {
     required this.isCurrent,
     required this.isSeen,
     required this.onTap,
+    this.clock = DateTime.now,
   });
 
   final MediaItem item;
@@ -190,13 +196,16 @@ class SagaFilmCard extends StatelessWidget {
   final bool isSeen;
   final VoidCallback? onTap;
 
+  /// Current time, injectable in tests; decides the « Upcoming » banner.
+  final DateTime Function() clock;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = context.appColors;
     final theme = Theme.of(context);
 
-    final isUpcoming = !isReleased(item, DateTime.now());
+    final isUpcoming = !isReleased(item, clock());
 
     final year = item.releaseDate.length >= 4
         ? item.releaseDate.substring(0, 4)
