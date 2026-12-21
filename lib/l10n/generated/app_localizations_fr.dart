@@ -67,18 +67,36 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get tmdbOnboardingWhy =>
-      'MediaVore récupère les données des films et séries (affiches, synopsis, dates de sortie) sur The Movie Database (TMDB). TMDB demande à chaque utilisateur une clé personnelle gratuite.';
+      'MediaVore récupère les affiches, résumés et dates de sortie sur The Movie Database (TMDB), une base de données collaborative. Une clé d\'API est un identifiant personnel et gratuit qui permet à l\'app d\'interroger TMDB en votre nom ; elle reste uniquement sur cet appareil.';
 
   @override
-  String get tmdbOnboardingStepGetKey =>
-      '1. Créez un compte TMDB gratuit, puis ouvrez sa page de paramètres de l\'API.';
+  String get tmdbHelpHowToGet =>
+      'Comment obtenir une clé (gratuit, environ 5 min)';
+
+  @override
+  String get tmdbHelpStep1 =>
+      'Créez un compte gratuit sur themoviedb.org et validez-le avec le lien reçu par e-mail.';
+
+  @override
+  String get tmdbHelpOpenSignup => 'Créer un compte TMDB';
+
+  @override
+  String get tmdbHelpStep2 =>
+      'Une fois connecté, ouvrez Paramètres › API et demandez une clé de type « Developer ».';
 
   @override
   String get tmdbOnboardingOpenTmdb => 'Ouvrir la page API de TMDB';
 
   @override
-  String get tmdbOnboardingStepPaste =>
-      '2. Copiez le « Jeton d\'accès en lecture à l\'API » (ou la « Clé d\'API ») et collez-le ci-dessous.';
+  String get tmdbHelpStep3 =>
+      'Acceptez les conditions et remplissez le formulaire : usage personnel, nom de l\'application « MediaVore » ; pour l\'URL, l\'adresse du projet sur GitHub convient.';
+
+  @override
+  String get tmdbHelpStep4 =>
+      'Copiez le « Jeton d\'accès en lecture à l\'API » (recommandé) ou la « Clé d\'API », puis collez-le ci-dessous.';
+
+  @override
+  String get tmdbHelpPasteHere => 'Votre clé ou jeton :';
 
   @override
   String tmdbCredentialLinkCopied(String url) {

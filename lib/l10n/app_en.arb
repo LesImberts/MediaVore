@@ -23,10 +23,15 @@
   "importListNameLabel": "List Name",
   "importListNameHint": "Enter name",
   "tmdbOnboardingTitle": "Connect to TMDB",
-  "tmdbOnboardingWhy": "MediaVore gets movie and series data (posters, synopses, release dates) from The Movie Database (TMDB). TMDB asks each user for a free personal key.",
-  "tmdbOnboardingStepGetKey": "1. Create a free TMDB account, then open its API settings page.",
+  "tmdbOnboardingWhy": "MediaVore gets posters, synopses and release dates from The Movie Database (TMDB), a community-built database. An API key is a free personal identifier that lets the app query TMDB on your behalf; it stays on this device only.",
+  "tmdbHelpHowToGet": "How to get a key (free, about 5 min)",
+  "tmdbHelpStep1": "Create a free account on themoviedb.org and confirm it with the link sent by e-mail.",
+  "tmdbHelpOpenSignup": "Create a TMDB account",
+  "tmdbHelpStep2": "Once signed in, open Settings › API and request a \"Developer\" key.",
   "tmdbOnboardingOpenTmdb": "Open the TMDB API page",
-  "tmdbOnboardingStepPaste": "2. Copy the \"API Read Access Token\" (or the \"API Key\") and paste it below.",
+  "tmdbHelpStep3": "Accept the terms and fill in the form: personal use, application name \"MediaVore\"; for the URL, the project's GitHub address will do.",
+  "tmdbHelpStep4": "Copy the \"API Read Access Token\" (recommended) or the \"API Key\", then paste it below.",
+  "tmdbHelpPasteHere": "Your key or token:",
   "tmdbCredentialLinkCopied": "Couldn't open the browser. Link copied: {url}",
   "@tmdbCredentialLinkCopied": {
     "placeholders": {

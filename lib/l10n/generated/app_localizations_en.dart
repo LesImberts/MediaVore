@@ -67,18 +67,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tmdbOnboardingWhy =>
-      'MediaVore gets movie and series data (posters, synopses, release dates) from The Movie Database (TMDB). TMDB asks each user for a free personal key.';
+      'MediaVore gets posters, synopses and release dates from The Movie Database (TMDB), a community-built database. An API key is a free personal identifier that lets the app query TMDB on your behalf; it stays on this device only.';
 
   @override
-  String get tmdbOnboardingStepGetKey =>
-      '1. Create a free TMDB account, then open its API settings page.';
+  String get tmdbHelpHowToGet => 'How to get a key (free, about 5 min)';
+
+  @override
+  String get tmdbHelpStep1 =>
+      'Create a free account on themoviedb.org and confirm it with the link sent by e-mail.';
+
+  @override
+  String get tmdbHelpOpenSignup => 'Create a TMDB account';
+
+  @override
+  String get tmdbHelpStep2 =>
+      'Once signed in, open Settings › API and request a \"Developer\" key.';
 
   @override
   String get tmdbOnboardingOpenTmdb => 'Open the TMDB API page';
 
   @override
-  String get tmdbOnboardingStepPaste =>
-      '2. Copy the \"API Read Access Token\" (or the \"API Key\") and paste it below.';
+  String get tmdbHelpStep3 =>
+      'Accept the terms and fill in the form: personal use, application name \"MediaVore\"; for the URL, the project\'s GitHub address will do.';
+
+  @override
+  String get tmdbHelpStep4 =>
+      'Copy the \"API Read Access Token\" (recommended) or the \"API Key\", then paste it below.';
+
+  @override
+  String get tmdbHelpPasteHere => 'Your key or token:';
 
   @override
   String tmdbCredentialLinkCopied(String url) {
