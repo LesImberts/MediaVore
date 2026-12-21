@@ -3515,9 +3515,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'When a book is not found by ISBN on Open Library, MediaVore can look it up on Google Books with a free API key. Your key is stored securely on this device.';
 
   @override
-  String get googleBooksKeyOpen => 'Get a Google Books API key';
-
-  @override
   String get googleBooksKeyHint => 'Paste your Google Books API key';
 
   @override
@@ -3549,6 +3546,49 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get googleBooksInvalidApiKey =>
       'Your Google Books API key was rejected. Check it in your settings and try again.';
+
+  @override
+  String get googleBooksServiceDisabled =>
+      'Books API is not enabled in your Google Cloud project. Enable it (step 2 in Me › Google Books API Key) and try again.';
+
+  @override
+  String get googleBooksKeyServiceBlocked =>
+      'Your API key is restricted to other APIs. Add Books API to the key\'s restrictions (step 4 in Me › Google Books API Key).';
+
+  @override
+  String get googleBooksKeyStepsTitle => 'How to get a key';
+
+  @override
+  String get googleBooksKeyStep1 =>
+      'Open the Google Cloud console and create a project (or pick an existing one).';
+
+  @override
+  String get googleBooksKeyStep2 =>
+      'In APIs & Services › Library, search for “Books API” and click Enable. Do this first: otherwise Books API is missing from the key restrictions and lookups fail.';
+
+  @override
+  String get googleBooksKeyStep3 =>
+      'In APIs & Services › Credentials, click Create credentials › API key.';
+
+  @override
+  String get googleBooksKeyStep4 =>
+      'Edit the key: under API restrictions, choose Restrict key, tick Books API, then Save.';
+
+  @override
+  String get googleBooksKeyStep5 => 'Copy the key and paste it below.';
+
+  @override
+  String get googleBooksKeyFirstLabel => 'Required first';
+
+  @override
+  String get googleBooksKeyEnableApi => 'Enable Books API';
+
+  @override
+  String get googleBooksKeyOpenCredentials => 'Open credentials';
+
+  @override
+  String get googleBooksKeyFreeNote =>
+      'The key is free: Google grants a daily quota and Books API needs no billing account. It stays stored on this device.';
 
   @override
   String homeUpdateBookPage(String title) {

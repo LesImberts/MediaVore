@@ -195,12 +195,12 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
       if (!quietIfMissing) {
         showAppMessage(context.l10n.googleBooksQuotaExceeded);
       }
-    } on InvalidApiKeyException {
+    } on InvalidApiKeyException catch (e) {
       debugPrint('ManualBookFormPage: ISBN lookup rejected the API key');
       if (!mounted) return;
       setState(() => _lookingUp = false);
       if (!quietIfMissing) {
-        showAppMessage(context.l10n.googleBooksInvalidApiKey);
+        showAppMessage(googleBooksKeyErrorMessage(context.l10n, e.reason));
       }
     } on AppException catch (e) {
       debugPrint('ManualBookFormPage: ISBN lookup failed: $e');
@@ -578,5 +578,21 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
         ),
       ),
     );
+  }
+}
+
+/// User-facing message for a rejected Google Books API key, chosen from the
+/// rejection [reason] so the user is told exactly what to fix.
+String googleBooksKeyErrorMessage(
+  AppLocalizations l10n,
+  ApiKeyRejection reason,
+) {
+  switch (reason) {
+    case ApiKeyRejection.invalid:
+      return l10n.googleBooksInvalidApiKey;
+    case ApiKeyRejection.serviceDisabled:
+      return l10n.googleBooksServiceDisabled;
+    case ApiKeyRejection.serviceBlocked:
+      return l10n.googleBooksKeyServiceBlocked;
   }
 }
