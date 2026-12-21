@@ -19,6 +19,7 @@ import 'package:mediavore/features/books/domain/entities/library_book.dart';
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
 import 'package:mediavore/features/books/domain/repositories/book_repository.dart';
 import 'package:mediavore/features/books/domain/services/isbn.dart';
+import 'package:mediavore/features/books/presentation/widgets/book_cover.dart';
 import 'package:mediavore/features/settings/presentation/pages/google_books_key_page.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -26,8 +27,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Prefill of the form or add-to-library choice of a book found by ISBN.
 enum _FoundBookAction { add, fill }
 
-/// Form to add a book the search does not find: title, authors, pages and an
-/// optional ISBN. Pops with the created [LibraryBook] (status « À lire »).
+/// Form to add a book the search does not find: title, authors, pages, an
+/// optional ISBN and an optional cover. Pops with the created [LibraryBook]
+/// (status « À lire »).
 class ManualBookFormPage extends StatefulWidget {
   const ManualBookFormPage({
     super.key,
@@ -72,12 +74,30 @@ class ManualBookFormPage extends StatefulWidget {
   static const Key isbnFieldKey = Key('manualBook.isbn');
   static const Key isbnLookupKey = Key('manualBook.isbnLookup');
   static const Key isbnScanKey = Key('manualBook.isbnScan');
+  static const Key coverFieldKey = Key('manualBook.cover');
+  static const Key coverPreviewKey = Key('manualBook.coverPreview');
   static const Key saveButtonKey = Key('manualBook.save');
 
   /// Generates a local `sourceId` for a book of source `manual`.
   @visibleForTesting
   static String newSourceId(DateTime now) =>
       'm${now.microsecondsSinceEpoch.toRadixString(36)}';
+
+  /// Returns [value] trimmed when it is an absolute `http(s)` URL with a
+  /// host, else null. A cover is never rewritten: a missing or unsupported
+  /// scheme drops the value instead of completing it.
+  @visibleForTesting
+  static String? normalizeCoverUrl(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null ||
+        !(uri.scheme == 'http' || uri.scheme == 'https') ||
+        uri.host.isEmpty) {
+      return null;
+    }
+    return trimmed;
+  }
 
   @override
   State<ManualBookFormPage> createState() => _ManualBookFormPageState();
@@ -92,6 +112,10 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
   final _authors = TextEditingController();
   final _pages = TextEditingController();
   final _isbn = TextEditingController();
+
+  /// Rebuilds the cover preview when the title or the cover URL changes.
+  late final Listenable _coverPreview = Listenable.merge([_cover, _title]);
+  final _cover = TextEditingController();
 
   /// Field error of the link prefill (an invalid link or an empty field).
   /// Kept apart from the form validator, which would also flag the title.
@@ -111,6 +135,7 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
     _authors.dispose();
     _pages.dispose();
     _isbn.dispose();
+    _cover.dispose();
     super.dispose();
   }
 
@@ -127,6 +152,7 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
         ],
         pageCount: int.tryParse(_pages.text.trim()),
         isbn: Isbn.toIsbn13(_isbn.text),
+        coverUrl: ManualBookFormPage.normalizeCoverUrl(_cover.text),
       );
       final sourceId = ManualBookFormPage.newSourceId(DateTime.now());
       final saved = await repository.addBook(
@@ -215,9 +241,9 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
   /// Resolves the pasted link into a book and prefills the empty fields.
   ///
   /// The title is overwritten when empty or still the placeholder
-  /// [ManualBookFormPage.initialTitle]; authors and pages only when empty;
-  /// the ISBN when empty and valid. A resolved ISBN then triggers the quiet
-  /// catalogue lookup, which can offer adding the found book directly.
+  /// [ManualBookFormPage.initialTitle]; authors, pages and cover only when
+  /// empty; the ISBN when empty and valid. A resolved ISBN then triggers the
+  /// quiet catalogue lookup, which can offer adding the found book directly.
   Future<void> _fillFromLink() async {
     if (_resolvingLink) return;
     final link = _link.text.trim();
@@ -245,6 +271,9 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
       }
       if (_isbn.text.trim().isEmpty && book.isbn != null) {
         _isbn.text = book.isbn!;
+      }
+      if (_cover.text.trim().isEmpty && book.coverUrl != null) {
+        _cover.text = book.coverUrl!;
       }
       setState(() => _resolvingLink = false);
       showAppMessage(context.l10n.manualBookLinkFilled);
@@ -426,13 +455,16 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
     }
   }
 
-  /// Prefills the empty title, authors and pages fields; the ISBN field and
-  /// the manual save stay untouched.
+  /// Prefills the empty title, authors, pages and cover fields; the ISBN
+  /// field and the manual save stay untouched.
   void _fillForm(Book book) {
     if (_title.text.trim().isEmpty) _title.text = book.title;
     if (_authors.text.trim().isEmpty) _authors.text = book.authorsDisplay;
     final pages = book.pageCount;
     if (_pages.text.trim().isEmpty && pages != null) _pages.text = '$pages';
+    if (_cover.text.trim().isEmpty && book.coverUrl != null) {
+      _cover.text = book.coverUrl!;
+    }
   }
 
   @override
@@ -555,11 +587,10 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
                         ],
                       ),
               ),
-              textInputAction: TextInputAction.done,
+              textInputAction: TextInputAction.next,
               onChanged: (_) {
                 if (_isbnError != null) setState(() => _isbnError = null);
               },
-              onFieldSubmitted: (_) => _save(),
               validator: (v) {
                 final text = v?.trim() ?? '';
                 if (text.isEmpty) return null;
@@ -567,6 +598,39 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
                     ? l10n.manualBookIsbnInvalid
                     : null;
               },
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: ManualBookFormPage.coverFieldKey,
+              controller: _cover,
+              keyboardType: TextInputType.url,
+              decoration: InputDecoration(
+                labelText: l10n.manualBookCoverLabel,
+                border: const OutlineInputBorder(),
+              ),
+              // Last field: submitting it saves the form.
+              textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) => _save(),
+              validator: (v) {
+                final text = v?.trim() ?? '';
+                if (text.isEmpty) return null;
+                return ManualBookFormPage.normalizeCoverUrl(text) == null
+                    ? l10n.manualBookCoverInvalid
+                    : null;
+              },
+            ),
+            const SizedBox(height: 8),
+            ListenableBuilder(
+              listenable: _coverPreview,
+              builder: (context, _) => Align(
+                alignment: Alignment.centerLeft,
+                child: BookCover(
+                  key: ManualBookFormPage.coverPreviewKey,
+                  title: _title.text.trim(),
+                  coverUrl: ManualBookFormPage.normalizeCoverUrl(_cover.text),
+                  width: 64,
+                ),
+              ),
             ),
             const SizedBox(height: 24),
             FilledButton(

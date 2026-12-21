@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io' as io;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mediavore/core/constants/storage_keys.dart';
@@ -11,10 +13,12 @@ import 'package:mediavore/features/books/domain/entities/book.dart';
 import 'package:mediavore/features/books/domain/entities/book_status.dart';
 import 'package:mediavore/features/books/domain/entities/library_book.dart';
 import 'package:mediavore/features/books/presentation/pages/manual_book_form_page.dart';
+import 'package:mediavore/features/books/presentation/widgets/book_cover.dart';
 import 'package:mediavore/features/settings/presentation/pages/google_books_key_page.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../helpers/fake_image_cache.dart';
 import '../../../../helpers/mocks.dart';
 import '../../../../helpers/pump_app.dart';
 
@@ -25,6 +29,22 @@ const _stranger = Book(
   authors: ['Albert Camus'],
   isbn: _isbn13,
   pageCount: 168,
+);
+
+const _coverUrl = 'https://covers.openlibrary.org/b/isbn/9782070368228-L.jpg';
+
+const _strangerWithCover = Book(
+  title: "L'Étranger",
+  authors: ['Albert Camus'],
+  isbn: _isbn13,
+  pageCount: 168,
+  coverUrl: _coverUrl,
+);
+
+const _linkBookWithCover = Book(
+  title: 'Dune',
+  authors: ['Frank Herbert'],
+  coverUrl: 'https://example.org/dune.jpg',
 );
 
 LibraryBook _libraryBook({required String source, required String sourceId}) {
@@ -46,10 +66,25 @@ void main() {
   late MockBookLibraryRepository library;
   late MockBookRepository bookRepo;
   late MockBookLinkResolver linkResolver;
+  late io.Directory imageScratch;
 
-  setUpAll(() {
+  setUpAll(() async {
     registerFallbackValue(_stranger);
     registerFallbackValue(BookStatus.toRead);
+    // Covers the preview: images are served from the scratch dir, without
+    // network or sqflite. Reading the default would build the real
+    // `DefaultCacheManager`, unavailable in widget tests.
+    imageScratch = await io.Directory.systemTemp.createTemp(
+      'mediavore_cover_test_',
+    );
+    CachedNetworkImageProvider.defaultCacheManager = fakeImageCacheManager(
+      FakeImageService(),
+      imageScratch,
+    );
+  });
+
+  tearDownAll(() async {
+    await imageScratch.delete(recursive: true);
   });
 
   setUp(() {
@@ -122,8 +157,50 @@ void main() {
     });
   }
 
+  /// Stubs the manual save, which passes no status.
+  void mockAddManual() {
+    when(
+      () => library.addBook(
+        any(),
+        source: any(named: 'source'),
+        sourceId: any(named: 'sourceId'),
+      ),
+    ).thenAnswer((invocation) async {
+      return _libraryBook(
+        source: invocation.namedArguments[#source] as String,
+        sourceId: invocation.namedArguments[#sourceId] as String,
+      );
+    });
+  }
+
   Future<void> enterIsbn(WidgetTester tester, String isbn) async {
     await tester.enterText(find.byKey(ManualBookFormPage.isbnFieldKey), isbn);
+  }
+
+  Future<void> enterCover(WidgetTester tester, String value) async {
+    await tester.enterText(find.byKey(ManualBookFormPage.coverFieldKey), value);
+  }
+
+  /// Fills the required title and taps save, scrolling the button into view.
+  Future<void> saveWithTitle(WidgetTester tester, String title) async {
+    await tester.enterText(find.byKey(ManualBookFormPage.titleFieldKey), title);
+    await tester.ensureVisible(find.byKey(ManualBookFormPage.saveButtonKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ManualBookFormPage.saveButtonKey));
+    await tester.pumpAndSettle();
+  }
+
+  /// The single [Book] the manual save handed to the repository.
+  Book savedBook() {
+    final calls = verify(
+      () => library.addBook(
+        captureAny(),
+        source: any(named: 'source'),
+        sourceId: any(named: 'sourceId'),
+      ),
+    ).captured;
+    expect(calls, hasLength(1));
+    return calls.single as Book;
   }
 
   group('save', () {
@@ -133,6 +210,7 @@ void main() {
       await pumpForm(tester, initialTitle: _stranger.title);
       await enterIsbn(tester, _isbn13);
       await tester.ensureVisible(find.byKey(ManualBookFormPage.saveButtonKey));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(ManualBookFormPage.saveButtonKey));
       await tester.pumpAndSettle();
     }
@@ -429,6 +507,43 @@ void main() {
         expect(find.byType(ManualBookFormPage), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'should fill the cover field when the found book has one and save it',
+      (tester) async {
+        when(
+          () => bookRepo.fetchBookByIsbn(any()),
+        ).thenAnswer((_) async => _strangerWithCover);
+        mockAddManual();
+        await pumpForm(tester);
+        await enterIsbn(tester, _isbn13);
+        await tester.tap(find.byKey(ManualBookFormPage.isbnLookupKey));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Fill the form'));
+        await tester.pumpAndSettle();
+
+        expect(
+          tester
+              .widget<TextFormField>(
+                find.byKey(ManualBookFormPage.coverFieldKey),
+              )
+              .controller!
+              .text,
+          _coverUrl,
+        );
+
+        await tester.ensureVisible(
+          find.byKey(ManualBookFormPage.saveButtonKey),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(ManualBookFormPage.saveButtonKey));
+        await tester.pumpAndSettle();
+
+        expect(savedBook().coverUrl, _coverUrl);
+        expect(find.byType(ManualBookFormPage), findsNothing);
+      },
+    );
   });
 
   group('barcode scan', () {
@@ -651,6 +766,53 @@ void main() {
             .controller!
             .text,
         'Albert Camus',
+      );
+    });
+
+    testWidgets('should fill the cover field from the link when empty', (
+      tester,
+    ) async {
+      when(
+        () => linkResolver.resolve(any()),
+      ).thenAnswer((_) async => _linkBookWithCover);
+      await pumpForm(tester);
+      await tester.enterText(
+        find.byKey(ManualBookFormPage.linkFieldKey),
+        'https://example.org/book',
+      );
+      await tester.tap(find.byKey(ManualBookFormPage.linkFillKey));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<TextFormField>(find.byKey(ManualBookFormPage.coverFieldKey))
+            .controller!
+            .text,
+        'https://example.org/dune.jpg',
+      );
+    });
+
+    testWidgets('should not overwrite a cover the user already typed', (
+      tester,
+    ) async {
+      when(
+        () => linkResolver.resolve(any()),
+      ).thenAnswer((_) async => _linkBookWithCover);
+      await pumpForm(tester);
+      await enterCover(tester, 'https://mine.example/cover.jpg');
+      await tester.enterText(
+        find.byKey(ManualBookFormPage.linkFieldKey),
+        'https://example.org/book',
+      );
+      await tester.tap(find.byKey(ManualBookFormPage.linkFillKey));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<TextFormField>(find.byKey(ManualBookFormPage.coverFieldKey))
+            .controller!
+            .text,
+        'https://mine.example/cover.jpg',
       );
     });
 
@@ -986,6 +1148,129 @@ void main() {
         find.text('No book found for this ISBN, fill the form by hand'),
         findsOneWidget,
       );
+    });
+  });
+
+  group('cover field', () {
+    testWidgets('should flag a cover that is not a URL and not save', (
+      tester,
+    ) async {
+      await pumpForm(tester);
+      await enterCover(tester, 'foo');
+      await saveWithTitle(tester, 'A title');
+
+      expect(
+        find.text('Enter an image link starting with http(s)://'),
+        findsOneWidget,
+      );
+      verifyNever(
+        () => library.addBook(
+          any(),
+          source: any(named: 'source'),
+          sourceId: any(named: 'sourceId'),
+        ),
+      );
+      expect(find.byType(ManualBookFormPage), findsOneWidget);
+    });
+
+    testWidgets('should flag a cover with a non-http scheme and not save', (
+      tester,
+    ) async {
+      await pumpForm(tester);
+      await enterCover(tester, 'ftp://x/y.jpg');
+      await saveWithTitle(tester, 'A title');
+
+      expect(
+        find.text('Enter an image link starting with http(s)://'),
+        findsOneWidget,
+      );
+      verifyNever(
+        () => library.addBook(
+          any(),
+          source: any(named: 'source'),
+          sourceId: any(named: 'sourceId'),
+        ),
+      );
+      expect(find.byType(ManualBookFormPage), findsOneWidget);
+    });
+
+    testWidgets('should save with a null cover when the field is empty', (
+      tester,
+    ) async {
+      mockAddManual();
+      await pumpForm(tester);
+      await saveWithTitle(tester, 'A title');
+
+      expect(savedBook().coverUrl, isNull);
+      expect(find.byType(ManualBookFormPage), findsNothing);
+    });
+
+    testWidgets(
+      'should save when the cover field, the last one, is submitted',
+      (tester) async {
+        mockAddManual();
+        await pumpForm(tester);
+        await tester.enterText(
+          find.byKey(ManualBookFormPage.titleFieldKey),
+          'A title',
+        );
+        await enterCover(tester, 'https://example.org/c.jpg');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+
+        expect(savedBook().coverUrl, 'https://example.org/c.jpg');
+        expect(find.byType(ManualBookFormPage), findsNothing);
+      },
+    );
+  });
+
+  group('cover preview', () {
+    testWidgets(
+      'should give the preview the current title and a valid cover URL',
+      (tester) async {
+        await pumpForm(tester);
+        await tester.enterText(
+          find.byKey(ManualBookFormPage.titleFieldKey),
+          'Dune',
+        );
+        await enterCover(tester, '  https://example.org/dune.jpg  ');
+        await tester.pump();
+
+        final preview = tester.widget<BookCover>(
+          find.byKey(ManualBookFormPage.coverPreviewKey),
+        );
+        expect(preview.title, 'Dune');
+        expect(preview.coverUrl, 'https://example.org/dune.jpg');
+      },
+    );
+  });
+
+  group('normalizeCoverUrl', () {
+    test('should return the trimmed absolute http(s) URL with a host', () {
+      expect(
+        ManualBookFormPage.normalizeCoverUrl(' https://example.org/c.jpg '),
+        'https://example.org/c.jpg',
+      );
+      expect(
+        ManualBookFormPage.normalizeCoverUrl('http://localhost:8080/c.jpg'),
+        'http://localhost:8080/c.jpg',
+      );
+    });
+
+    test('should return null for an empty or blank input', () {
+      expect(ManualBookFormPage.normalizeCoverUrl(''), isNull);
+      expect(ManualBookFormPage.normalizeCoverUrl('   '), isNull);
+    });
+
+    test('should return null for a relative or non-http URL', () {
+      expect(ManualBookFormPage.normalizeCoverUrl('foo'), isNull);
+      expect(ManualBookFormPage.normalizeCoverUrl('/c.jpg'), isNull);
+      expect(ManualBookFormPage.normalizeCoverUrl('ftp://x/y.jpg'), isNull);
+    });
+
+    test('should return null for a URL without a host', () {
+      expect(ManualBookFormPage.normalizeCoverUrl('https://'), isNull);
+      expect(ManualBookFormPage.normalizeCoverUrl('http://'), isNull);
     });
   });
 }

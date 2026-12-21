@@ -5211,6 +5211,18 @@ abstract class AppLocalizations {
   /// **'Invalid ISBN'**
   String get manualBookIsbnInvalid;
 
+  /// Label of the optional cover image URL field of the manual book form.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover (image URL)'**
+  String get manualBookCoverLabel;
+
+  /// Field error when the cover URL of the manual book form is not an absolute http(s) link.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an image link starting with http(s)://'**
+  String get manualBookCoverInvalid;
+
   /// Hint when the ISBN lookup is triggered with an empty field.
   ///
   /// In en, this message translates to:

@@ -3448,6 +3448,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manualBookIsbnInvalid => 'Invalid ISBN';
 
   @override
+  String get manualBookCoverLabel => 'Cover (image URL)';
+
+  @override
+  String get manualBookCoverInvalid =>
+      'Enter an image link starting with http(s)://';
+
+  @override
   String get manualBookIsbnEmpty => 'Enter an ISBN to look up';
 
   @override

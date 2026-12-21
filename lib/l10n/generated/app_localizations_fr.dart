@@ -3470,6 +3470,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get manualBookIsbnInvalid => 'ISBN invalide';
 
   @override
+  String get manualBookCoverLabel => 'Couverture (URL de l\'image)';
+
+  @override
+  String get manualBookCoverInvalid =>
+      'Saisissez un lien d\'image commençant par http(s)://';
+
+  @override
   String get manualBookIsbnEmpty => 'Saisissez un ISBN à rechercher';
 
   @override
