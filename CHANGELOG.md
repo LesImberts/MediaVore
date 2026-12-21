@@ -3,6 +3,16 @@
 Written by release-please from the Conventional Commits on `main` (see `DOCS/releasing.md`).
 New entries are inserted above the latest one.
 
+## [1.5.1](https://github.com/Zimberts/MediaVore/compare/v1.5.0...v1.5.1) (2026-12-21)
+
+
+### Bug fixes
+
+* **books:** explain step by step how to create a Google Books API key ([#593](https://github.com/Zimberts/MediaVore/issues/593)) ([ab780d9](https://github.com/Zimberts/MediaVore/commit/ab780d92829df38c25c4e2404d5df507544cf644))
+* **onboarding:** choose the theme on the welcome screen ([#592](https://github.com/Zimberts/MediaVore/issues/592)) ([d379060](https://github.com/Zimberts/MediaVore/commit/d3790603327bed6684d299d89a87cc62396bdad5))
+* **onboarding:** explain what a TMDB API key is and how to get it ([#594](https://github.com/Zimberts/MediaVore/issues/594)) ([ce5019a](https://github.com/Zimberts/MediaVore/commit/ce5019a07b207c5f83c377138b1e0cfc71b58d39))
+* **swipe:** preload the covers of the next cards ([#595](https://github.com/Zimberts/MediaVore/issues/595)) ([d039616](https://github.com/Zimberts/MediaVore/commit/d039616165ec5372069ac6fdefb8087ab8475980))
+
 ## [1.5.0](https://github.com/Zimberts/MediaVore/compare/v1.4.5...v1.5.0) (2026-12-15)
 
 
