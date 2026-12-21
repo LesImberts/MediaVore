@@ -11,6 +11,12 @@ import 'package:provider/provider.dart';
 
 class MockSearchProvider extends Mock implements SearchProvider {}
 
+/// Fixed "today" for every test of this group: `tFilmUpcoming` (2026-12-18)
+/// is still in the future, whatever the real date.
+final _now = DateTime(2026, 11, 14, 12);
+
+DateTime _nowFn() => _now;
+
 void main() {
   group('MediaDetailSaga', () {
     late MockSearchProvider mockSearchProvider;
@@ -83,6 +89,7 @@ void main() {
       List<MediaItem>? collection,
       ValueChanged<MediaItem>? onOpen,
       Locale locale = const Locale('fr'),
+      DateTime Function() clock = _nowFn,
     }) {
       return ChangeNotifierProvider<SearchProvider>.value(
         value: mockSearchProvider,
@@ -102,6 +109,7 @@ void main() {
                 currentItem: currentItem,
                 collection: collection,
                 onOpen: onOpen ?? (_) {},
+                clock: clock,
               ),
             ),
           ),
@@ -220,6 +228,23 @@ void main() {
 
       expect(find.text('À venir (2026)'), findsOneWidget);
     });
+
+    testWidgets(
+      'should not display the upcoming badge once the release date has passed',
+      (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            currentItem: tFilm1,
+            collection: [tFilm1, tFilmUpcoming],
+            clock: () => DateTime(2026, 12, 19),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('À venir (2026)'), findsNothing);
+        expect(find.text('The Hunt for Gollum'), findsOneWidget);
+      },
+    );
 
     testWidgets('should open another film on tap but not the current one', (
       tester,
