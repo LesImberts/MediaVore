@@ -12,6 +12,7 @@ import 'package:mediavore/features/settings/presentation/providers/app_update_pr
 import 'package:mediavore/features/settings/presentation/providers/settings_provider.dart';
 import 'package:mediavore/features/settings/presentation/widgets/app_update_dialog.dart';
 import 'package:mediavore/features/settings/presentation/widgets/palette_picker_grid.dart';
+import 'package:mediavore/features/settings/presentation/widgets/theme_mode_segments.dart';
 import 'package:provider/provider.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -104,23 +105,7 @@ class SettingsPage extends StatelessWidget {
             key: const Key('settings_theme_mode_segmented'),
             selected: settings.themeMode,
             onChanged: settings.setThemeMode,
-            segments: [
-              AppSegment(
-                value: ThemeMode.system,
-                label: _getThemeModeName(l10n, ThemeMode.system),
-                icon: Icons.brightness_auto,
-              ),
-              AppSegment(
-                value: ThemeMode.light,
-                label: _getThemeModeName(l10n, ThemeMode.light),
-                icon: Icons.light_mode,
-              ),
-              AppSegment(
-                value: ThemeMode.dark,
-                label: _getThemeModeName(l10n, ThemeMode.dark),
-                icon: Icons.dark_mode,
-              ),
-            ],
+            segments: themeModeSegments(l10n),
           ),
 
           // Light Theme Palette
@@ -336,17 +321,6 @@ class SettingsPage extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  String _getThemeModeName(AppLocalizations l10n, ThemeMode mode) {
-    switch (mode) {
-      case ThemeMode.system:
-        return l10n.settingsThemeModeSystem;
-      case ThemeMode.light:
-        return l10n.settingsThemeModeLight;
-      case ThemeMode.dark:
-        return l10n.settingsThemeModeDark;
-    }
   }
 }
 

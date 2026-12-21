@@ -199,6 +199,154 @@ void main() {
       expect(settings.appLanguageOverride?.code, 'fr');
     });
 
+    testWidgets('should set and persist the theme mode on the Welcome step', (
+      tester,
+    ) async {
+      await openOnboarding(tester);
+
+      await tester.ensureVisible(
+        find.byKey(const Key('onboarding_theme_mode_selector')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('onboarding_theme_mode_selector')),
+          matching: find.text('Dark'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(settings.themeMode, ThemeMode.dark);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getInt('themeMode'), ThemeMode.dark.index);
+    });
+
+    testWidgets(
+      'should swap the palette row from light to dark when switching the '
+      'theme mode on the Welcome step',
+      (tester) async {
+        await settings.setThemeMode(ThemeMode.light);
+        await openOnboarding(tester);
+
+        // Only the light palettes are offered in light mode.
+        expect(find.byKey(const Key('settings_palette_mist')), findsOneWidget);
+        expect(find.byKey(const Key('settings_palette_ink')), findsNothing);
+
+        await tester.ensureVisible(
+          find.byKey(const Key('onboarding_theme_mode_selector')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(const Key('onboarding_theme_mode_selector')),
+            matching: find.text('Dark'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(settings.themeMode, ThemeMode.dark);
+        // The row now offers only the dark palettes.
+        expect(find.byKey(const Key('settings_palette_mist')), findsNothing);
+        expect(find.byKey(const Key('settings_palette_ink')), findsOneWidget);
+      },
+    );
+
+    testWidgets('should pick a non-default light palette on the Welcome step', (
+      tester,
+    ) async {
+      await settings.setThemeMode(ThemeMode.light);
+      await openOnboarding(tester);
+
+      // Only the light palettes are offered in light mode.
+      expect(find.byKey(const Key('settings_palette_mist')), findsOneWidget);
+      expect(find.byKey(const Key('settings_palette_ink')), findsNothing);
+
+      await tester.ensureVisible(
+        find.byKey(const Key('settings_palette_mist')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings_palette_mist')));
+      await tester.pumpAndSettle();
+
+      expect(settings.lightPalette.id, AppPaletteId.mist);
+    });
+
+    testWidgets('should persist the picked palette on the Welcome step', (
+      tester,
+    ) async {
+      await settings.setThemeMode(ThemeMode.light);
+      await openOnboarding(tester);
+
+      await tester.ensureVisible(
+        find.byKey(const Key('settings_palette_mist')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings_palette_mist')));
+      await tester.pumpAndSettle();
+
+      expect(settings.lightPalette.id, AppPaletteId.mist);
+
+      // The SharedPreferences behind the provider now holds the picked id.
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(SettingsProvider.lightPaletteKey), 'mist');
+
+      // A fresh provider reading the same prefs restores the same palette.
+      final reloaded = SettingsProvider(prefs, FakeTmdbCredentialStore());
+      expect(reloaded.lightPalette.id, AppPaletteId.mist);
+    });
+
+    testWidgets(
+      'should show dark palettes at system dark brightness and pick one',
+      (tester) async {
+        tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+
+        await openOnboarding(tester);
+
+        // Only the dark palettes are offered when the effective brightness
+        // is dark (theme mode stays system).
+        expect(find.byKey(const Key('settings_palette_night')), findsOneWidget);
+        expect(find.byKey(const Key('settings_palette_mist')), findsNothing);
+
+        await tester.ensureVisible(
+          find.byKey(const Key('settings_palette_night')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('settings_palette_night')));
+        await tester.pumpAndSettle();
+
+        expect(settings.darkPalette.id, AppPaletteId.night);
+      },
+    );
+
+    testWidgets('should fit a 320x568 screen without overflowing', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await openOnboarding(tester);
+
+      expect(tester.takeException(), isNull);
+      // The start button stays outside the scroll view and remains tappable.
+      await tester.tap(find.byKey(const Key('onboarding_start')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('onboarding_step_tour')), findsOneWidget);
+    });
+
+    testWidgets('should show the theme mode selector in reviewOnly mode', (
+      tester,
+    ) async {
+      await openOnboarding(tester, reviewOnly: true);
+
+      expect(
+        find.byKey(const Key('onboarding_theme_mode_selector')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('onboarding_palette_row')), findsOneWidget);
+    });
+
     testWidgets(
       'should walk through Welcome, 3-card Tour, TMDB Key and Import, then complete',
       (tester) async {
