@@ -40,12 +40,17 @@ class InProgressPage extends StatefulWidget {
   /// Current time; overridable for tests.
   final DateTime Function() clock;
 
-  /// Opens the page; [pausedOnly] preselects (or clears) the "Paused" filter.
-  static Future<void> show(BuildContext context, {bool pausedOnly = false}) {
+  /// Opens the page; [pausedOnly] preselects (or clears) the "Paused" filter
+  /// and [clock] is Home's, so both agree on the current time.
+  static Future<void> show(
+    BuildContext context, {
+    bool pausedOnly = false,
+    DateTime Function() clock = DateTime.now,
+  }) {
     context.read<HomeSessionProvider>().setInProgressPausedOnly(pausedOnly);
-    return Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const InProgressPage()));
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => InProgressPage(clock: clock)),
+    );
   }
 
   @override

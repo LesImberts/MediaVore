@@ -12,6 +12,7 @@ import 'package:mediavore/features/books/domain/entities/library_book.dart';
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
 import 'package:mediavore/features/books/domain/services/book_progress_rules.dart';
 import 'package:mediavore/features/books/domain/services/isbn.dart';
+import 'package:mediavore/features/books/domain/services/library_book_index.dart';
 
 /// Isar implementation of [BookLibraryRepository].
 @LazySingleton(as: BookLibraryRepository)
@@ -36,6 +37,11 @@ class BookLibraryRepositoryImpl implements BookLibraryRepository {
     final bookId = await _isar.writeTxn(() async {
       final existing = await _isar.bookModels.getBySourceSourceId(key, id);
       if (existing != null) return existing.id;
+      // Same ISBN under another source: keep the existing entry unchanged.
+      if (isbn13 != null) {
+        final twinId = await _oldestIdByIsbn13(isbn13);
+        if (twinId != null) return twinId;
+      }
       final now = _now();
       final pageCount = (book.pageCount ?? 0) > 0 ? book.pageCount : null;
       final model = BookModel()
@@ -118,6 +124,30 @@ class BookLibraryRepositoryImpl implements BookLibraryRepository {
   }
 
   @override
+  Future<LibraryBook?> findMatching({
+    required String source,
+    required String sourceId,
+    String? isbn13,
+  }) async {
+    final bySource = await findBySource(source, sourceId);
+    if (bySource != null) return bySource;
+    final normalized = Isbn.toIsbn13(isbn13);
+    if (normalized == null) return null;
+    final id = await _oldestIdByIsbn13(normalized);
+    return id == null ? null : getBook(id);
+  }
+
+  /// Id of the oldest entry carrying [isbn13], all sources included.
+  Future<int?> _oldestIdByIsbn13(String isbn13) async {
+    final models = await _isar.bookModels
+        .where()
+        .isbn13EqualTo(isbn13)
+        .findAll();
+    final twins = [for (final model in models) _toEntity(model, const [])];
+    return LibraryBookIndex.from(twins).byIsbn(isbn13)?.id;
+  }
+
+  @override
   Future<List<LibraryBook>> getBooks({BookStatus? status}) async {
     final models = status == null
         ? await _isar.bookModels.where().sortByUpdatedAtDesc().findAll()
@@ -181,11 +211,15 @@ class BookLibraryRepositoryImpl implements BookLibraryRepository {
   }
 
   @override
-  Stream<LibraryBook?> watchBook(String source, String sourceId) {
+  Stream<LibraryBook?> watchBook(
+    String source,
+    String sourceId, {
+    String? isbn13,
+  }) {
     return watchBooks().map(
-      (books) => books
-          .where((b) => b.source == source && b.sourceId == sourceId)
-          .firstOrNull,
+      (books) => LibraryBookIndex.from(
+        books,
+      ).lookupKey(source, sourceId, isbn: isbn13),
     );
   }
 

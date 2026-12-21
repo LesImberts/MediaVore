@@ -100,7 +100,7 @@ void main() {
     library = MockBookLibraryRepository();
     when(library.watchBooks).thenAnswer((_) => Stream.value(const []));
     when(
-      () => library.watchBook(any(), any()),
+      () => library.watchBook(any(), any(), isbn13: any(named: 'isbn13')),
     ).thenAnswer((_) => Stream<LibraryBook?>.value(null));
     locator.registerSingleton<BookLibraryRepository>(library);
 

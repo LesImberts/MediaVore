@@ -170,6 +170,37 @@ void main() {
       expect(provider.candidates.map((c) => c.title), ['Book Two']);
     });
 
+    test('should keep a book whose ISBN is in the library under another source '
+        'out of the deck', () async {
+      when(() => bookLibrary.getBooks()).thenAnswer(
+        (_) async => [
+          LibraryBook(
+            id: 3,
+            source: 'isbn',
+            sourceId: '9780441172719',
+            isbn13: '9780441172719',
+            title: 'Dune',
+            status: BookStatus.toRead,
+            currentPage: 0,
+            addedAt: DateTime(2024),
+            updatedAt: DateTime(2024),
+          ),
+        ],
+      );
+      seedTrending([
+        const Book(
+          openLibraryKey: '/works/OL42W',
+          title: 'Dune',
+          isbn: '9780441172719',
+        ),
+        tBook2,
+      ]);
+
+      await provider.init(filter: MediaKind.book);
+
+      expect(provider.candidates.map((c) => c.title), ['Book Two']);
+    });
+
     test(
       'should propose a book after every three titles in the All filter',
       () async {
@@ -351,6 +382,54 @@ void main() {
       expect(provider.sessionAddedCount, 0);
       verify(() => bookLibrary.removeBook(1)).called(1);
       verifyNever(() => repo.removeFromList(any(), any(), any()));
+    });
+
+    test('undoLastDecision should keep an existing entry that the swipe only '
+        'matched by ISBN', () async {
+      // Entry added elsewhere, under another key, after the deck was loaded.
+      stubAddBook(
+        result: LibraryBook(
+          id: 3,
+          source: 'isbn',
+          sourceId: '9780441172719',
+          isbn13: '9780441172719',
+          title: 'Dune',
+          status: BookStatus.read,
+          currentPage: 0,
+          addedAt: DateTime(2024),
+          updatedAt: DateTime(2024),
+        ),
+      );
+      seedTrending([
+        const Book(
+          openLibraryKey: '/works/OL42W',
+          title: 'Dune',
+          isbn: '9780441172719',
+        ),
+      ]);
+      await provider.init(filter: MediaKind.book);
+      await provider.swipeRight('watchlist');
+
+      when(() => repo.undoLastSwipeDecision()).thenAnswer(
+        (_) async => SwipeDecisionModel(
+          isarId: 9,
+          tmdbId: 0,
+          mediaType: 'book',
+          title: 'Dune',
+          decision: 'added',
+          decidedAt: DateTime(2024),
+          source: 'openlibrary',
+          sourceId: 'OL42W',
+        ),
+      );
+      when(
+        () => bookLibrary.findBySource('openlibrary', 'OL42W'),
+      ).thenAnswer((_) async => null);
+
+      await provider.undoLastDecision();
+
+      verify(() => bookLibrary.findBySource('openlibrary', 'OL42W')).called(1);
+      verifyNever(() => bookLibrary.removeBook(any()));
     });
 
     test('undoLastDecision after discarding a book should restore the card '

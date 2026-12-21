@@ -131,9 +131,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  void mockFindBySourceNull() {
+  void mockFindMatchingNull() {
     when(
-      () => library.findBySource(any(), any()),
+      () => library.findMatching(
+        source: any(named: 'source'),
+        sourceId: any(named: 'sourceId'),
+        isbn13: any(named: 'isbn13'),
+      ),
     ).thenAnswer((_) async => null);
   }
 
@@ -198,6 +202,48 @@ void main() {
     expect(calls, hasLength(1));
     return calls.single as Book;
   }
+
+  group('save', () {
+    const message = 'Already in your library';
+
+    Future<void> save(WidgetTester tester) async {
+      await pumpForm(tester, initialTitle: _stranger.title);
+      await enterIsbn(tester, _isbn13);
+      await tester.ensureVisible(find.byKey(ManualBookFormPage.saveButtonKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ManualBookFormPage.saveButtonKey));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('should say so when the ISBN is already in the library', (
+      tester,
+    ) async {
+      when(
+        () => library.addBook(
+          any(),
+          source: any(named: 'source'),
+          sourceId: any(named: 'sourceId'),
+          status: any(named: 'status'),
+        ),
+      ).thenAnswer(
+        (_) async => _libraryBook(source: 'openlibrary', sourceId: 'OL1W'),
+      );
+
+      await save(tester);
+
+      expect(find.byType(ManualBookFormPage), findsNothing);
+      expect(find.text(message), findsOneWidget);
+    });
+
+    testWidgets('should close silently when the book is new', (tester) async {
+      mockAdd();
+
+      await save(tester);
+
+      expect(find.byType(ManualBookFormPage), findsNothing);
+      expect(find.text(message), findsNothing);
+    });
+  });
 
   group('ISBN lookup', () {
     testWidgets(
@@ -332,7 +378,7 @@ void main() {
         when(
           () => bookRepo.fetchBookByIsbn(any()),
         ).thenAnswer((_) async => _stranger);
-        mockFindBySourceNull();
+        mockFindMatchingNull();
         mockAdd();
         await pumpForm(tester);
         await enterIsbn(tester, _isbn13);
@@ -373,7 +419,13 @@ void main() {
         when(
           () => bookRepo.fetchBookByIsbn(any()),
         ).thenAnswer((_) async => _stranger);
-        when(() => library.findBySource(any(), any())).thenAnswer(
+        when(
+          () => library.findMatching(
+            source: any(named: 'source'),
+            sourceId: any(named: 'sourceId'),
+            isbn13: any(named: 'isbn13'),
+          ),
+        ).thenAnswer(
           (_) async => _libraryBook(source: 'isbn', sourceId: _isbn13),
         );
         await pumpForm(tester);
@@ -383,7 +435,13 @@ void main() {
         await tester.tap(find.text('Add this book'));
         await tester.pumpAndSettle();
 
-        verify(() => library.findBySource('isbn', _isbn13)).called(1);
+        verify(
+          () => library.findMatching(
+            source: 'isbn',
+            sourceId: _isbn13,
+            isbn13: _isbn13,
+          ),
+        ).called(1);
         verifyNever(
           () => library.addBook(
             any(),

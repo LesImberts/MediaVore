@@ -134,7 +134,7 @@ class _HomePageState extends State<HomePage> {
       BookDetailPage.showLibraryBook(context, book, focusPage: focusPage);
 
   void _openInProgress({bool pausedOnly = false}) =>
-      InProgressPage.show(context, pausedOnly: pausedOnly);
+      InProgressPage.show(context, pausedOnly: pausedOnly, clock: widget.clock);
 
   void _openTmdbCredential() {
     Navigator.of(
@@ -512,7 +512,7 @@ class _HomePageState extends State<HomePage> {
       now: now,
     );
     final groups = groupReleases(filtered.visible, now: now);
-    void open() => UpcomingPage.show(context);
+    void open() => UpcomingPage.show(context, clock: widget.clock);
 
     var left = HomePage.upcomingCount;
     final blocks = <Widget>[];
