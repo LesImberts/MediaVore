@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mediavore/core/domain/entities/cast_member.dart';
+import 'package:mediavore/core/domain/entities/crew_member.dart';
 import 'package:mediavore/core/domain/entities/manual_media.dart';
 import 'package:mediavore/core/domain/entities/media_details.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
@@ -204,6 +206,171 @@ void main() {
 
         expect(result.item, incompleteMovie);
         verify(() => remote.getMediaDetailsBundle(1)).called(1);
+      },
+    );
+  });
+
+  group('getMediaDetails (main credit)', () {
+    MediaDetailsBundle bundleWithCrew(
+      MediaItem item,
+      List<Map<String, dynamic>> crew,
+    ) => MediaDetailsBundle(
+      item: item,
+      credits: {'cast': <dynamic>[], 'crew': crew},
+      similar: const [],
+      recommendations: const [],
+      watchProviders: const {},
+      videos: const [],
+    );
+
+    const completeMovie = MediaItem(
+      id: 1,
+      title: 'Movie',
+      overview: '',
+      releaseDate: '2020-01-01',
+      runtime: 120,
+      genres: ['Drama'],
+      voteCount: 100,
+      originCountries: ['US'],
+      originalLanguage: 'en',
+    );
+
+    test(
+      'should pick the Director for a movie whose Executive Producer comes first',
+      () async {
+        when(() => remote.getMediaDetailsBundle(1)).thenAnswer(
+          (_) async => bundleWithCrew(completeMovie, [
+            {'id': 1, 'name': 'Producer', 'job': 'Executive Producer'},
+            {'id': 2, 'name': 'Real Director', 'job': 'Director'},
+          ]),
+        );
+
+        final details = await service.getMediaDetails(1);
+
+        expect(details.director, isNotNull);
+        expect(details.director!.name, 'Real Director');
+        expect(details.director!.job, 'Director');
+      },
+    );
+
+    test('should leave the director null for a movie without one', () async {
+      when(() => remote.getMediaDetailsBundle(1)).thenAnswer(
+        (_) async => bundleWithCrew(completeMovie, [
+          {'id': 1, 'name': 'Producer', 'job': 'Executive Producer'},
+        ]),
+      );
+
+      final details = await service.getMediaDetails(1);
+
+      expect(details.director, isNull);
+    });
+
+    test(
+      'should refetch cached details whose director is an Executive Producer',
+      () async {
+        final stale = MediaDetails(
+          item: completeMovie,
+          cast: const [],
+          director: const CrewMember(
+            name: 'Producer',
+            job: 'Executive Producer',
+          ),
+        );
+        when(
+          () => cache.getDetails(1, MediaType.movie),
+        ).thenAnswer((_) async => stale);
+        when(() => remote.getMediaDetailsBundle(1)).thenAnswer(
+          (_) async => bundleWithCrew(completeMovie, [
+            {'id': 2, 'name': 'Real Director', 'job': 'Director'},
+          ]),
+        );
+
+        final details = await service.getMediaDetails(1);
+
+        expect(details.director?.name, 'Real Director');
+        verify(() => remote.getMediaDetailsBundle(1)).called(1);
+      },
+    );
+
+    test(
+      'should refetch cached details whose director is the N/A placeholder',
+      () async {
+        final stale = MediaDetails(
+          item: completeMovie,
+          cast: const [],
+          director: const CrewMember(name: 'N/A', job: 'Director'),
+        );
+        when(
+          () => cache.getDetails(1, MediaType.movie),
+        ).thenAnswer((_) async => stale);
+        when(() => remote.getMediaDetailsBundle(1)).thenAnswer(
+          (_) async => bundleWithCrew(completeMovie, [
+            {'id': 2, 'name': 'Real Director', 'job': 'Director'},
+          ]),
+        );
+
+        final details = await service.getMediaDetails(1);
+
+        expect(details.director?.name, 'Real Director');
+        verify(() => remote.getMediaDetailsBundle(1)).called(1);
+      },
+    );
+
+    test(
+      'should drop the stale director when the refetch of cached details fails',
+      () async {
+        const cast = <CastMember>[
+          CastMember(id: 1, name: 'Actor', character: 'Hero'),
+        ];
+        final stale = MediaDetails(
+          item: completeMovie,
+          cast: cast,
+          director: const CrewMember(
+            name: 'Producer',
+            job: 'Executive Producer',
+          ),
+          similar: const [],
+          recommendations: const [],
+          watchProviders: const {},
+          videos: const [],
+        );
+        when(
+          () => cache.getDetails(1, MediaType.movie),
+        ).thenAnswer((_) async => stale);
+        when(
+          () => remote.getMediaDetailsBundle(1),
+        ).thenThrow(Exception('offline'));
+
+        final details = await service.getMediaDetails(1);
+
+        expect(details.director, isNull);
+        expect(details.item, completeMovie);
+        expect(details.cast, cast);
+        expect(details.similar, stale.similar);
+        expect(details.recommendations, stale.recommendations);
+        expect(details.watchProviders, stale.watchProviders);
+        expect(details.videos, stale.videos);
+      },
+    );
+
+    test(
+      'should keep complete cached details with a valid director without a network call',
+      () async {
+        final cached = MediaDetails(
+          item: completeMovie,
+          cast: const [],
+          director: const CrewMember(name: 'Nolan', job: 'Director'),
+        );
+        when(
+          () => cache.getDetails(1, MediaType.movie),
+        ).thenAnswer((_) async => cached);
+
+        final details = await service.getMediaDetails(1);
+
+        expect(details.director?.name, 'Nolan');
+        verifyNever(
+          () => remote.getMediaDetailsBundle(any(), type: any(named: 'type')),
+        );
       },
     );
   });
