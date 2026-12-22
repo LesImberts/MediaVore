@@ -135,4 +135,74 @@ void main() {
       expect(likes.map((l) => l.tmdbId), [20]);
     });
   });
+
+  group('append over existing unique rows (#616)', () {
+    test(
+      'should append a backup holding an existing like without violating the '
+      'unique index',
+      () async {
+        await local.toggleLike(tmdbId: 2, type: 'movie', title: 'Old like');
+        final zip = ExportEnvelope(
+          version: 1,
+          exportedAt: DateTime.utc(2025),
+          seen: [_seen(10, 'New seen')],
+          likes: [LikedItem(tmdbId: 2, type: 'movie', title: 'Old like')],
+        ).toZipBytes();
+
+        await repo.importAllData(zip, mode: ImportMode.append);
+
+        // The like is kept once, and the rest of the backup is imported.
+        final likes = await local.getLikedItems();
+        expect(likes.map((l) => l.tmdbId), [2]);
+        final seen = await local.getAllSeenItems();
+        expect(seen.map((s) => s.tmdbId), [10]);
+      },
+    );
+
+    test(
+      'should append a backup holding an existing notified item without '
+      'violating the unique index',
+      () async {
+        await local.toggleNotification(
+          tmdbId: 3,
+          type: 'tv',
+          title: 'Old notified',
+        );
+        final zip = ExportEnvelope(
+          version: 1,
+          exportedAt: DateTime.utc(2025),
+          seen: [_seen(10, 'New seen')],
+          notifications: [
+            NotifiedItemModel(tmdbId: 3, type: 'tv', title: 'Old notified'),
+          ],
+        ).toZipBytes();
+
+        await repo.importAllData(zip, mode: ImportMode.append);
+
+        final notifications = await local.getNotifiedItems();
+        expect(notifications.map((n) => n.tmdbId), [3]);
+        final seen = await local.getAllSeenItems();
+        expect(seen.map((s) => s.tmdbId), [10]);
+      },
+    );
+
+    test(
+      'should write a like only once when the backup holds it twice',
+      () async {
+        final zip = ExportEnvelope(
+          version: 1,
+          exportedAt: DateTime.utc(2025),
+          likes: [
+            LikedItem(tmdbId: 20, type: 'movie', title: 'Dup'),
+            LikedItem(tmdbId: 20, type: 'movie', title: 'Dup'),
+          ],
+        ).toZipBytes();
+
+        await repo.importAllData(zip, mode: ImportMode.append);
+
+        final likes = await local.getLikedItems();
+        expect(likes.map((l) => l.tmdbId), [20]);
+      },
+    );
+  });
 }
