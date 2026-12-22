@@ -3,8 +3,9 @@
 //
 // Regressions covered: #395 (bulk marking reuses the loaded seasons), #431
 // (markManyAsSeen awaits the refresh before reporting), a bulk mark leaving
-// stale Quick Add entries (a fully seen series stayed "In progress"), and
-// the achievement banner removed twice when MainPage is disposed.
+// stale Quick Add entries (a fully seen series stayed "In progress"), the
+// achievement banner removed twice when MainPage is disposed, and #620 (a
+// rewatch cycle ends outside the watchlist and after a bulk mark).
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -31,6 +32,11 @@ const int runningId = 7002;
 /// Series already started (S1E1 seen yesterday), 1 season of 3 episodes.
 const int startedId = 7003;
 
+/// Single-season (3 episodes) series used by the rewatch cycle regressions
+/// (#620): a rewatch started at the beginning of the cycle, then every
+/// episode seen again, ends the cycle.
+const int rewatchId = 7004;
+
 /// Air date of S2E3 of [runningId], `yyyy-MM-dd`.
 final String _upcomingDate = DateTime.now()
     .add(const Duration(days: 3))
@@ -47,6 +53,7 @@ FakeTmdb _tmdb() => FakeTmdb(
           season == 2 && episode == 3 ? _upcomingDate : FakeTmdb.defaultAirDate,
     ),
     startedId: const FakeShow(seasons: 1, episodesPerSeason: 3),
+    rewatchId: const FakeShow(seasons: 1, episodesPerSeason: 3),
   },
 );
 
@@ -169,7 +176,80 @@ Future<void> _closeDetail(WidgetTester tester) async {
   await pumpUntilSettled(tester);
 }
 
-void main() => registerSeriesJourney();
+/// A viewing of an episode of the rewatch series: episode [e] of season
+/// [season], seen on [d] (Jan 2024 by default: a first viewing that
+/// predates every #620 rewatch cycle).
+SeenItem _rewatchEp(int e, [DateTime? d, int season = 1]) => SeenItem(
+  tmdbId: rewatchId,
+  type: MediaType.tv,
+  title: 'Show $rewatchId',
+  seasonNumber: season,
+  episodeNumber: e,
+  seenDate: d ?? DateTime(2024, 1, e),
+);
+
+/// The rewatch series as an item of the watchlist.
+MediaItem _rewatchWatchlistItem() => const MediaItem(
+  id: rewatchId,
+  title: 'Show $rewatchId',
+  overview: '',
+  releaseDate: '',
+  posterPath: '/p$rewatchId.jpg',
+  mediaType: MediaType.tv,
+);
+
+/// Seed of the #620 tests: [rewatchId] fully seen once (Jan 2024), and in
+/// the watchlist when [inWatchlist].
+AppSeed _rewatchSeed({bool inWatchlist = false}) => AppSeed(
+  lists: {
+    if (inWatchlist) 'watchlist': [_rewatchWatchlistItem()],
+  },
+  seen: [for (var e = 1; e <= 3; e++) _rewatchEp(e)],
+);
+
+/// Starts the rewatch cycle of [rewatchId] on 1 Jun 2024, as the series
+/// page does, and lets the app settle.
+Future<void> _startRewatch(WidgetTester tester, TestApp app) async {
+  await tester.runAsync(
+    () => app.repository.setSeriesRewatchStart(rewatchId, DateTime(2024, 6)),
+  );
+  await pumpUntilSettled(tester);
+  expect(_search(tester).getSeriesRewatchStart(rewatchId), isNotNull);
+}
+
+/// Pumps until [future] completes, giving real time to Isar and TMDB at
+/// each step. A seen mark chains several writes without a frame in between,
+/// which [pumpUntilSettled] can mistake for idle (#620); [future] is what
+/// tells that the whole chain is over. Rethrows its error.
+Future<void> _settleMark(WidgetTester tester, Future<void> future) async {
+  var done = false;
+  Object? error;
+  StackTrace? stack;
+  unawaited(
+    future.then(
+      (_) => done = true,
+      onError: (Object e, StackTrace s) {
+        error = e;
+        stack = s;
+        done = true;
+      },
+    ),
+  );
+  for (var i = 0; i < 300 && !done; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+  if (done && error != null) Error.throwWithStackTrace(error!, stack!);
+  expect(done, isTrue, reason: 'the mark did not finish in time');
+  await pumpUntilSettled(tester);
+}
+
+void main() {
+  registerSeriesJourney();
+  registerRewatchCycle();
+}
 
 /// Registers the #466 series journey.
 void registerSeriesJourney() {
@@ -290,6 +370,112 @@ void registerSeriesJourney() {
         ]);
       },
       seed: _seed,
+      tmdb: _tmdb,
+    );
+  });
+}
+
+/// Registers the #620 rewatch-cycle regressions: a series seen fully again
+/// ends its rewatch cycle and leaves the watchlist, whether the episodes
+/// are marked one by one or in a bulk, and a partial cycle (even one with a
+/// season-0 special) stays open.
+void registerRewatchCycle() {
+  group('rewatch cycle (#620)', () {
+    testApp(
+      'should end a rewatch started outside the watchlist once every '
+      'episode is seen again',
+      (tester, app) async {
+        await _startRewatch(tester, app);
+
+        for (var e = 1; e <= 3; e++) {
+          await _settleMark(
+            tester,
+            _search(tester).markAsSeen(_rewatchEp(e, DateTime(2024, 6, 1 + e))),
+          );
+        }
+        expect(_search(tester).getSeriesRewatchStart(rewatchId), isNull);
+      },
+      seed: _rewatchSeed(),
+      tmdb: _tmdb,
+    );
+
+    testApp(
+      'should end a rewatch started inside the watchlist once every '
+      'episode is seen again',
+      (tester, app) async {
+        await _startRewatch(tester, app);
+
+        for (var e = 1; e <= 3; e++) {
+          await _settleMark(
+            tester,
+            _search(tester).markAsSeen(_rewatchEp(e, DateTime(2024, 6, 1 + e))),
+          );
+        }
+        expect(_search(tester).getSeriesRewatchStart(rewatchId), isNull);
+      },
+      seed: _rewatchSeed(inWatchlist: true),
+      tmdb: _tmdb,
+    );
+
+    testApp(
+      'should end a rewatch and remove the series from the watchlist when '
+      'a bulk mark reaches its last episode',
+      (tester, app) async {
+        await _startRewatch(tester, app);
+
+        await _settleMark(
+          tester,
+          _search(tester).markManyAsSeen([
+            for (var e = 1; e <= 3; e++)
+              _rewatchEp(e, DateTime(2024, 6, 1 + e)),
+          ]),
+        );
+
+        expect(_search(tester).getSeriesRewatchStart(rewatchId), isNull);
+        expect(_search(tester).watchlistIds, isNot(contains('$rewatchId')));
+      },
+      seed: _rewatchSeed(inWatchlist: true),
+      tmdb: _tmdb,
+    );
+
+    testApp(
+      'should keep the rewatch and the watchlist when a bulk mark stops '
+      'short of the last episode',
+      (tester, app) async {
+        await _startRewatch(tester, app);
+
+        await _settleMark(
+          tester,
+          _search(tester).markManyAsSeen([
+            _rewatchEp(1, DateTime(2024, 6, 2)),
+            _rewatchEp(2, DateTime(2024, 6, 3)),
+          ]),
+        );
+
+        expect(_search(tester).getSeriesRewatchStart(rewatchId), isNotNull);
+        expect(_search(tester).watchlistIds, contains('$rewatchId'));
+      },
+      seed: _rewatchSeed(inWatchlist: true),
+      tmdb: _tmdb,
+    );
+
+    testApp(
+      'should not count a season-0 special towards an unfinished rewatch',
+      (tester, app) async {
+        await _startRewatch(tester, app);
+
+        await _settleMark(
+          tester,
+          _search(tester).markManyAsSeen([
+            _rewatchEp(1, DateTime(2024, 6, 2)),
+            _rewatchEp(2, DateTime(2024, 6, 3)),
+            _rewatchEp(1, DateTime(2024, 6, 5), 0),
+          ]),
+        );
+
+        expect(_search(tester).getSeriesRewatchStart(rewatchId), isNotNull);
+      },
+      seed: _rewatchSeed(inWatchlist: true),
       tmdb: _tmdb,
     );
   });
