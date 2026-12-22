@@ -4,6 +4,7 @@ Shared formatting, genre maps, sort helpers, and export/import serialization.
 
 ## Key files
 
+- `lib/core/utils/calendar_days.dart`
 - `lib/core/utils/export_file_name.dart`
 - `lib/core/utils/export_import_serializer.dart`
 - `lib/core/utils/formatters.dart`
@@ -17,6 +18,9 @@ Shared formatting, genre maps, sort helpers, and export/import serialization.
 
 ## Gotchas
 
+- `calendar_days.dart` (`calendarDaysBetween`) is the single rule for
+  calendar-day differences (local days, DST-independent); use it for
+  day labels and streaks, never `difference(...).inDays`.
 - `export_import_serializer.dart` implements the ZIP-of-CSV format; its authoritative
   spec is `DOCS/export-format.md` and must stay in sync (`.ai/rules/export-format.md`).
 - `genres.dart` hardcodes TMDB genre id→name maps; `release_sort.dart` / `saga_sort.dart`

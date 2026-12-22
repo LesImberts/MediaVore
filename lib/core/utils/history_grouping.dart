@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
+import 'package:mediavore/core/utils/calendar_days.dart';
 
 /// Formats a duration in minutes according to the V1 history specification:
 /// - null or 0 -> empty string
@@ -27,8 +28,7 @@ String formatHistoryDayTitle(
   required String yesterdayLabel,
 }) {
   final normalizedDate = DateTime(date.year, date.month, date.day);
-  final normalizedNow = DateTime(now.year, now.month, now.day);
-  final differenceInDays = normalizedNow.difference(normalizedDate).inDays;
+  final differenceInDays = calendarDaysBetween(date, now);
 
   if (differenceInDays == 0) {
     return todayLabel;
