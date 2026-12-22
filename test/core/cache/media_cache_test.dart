@@ -478,12 +478,12 @@ void main() {
       final before = await cache.getCacheUpdateDate(100, MediaType.tv);
       expect(before, isNotNull);
 
-      await Future<void>.delayed(const Duration(milliseconds: 2));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
       await cache.cacheItems([tPartialRow]);
       expect(await cache.getCacheUpdateDate(100, MediaType.tv), before);
 
       // A full write does refresh the row.
-      await Future<void>.delayed(const Duration(milliseconds: 2));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
       await cache.cacheItems([tFullTv.copyWith(numberOfEpisodes: 4)]);
       final after = await cache.getCacheUpdateDate(100, MediaType.tv);
       expect(after, isNotNull);
@@ -533,6 +533,58 @@ void main() {
       expect(got.voteCount, 42);
       expect(got.originalLanguage, 'en');
       expect(got.overview, 'Synopsis');
+      await isar.close(deleteFromDisk: true);
+    });
+
+    test('should merge each item of a batch with its own cached row', () async {
+      final isar = await openIsar();
+      final cache = MediaCache(isar);
+      const otherFull = MediaItem(
+        id: 103,
+        title: 'Other',
+        overview: 'Other synopsis',
+        releaseDate: '2021-01-01',
+        mediaType: MediaType.tv,
+        status: 'Returning Series',
+        numberOfSeasons: 2,
+        numberOfEpisodes: 16,
+      );
+      await cache.cacheItems([otherFull, tFullTv]);
+
+      // One batch mixing a row cached nowhere, two partial rows over full
+      // ones (in another order than they were cached) and a movie sharing
+      // a TMDB id with one of the shows.
+      const newMovie = MediaItem(
+        id: 100,
+        title: 'Film',
+        overview: '',
+        releaseDate: '2019-01-01',
+      );
+      await cache.cacheItems([
+        newMovie,
+        const MediaItem(
+          id: 103,
+          title: 'Other',
+          overview: '',
+          releaseDate: '2021-01-01',
+          mediaType: MediaType.tv,
+          voteAverage: 7.0,
+        ),
+        tPartialRow,
+      ]);
+
+      for (final c in [cache, MediaCache(isar)]) {
+        final show = await c.getItem(100, MediaType.tv);
+        final other = await c.getItem(103, MediaType.tv);
+        final movie = await c.getItem(100, MediaType.movie);
+        expect(show!.numberOfEpisodes, 3);
+        expect(show.voteAverage, 8.5);
+        expect(other!.numberOfEpisodes, 16);
+        expect(other.overview, 'Other synopsis');
+        expect(other.voteAverage, 7.0);
+        expect(movie!.title, 'Film');
+        expect(movie.numberOfEpisodes, isNull);
+      }
       await isar.close(deleteFromDisk: true);
     });
 
