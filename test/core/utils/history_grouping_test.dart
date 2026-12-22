@@ -78,6 +78,47 @@ void main() {
       expect(formatted, contains('novembre'));
       expect(formatted, contains('2026'));
     });
+
+    // Correct in any time zone; in Europe/Paris (or any zone with DST on
+    // 2026-03-29, a 23 h day) this case discriminates the old 24 h-block code.
+    test('says Yesterday the day after spring DST', () {
+      final date = DateTime(2026, 3, 29, 21);
+      final now = DateTime(2026, 3, 30, 10);
+      expect(
+        formatHistoryDayTitle(
+          date,
+          now,
+          locale: 'fr',
+          todayLabel: "Aujourd'hui",
+          yesterdayLabel: 'Hier',
+        ),
+        'Hier',
+      );
+    });
+
+    test('Today right after midnight / Yesterday for 23:59 the day before', () {
+      final now = DateTime(2026, 6, 10, 0, 5);
+      expect(
+        formatHistoryDayTitle(
+          DateTime(2026, 6, 10, 0, 1),
+          now,
+          locale: 'fr',
+          todayLabel: "Aujourd'hui",
+          yesterdayLabel: 'Hier',
+        ),
+        "Aujourd'hui",
+      );
+      expect(
+        formatHistoryDayTitle(
+          DateTime(2026, 6, 9, 23, 59),
+          now,
+          locale: 'fr',
+          todayLabel: "Aujourd'hui",
+          yesterdayLabel: 'Hier',
+        ),
+        'Hier',
+      );
+    });
   });
 
   group('groupSeenItemsByDay', () {
