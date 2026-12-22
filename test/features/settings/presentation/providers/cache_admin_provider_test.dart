@@ -355,6 +355,52 @@ void main() {
       },
     );
 
+    test(
+      'should not share the details of a movie and a show with the same id',
+      () async {
+        final movie = SeenItem(
+          id: 7,
+          tmdbId: 9,
+          type: MediaType.movie,
+          title: 'Movie',
+          seenDate: DateTime.utc(2026),
+        );
+        final show = SeenItem(
+          id: 8,
+          tmdbId: 9,
+          type: MediaType.tv,
+          title: 'Show',
+          seenDate: DateTime.utc(2026, 1, 2),
+        );
+        when(
+          () => mockRepository.getSeenItems(),
+        ).thenAnswer((_) async => [movie, show]);
+        MediaDetails detailsWith(int runtime) => MediaDetails(
+          item: MediaItem(
+            id: 9,
+            title: 'T',
+            overview: '',
+            releaseDate: '2020-01-01',
+            runtime: runtime,
+          ),
+          cast: const [],
+        );
+        when(
+          () => mockRepository.getMediaDetails(9),
+        ).thenAnswer((_) async => detailsWith(120));
+        when(
+          () => mockRepository.getMediaDetails(9, type: MediaType.tv),
+        ).thenAnswer((_) async => detailsWith(42));
+
+        await provider.refetchMissingData();
+
+        final updated = verify(
+          () => mockRepository.updateSeenEntry(captureAny()),
+        ).captured.cast<SeenItem>();
+        expect({for (final i in updated) i.id: i.runtime}, {7: 120, 8: 42});
+      },
+    );
+
     test('should not touch items that already have a runtime', () async {
       final known = SeenItem(
         id: 6,

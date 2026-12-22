@@ -206,20 +206,20 @@ class CacheAdminProvider with ChangeNotifier implements CacheAdminActions {
       // One lookup per show/season and per show, not per seen entry: several
       // watched episodes of the same season share one season fetch, and the
       // show details (whole-series items and the episode fallback) one fetch
-      // per tmdbId. A failing future stays cached, so each following item of
+      // per (tmdbId, type): a movie and a show can share a TMDB id. A failing future stays cached, so each following item of
       // the same key rethrows it and is handled by its own catch below.
       final seasons = <(int, int), Future<Map<String, dynamic>>>{};
-      final showDetails = <int, Future<MediaDetails>>{};
+      final mediaDetails = <(int, MediaType), Future<MediaDetails>>{};
       Future<Map<String, dynamic>> seasonOf(int tmdbId, int seasonNumber) =>
           seasons.putIfAbsent((
             tmdbId,
             seasonNumber,
           ), () => repository.getSeasonDetails(tmdbId, seasonNumber));
       Future<MediaDetails> detailsOf(int tmdbId, MediaType type) =>
-          showDetails.putIfAbsent(
+          mediaDetails.putIfAbsent((
             tmdbId,
-            () => repository.getMediaDetails(tmdbId, type: type),
-          );
+            type,
+          ), () => repository.getMediaDetails(tmdbId, type: type));
 
       int processed = 0;
       for (final item in itemsToUpdate) {
