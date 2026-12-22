@@ -527,6 +527,42 @@ Future<void> pumpUntilSettled(
   }
 }
 
+/// Pumps until [future] completes, giving real time to Isar at each step;
+/// rethrows its error. For a chain of Isar writes with no frame or TMDB
+/// request in between, which [pumpUntilSettled] can mistake for idle.
+Future<void> pumpUntilDone(WidgetTester tester, Future<void> future) async {
+  var done = false;
+  Object? error;
+  StackTrace? stack;
+  unawaited(
+    future.then(
+      (_) => done = true,
+      onError: (Object e, StackTrace s) {
+        error = e;
+        stack = s;
+      },
+    ),
+  );
+  await pumpUntil(tester, () => done || error != null);
+  if (error != null) Error.throwWithStackTrace(error!, stack!);
+  expect(done, isTrue, reason: 'still running');
+}
+
+/// Pumps until [condition] holds, giving real time to Isar at each step:
+/// achievements follow the database through a watcher, on real time.
+Future<void> pumpUntil(
+  WidgetTester tester,
+  bool Function() condition, {
+  int steps = 300,
+}) async {
+  for (var i = 0; i < steps && !condition(); i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 /// The banner `MainPage` shows when an achievement unlocks.
 final Finder _achievementBanner = find.byWidgetPredicate((widget) {
   final key = widget.key;

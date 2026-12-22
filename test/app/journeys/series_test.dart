@@ -217,35 +217,6 @@ Future<void> _startRewatch(WidgetTester tester, TestApp app) async {
   expect(_search(tester).getSeriesRewatchStart(rewatchId), isNotNull);
 }
 
-/// Pumps until [future] completes, giving real time to Isar and TMDB at
-/// each step. A seen mark chains several writes without a frame in between,
-/// which [pumpUntilSettled] can mistake for idle (#620); [future] is what
-/// tells that the whole chain is over. Rethrows its error.
-Future<void> _settleMark(WidgetTester tester, Future<void> future) async {
-  var done = false;
-  Object? error;
-  StackTrace? stack;
-  unawaited(
-    future.then(
-      (_) => done = true,
-      onError: (Object e, StackTrace s) {
-        error = e;
-        stack = s;
-        done = true;
-      },
-    ),
-  );
-  for (var i = 0; i < 300 && !done; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 20)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-  if (done && error != null) Error.throwWithStackTrace(error!, stack!);
-  expect(done, isTrue, reason: 'the mark did not finish in time');
-  await pumpUntilSettled(tester);
-}
-
 void main() {
   registerSeriesJourney();
   registerRewatchCycle();
@@ -388,7 +359,7 @@ void registerRewatchCycle() {
         await _startRewatch(tester, app);
 
         for (var e = 1; e <= 3; e++) {
-          await _settleMark(
+          await pumpUntilDone(
             tester,
             _search(tester).markAsSeen(_rewatchEp(e, DateTime(2024, 6, 1 + e))),
           );
@@ -406,7 +377,7 @@ void registerRewatchCycle() {
         await _startRewatch(tester, app);
 
         for (var e = 1; e <= 3; e++) {
-          await _settleMark(
+          await pumpUntilDone(
             tester,
             _search(tester).markAsSeen(_rewatchEp(e, DateTime(2024, 6, 1 + e))),
           );
@@ -423,7 +394,7 @@ void registerRewatchCycle() {
       (tester, app) async {
         await _startRewatch(tester, app);
 
-        await _settleMark(
+        await pumpUntilDone(
           tester,
           _search(tester).markManyAsSeen([
             for (var e = 1; e <= 3; e++)
@@ -444,7 +415,7 @@ void registerRewatchCycle() {
       (tester, app) async {
         await _startRewatch(tester, app);
 
-        await _settleMark(
+        await pumpUntilDone(
           tester,
           _search(tester).markManyAsSeen([
             _rewatchEp(1, DateTime(2024, 6, 2)),
@@ -464,7 +435,7 @@ void registerRewatchCycle() {
       (tester, app) async {
         await _startRewatch(tester, app);
 
-        await _settleMark(
+        await pumpUntilDone(
           tester,
           _search(tester).markManyAsSeen([
             _rewatchEp(1, DateTime(2024, 6, 2)),
