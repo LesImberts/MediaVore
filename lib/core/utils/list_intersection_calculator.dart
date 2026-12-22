@@ -63,7 +63,8 @@ class ListIntersectionCalculator {
   ///
   /// - [commonEntries]: items present in ALL N lists.
   /// - [almostEntries]: items present in N-1 lists (present only when N >= 3).
-  /// - [participantInitials]: participant initials for each item.
+  /// - [participantInitials]: initials of the participants who hold each item,
+  ///   one entry per participant, in participant order; duplicates possible.
   static MultiIntersectionResult multiIntersect({
     required List<
       ({String name, String initials, List<SharedMediaEntry> entries})
@@ -129,7 +130,9 @@ class ListIntersectionCalculator {
   ///
   /// - [commonWorkIds]: work ids present in ALL N lists.
   /// - [almostWorkIds]: work ids present in N-1 lists (N >= 3 only).
-  /// - [participantInitials]: initial(s) per work id, keyed by the work id.
+  /// - [participantInitials]: initials of the participants who hold each work,
+  ///   one entry per participant, in participant order; duplicates possible.
+  ///   Keyed by the work id.
   static BookMultiIntersectionResult multiIntersectBooks({
     required List<({String name, String initials, List<String> bookWorkIds})>
     lists,
