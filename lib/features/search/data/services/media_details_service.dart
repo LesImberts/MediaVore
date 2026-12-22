@@ -332,8 +332,9 @@ class MediaDetailsService {
   }
 
   /// Fills a missing [runtime] / [genres] from TMDB details (episode runtime
-  /// for TV episodes, movie runtime for movies). Lookup failures are ignored and
-  /// the given values are returned unchanged.
+  /// for TV episodes, movie runtime for movies). A known [runtime] is never
+  /// changed: only a null one is filled, and the season is not looked up then.
+  /// Lookup failures are ignored and the given values are returned unchanged.
   ///
   /// [fetchDetails] / [fetchSeason] replace the default lookups (e.g. to share
   /// one lookup per show/season across an import); a `null` result counts as
@@ -357,17 +358,19 @@ class MediaDetailsService {
           : await getMediaDetails(tmdbId, type: type);
       if (details == null) return (runtime: runtime, genres: genres);
       genres ??= details.item.genres;
-      if (type == MediaType.movie) {
-        runtime = details.item.runtime;
-      } else if (seasonNumber != null && episodeNumber != null) {
-        final seasonDetails = fetchSeason != null
-            ? await fetchSeason(tmdbId, seasonNumber)
-            : await getSeasonDetails(tmdbId, seasonNumber);
-        final episode = jsonObjectList(
-          seasonDetails?['episodes'],
-        ).where((e) => e['episode_number'] == episodeNumber).firstOrNull;
-        if (episode != null) {
-          runtime = episode['runtime'] as int?;
+      if (runtime == null) {
+        if (type == MediaType.movie) {
+          runtime = details.item.runtime;
+        } else if (seasonNumber != null && episodeNumber != null) {
+          final seasonDetails = fetchSeason != null
+              ? await fetchSeason(tmdbId, seasonNumber)
+              : await getSeasonDetails(tmdbId, seasonNumber);
+          final episode = jsonObjectList(
+            seasonDetails?['episodes'],
+          ).where((e) => e['episode_number'] == episodeNumber).firstOrNull;
+          if (episode != null) {
+            runtime = episode['runtime'] as int?;
+          }
         }
       }
     } catch (e) {
