@@ -149,7 +149,9 @@ void main() {
           likes: [LikedItem(tmdbId: 2, type: 'movie', title: 'Old like')],
         ).toZipBytes();
 
-        await repo.importAllData(zip, mode: ImportMode.append);
+        // Append is the default mode; the existing like at (2, movie) must
+        // not make the import fail on the unique index.
+        await repo.importAllData(zip);
 
         // The like is kept once, and the rest of the backup is imported.
         final likes = await local.getLikedItems();
@@ -159,32 +161,29 @@ void main() {
       },
     );
 
-    test(
-      'should append a backup holding an existing notified item without '
-      'violating the unique index',
-      () async {
-        await local.toggleNotification(
-          tmdbId: 3,
-          type: 'tv',
-          title: 'Old notified',
-        );
-        final zip = ExportEnvelope(
-          version: 1,
-          exportedAt: DateTime.utc(2025),
-          seen: [_seen(10, 'New seen')],
-          notifications: [
-            NotifiedItemModel(tmdbId: 3, type: 'tv', title: 'Old notified'),
-          ],
-        ).toZipBytes();
+    test('should append a backup holding an existing notified item without '
+        'violating the unique index', () async {
+      await local.toggleNotification(
+        tmdbId: 3,
+        type: 'tv',
+        title: 'Old notified',
+      );
+      final zip = ExportEnvelope(
+        version: 1,
+        exportedAt: DateTime.utc(2025),
+        seen: [_seen(10, 'New seen')],
+        notifications: [
+          NotifiedItemModel(tmdbId: 3, type: 'tv', title: 'Old notified'),
+        ],
+      ).toZipBytes();
 
-        await repo.importAllData(zip, mode: ImportMode.append);
+      await repo.importAllData(zip);
 
-        final notifications = await local.getNotifiedItems();
-        expect(notifications.map((n) => n.tmdbId), [3]);
-        final seen = await local.getAllSeenItems();
-        expect(seen.map((s) => s.tmdbId), [10]);
-      },
-    );
+      final notifications = await local.getNotifiedItems();
+      expect(notifications.map((n) => n.tmdbId), [3]);
+      final seen = await local.getAllSeenItems();
+      expect(seen.map((s) => s.tmdbId), [10]);
+    });
 
     test(
       'should write a like only once when the backup holds it twice',
@@ -198,7 +197,7 @@ void main() {
           ],
         ).toZipBytes();
 
-        await repo.importAllData(zip, mode: ImportMode.append);
+        await repo.importAllData(zip);
 
         final likes = await local.getLikedItems();
         expect(likes.map((l) => l.tmdbId), [20]);

@@ -794,6 +794,7 @@ class MediaListLocalDataSource {
     _isar.likedItems,
     items,
     mode: mode,
+    uniqueKey: true,
     onProgress: onProgress,
     writeStatus: 'Importing likes...',
     mergeStatus: (i) => 'Processing like $i',
@@ -822,6 +823,7 @@ class MediaListLocalDataSource {
     _isar.notifiedItemModels,
     items,
     mode: mode,
+    uniqueKey: true,
     onProgress: onProgress,
     writeStatus: 'Importing notifications...',
     mergeStatus: (i) => 'Processing notification $i',
@@ -902,7 +904,10 @@ class MediaListLocalDataSource {
   /// a write transaction.
   ///
   /// - [ImportMode.replace] clears the collection, then writes every item.
-  /// - [ImportMode.append] writes every item.
+  /// - [ImportMode.append] writes every item. With [uniqueKey] (the collection
+  ///   has a unique index on the key that [exists] checks) it writes only
+  ///   items for which [exists] is `false`, keeping the existing rows
+  ///   unchanged — consistent with books in append mode.
   /// - [ImportMode.merge] writes only items for which [exists] is `false`.
   ///   Items are checked one by one in the transaction, so duplicates within
   ///   [items] are also written once.
@@ -913,6 +918,7 @@ class MediaListLocalDataSource {
     List<T> items, {
     required ImportMode mode,
     required Future<bool> Function(T item) exists,
+    bool uniqueKey = false,
     void Function(double progress, String status)? onProgress,
     String writeStatus = 'Importing...',
     String Function(int index)? mergeStatus,
@@ -922,7 +928,8 @@ class MediaListLocalDataSource {
     if (mode == ImportMode.replace) {
       await collection.clear();
     }
-    if (mode == ImportMode.replace || mode == ImportMode.append) {
+    if (mode == ImportMode.replace ||
+        (mode == ImportMode.append && !uniqueKey)) {
       for (int i = 0; i < total; i++) {
         onProgress?.call(i / total, writeStatus);
       }
@@ -961,6 +968,7 @@ class MediaListLocalDataSource {
           _isar.manualMediaModels,
           manualMedia,
           mode: mode,
+          uniqueKey: true,
           writeStatus: 'Importing manual media...',
           exists: (m) => _isar.manualMediaModels
               .where()

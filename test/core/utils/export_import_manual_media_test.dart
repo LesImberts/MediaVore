@@ -549,33 +549,32 @@ void main() {
       },
     );
 
-    test(
-      'should not duplicate a manual media item already present when '
-      're-importing its own backup in append mode (#616)',
-      () async {
-        final created = await manualDs.createManualMedia(
-          kind: ManualMediaKind.movie,
+    test('should not duplicate a manual media item already present when '
+        're-importing its own backup in append mode (#616)', () async {
+      final created = await manualDs.createManualMedia(
+        kind: ManualMediaKind.movie,
+        title: 'Mine',
+      );
+      await localDs.markAsSeen(
+        SeenItemModel(
+          tmdbId: created.localId,
+          type: 'movie',
           title: 'Mine',
-        );
-        await localDs.markAsSeen(
-          SeenItemModel(
-            tmdbId: created.localId,
-            type: 'movie',
-            title: 'Mine',
-            seenDate: DateTime.utc(2026, 11, 29),
-          ),
-        );
-        final bytes = await service.exportAllData();
+          seenDate: DateTime.utc(2026, 11, 29),
+        ),
+      );
+      final bytes = await service.exportAllData();
 
-        await service.importAllData(bytes, mode: ImportMode.append);
+      // Append is the default mode; the already-present manual row (same
+      // localId, same createdAt) must not be written twice.
+      await service.importAllData(bytes);
 
-        // The already-present row (same localId, same createdAt) is not
-        // written again: no duplicate, and its seen reference is appended.
-        final all = await manualDs.getAll();
-        expect(all.map((m) => m.localId), [created.localId]);
-        final seen = await localDs.getAllSeenItems();
-        expect(seen.map((s) => s.tmdbId), everyElement(created.localId));
-      },
-    );
+      // The already-present row (same localId, same createdAt) is not
+      // written again: no duplicate, and its seen reference is appended.
+      final all = await manualDs.getAll();
+      expect(all.map((m) => m.localId), [created.localId]);
+      final seen = await localDs.getAllSeenItems();
+      expect(seen.map((s) => s.tmdbId), everyElement(created.localId));
+    });
   });
 }
