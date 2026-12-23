@@ -139,6 +139,12 @@ class SwiperProvider extends ChangeNotifier {
   /// and the seen status use.
   static String _key(int id, MediaType type) => '$id:${type.name}';
 
+  /// Parses a stored media type name back to a [MediaType], falling back to
+  /// movie for unknown values. Only movies and series are swiped and legacy
+  /// rows carry no type, so movie is the safe default.
+  static MediaType _typeFromName(String? name) =>
+      MediaType.values.asNameMap()[name] ?? MediaType.movie;
+
   SearchFilters _filters = const SearchFilters();
   int _loadGeneration = 0;
   Future<void>? _pastDecisionsLoad;
@@ -243,7 +249,9 @@ class SwiperProvider extends ChangeNotifier {
         final key = _decisionBookKey(d);
         if (key != null) _decidedBookKeys.add(key);
       } else {
-        _decidedKeys.add(_key(d.tmdbId, MediaType.values.byName(d.mediaType)));
+        // Use the stored type as-is: parsing it could throw on a value the
+        // deck never wrote, and an unknown type must not hide a title.
+        _decidedKeys.add('${d.tmdbId}:${d.mediaType}');
       }
       if (d.collectionId != null) {
         _seenSagaCollectionIds.add(d.collectionId!);
@@ -692,7 +700,7 @@ class SwiperProvider extends ChangeNotifier {
           );
         }
 
-        final undoneType = MediaType.values.byName(undone.mediaType);
+        final undoneType = _typeFromName(undone.mediaType);
 
         if (undone.decision == 'added') {
           _sessionAddedCount = max(0, _sessionAddedCount - 1);
@@ -742,7 +750,7 @@ class SwiperProvider extends ChangeNotifier {
           }
           for (final seenKey in lastEntry.markedSeenKeys) {
             final id = int.parse(seenKey.split(':').first);
-            final type = MediaType.values.byName(seenKey.split(':').last);
+            final type = _typeFromName(seenKey.split(':').last);
             if (searchProvider != null) {
               await searchProvider!.removeFromSeen(id, type);
             } else {
@@ -925,13 +933,17 @@ class SwiperProvider extends ChangeNotifier {
 
   /// Fetches the next discover page of [type]. Returns `null` when the deck
   /// reached [_maxPages]; an empty page ends that type's deck.
+  ///
+  /// The page counter only advances once the request succeeded: a page whose
+  /// discover call fails is proposed again on the next load, instead of being
+  /// silently skipped.
   Future<List<MediaItem>?> _fetchMediaPage(
     MediaType type,
     SearchFilters activeFilters,
   ) async {
-    final page = type == MediaType.tv ? _currentTvPage++ : _currentMoviePage++;
+    final page = type == MediaType.tv ? _currentTvPage : _currentMoviePage;
     if (page > _maxPages) return null;
-    return activeFilters.isEmpty
+    final items = activeFilters.isEmpty
         ? await repository.discoverMedia(type: type, page: page)
         : await repository.discoverMedia(
             type: type,
@@ -939,6 +951,12 @@ class SwiperProvider extends ChangeNotifier {
             filters: activeFilters,
             genresMatchAny: true,
           );
+    if (type == MediaType.tv) {
+      _currentTvPage++;
+    } else {
+      _currentMoviePage++;
+    }
+    return items;
   }
 
   /// Takes the next book candidate: a fetched suggestion not in the library
