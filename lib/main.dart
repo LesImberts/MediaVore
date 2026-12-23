@@ -143,9 +143,6 @@ class _BootstrapperAppState extends State<BootstrapperApp> {
     _isLoading = true;
     if (_error != null) setState(() => _error = null);
     try {
-      // Yield slightly time for the UI thread to push the frame
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-
       await widget.initializer();
 
       if (mounted) setState(() => _isInit = true);
