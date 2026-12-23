@@ -206,8 +206,9 @@ class CacheAdminProvider with ChangeNotifier implements CacheAdminActions {
       // One lookup per show/season and per show, not per seen entry: several
       // watched episodes of the same season share one season fetch, and the
       // show details (whole-series items and the episode fallback) one fetch
-      // per (tmdbId, type): a movie and a show can share a TMDB id. A failing future stays cached, so each following item of
-      // the same key rethrows it and is handled by its own catch below.
+      // per (tmdbId, type), since a movie and a show can share a TMDB id. A
+      // failing future stays cached: each following item of the same key
+      // rethrows it and is handled by its own catch below.
       final seasons = <(int, int), Future<Map<String, dynamic>>>{};
       final mediaDetails = <(int, MediaType), Future<MediaDetails>>{};
       Future<Map<String, dynamic>> seasonOf(int tmdbId, int seasonNumber) =>
@@ -232,12 +233,20 @@ class CacheAdminProvider with ChangeNotifier implements CacheAdminActions {
           if (item.type == MediaType.tv &&
               item.seasonNumber != null &&
               item.episodeNumber != null) {
-            final season = await seasonOf(item.tmdbId, item.seasonNumber!);
-            final episode = jsonObjectList(season['episodes'])
-                .where((e) => e['episode_number'] == item.episodeNumber)
-                .firstOrNull;
-            if (episode != null) {
-              runtime = episode['runtime'] as int?;
+            try {
+              final season = await seasonOf(item.tmdbId, item.seasonNumber!);
+              final episode = jsonObjectList(season['episodes'])
+                  .where((e) => e['episode_number'] == item.episodeNumber)
+                  .firstOrNull;
+              if (episode != null) {
+                runtime = episode['runtime'] as int?;
+              }
+            } catch (e) {
+              // The show runtime below stays a better estimate than nothing.
+              debugPrint(
+                '[CacheAdminProvider] season lookup for ${item.title} '
+                'failed: $e',
+              );
             }
             if (runtime == null || runtime <= 0) {
               final details = await detailsOf(item.tmdbId, item.type);

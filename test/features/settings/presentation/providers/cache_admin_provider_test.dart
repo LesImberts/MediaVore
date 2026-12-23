@@ -277,6 +277,52 @@ void main() {
       },
     );
 
+    test(
+      'should fall back to the show runtime when the season lookup fails',
+      () async {
+        final episode = SeenItem(
+          id: 4,
+          tmdbId: 2,
+          type: MediaType.tv,
+          title: 'Show S1E3',
+          seenDate: DateTime.utc(2026, 1, 4),
+          seasonNumber: 1,
+          episodeNumber: 3,
+        );
+        when(
+          () => mockRepository.getSeenItems(),
+        ).thenAnswer((_) async => [episode]);
+        when(
+          () => mockRepository.getSeasonDetails(2, 1),
+        ).thenThrow(Exception('season offline'));
+        when(
+          () => mockRepository.getMediaDetails(2, type: MediaType.tv),
+        ).thenAnswer(
+          (_) async => MediaDetails(
+            item: const MediaItem(
+              id: 2,
+              title: 'Show',
+              overview: '',
+              releaseDate: '2020-01-01',
+              mediaType: MediaType.tv,
+              runtime: 60,
+            ),
+            cast: const [],
+          ),
+        );
+
+        await provider.refetchMissingData();
+
+        expect(provider.lastOperationResult, StorageOperationResult.success);
+        final updated =
+            verify(
+                  () => mockRepository.updateSeenEntry(captureAny()),
+                ).captured.single
+                as SeenItem;
+        expect(updated.runtime, 60);
+      },
+    );
+
     test('should refetch a movie runtime from the movie details', () async {
       final movie = SeenItem(
         id: 3,
