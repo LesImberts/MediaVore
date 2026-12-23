@@ -179,8 +179,15 @@ void registerSeriesJourney() {
       'next release and keep a series taken out of In progress out',
       (tester, app) async {
         // 0. The seeded viewing already puts the started series in progress.
+        // The reading is loaded from real Isar I/O after boot, and the
+        // deferred startup (#610) lets boot settle before it lands.
+        final resume = find.byKey(const ValueKey('home_resume_$startedId'));
+        for (var i = 0; resume.evaluate().isEmpty; i++) {
+          if (i == 20) fail('Seeded in-progress series never appeared');
+          await pumpUntilSettled(tester);
+        }
         expect(_inProgress(tester, startedId)?.next.episodeNumber, 2);
-        expect(find.byKey(const ValueKey('home_resume_$startedId')), findsOne);
+        expect(resume, findsOne);
 
         // 1. One episode: the series enters In progress with S1E2 next.
         await openDetail(tester, endedId, type: MediaType.tv);
@@ -280,6 +287,11 @@ void registerSeriesJourney() {
         expect(find.byKey(const Key('in_progress_opt_outs')), findsOne);
 
         await restartTestApp(tester);
+        // The opt-out is read from real Isar I/O after the relaunch.
+        for (var i = 0; _search(tester).quickAddOptOuts.isEmpty; i++) {
+          if (i == 20) fail('Quick Add opt-out never reloaded');
+          await pumpUntilSettled(tester);
+        }
         expect(_inProgress(tester, startedId), isNull);
         expect(
           find.byKey(const ValueKey('home_resume_$startedId')),
