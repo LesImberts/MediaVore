@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:mediavore/core/cache/media_cache.dart';
 import 'package:mediavore/core/domain/entities/cast_member.dart';
@@ -174,12 +176,15 @@ class NotificationRefreshService {
     try {
       const type = MediaType.tv;
 
-      // 1. Fetch TV details
+      // 1. Fetch TV details, all in parallel; every future is awaited by the
+      // record wait below, so none is left with an unhandled error.
       final itemFuture = remoteDataSource.getMediaItem(tmdbId, type: type);
-      final creditsFuture = remoteDataSource.getMediaCredits(
-        tmdbId,
-        type: type,
-      );
+      final creditsFuture = remoteDataSource
+          .getMediaCredits(tmdbId, type: type)
+          .catchError((Object e) {
+            debugPrint('[Repo] refreshReturningSeries credits failed: $e');
+            return <String, dynamic>{'cast': <dynamic>[], 'crew': <dynamic>[]};
+          });
       final similarFuture = remoteDataSource.getSimilarMedia(tmdbId, type);
       final recommendationsFuture = remoteDataSource.getRecommendedMedia(
         tmdbId,
@@ -191,14 +196,21 @@ class NotificationRefreshService {
       );
       final videosFuture = remoteDataSource.getVideos(tmdbId, type);
 
-      final item = await itemFuture;
-
-      Map<String, dynamic> credits = {'cast': <dynamic>[], 'crew': <dynamic>[]};
-      try {
-        credits = await creditsFuture;
-      } catch (e) {
-        debugPrint('[Repo] refreshReturningSeries credits failed: $e');
-      }
+      final (
+        item,
+        credits,
+        similar,
+        recommendations,
+        watchProviders,
+        videos,
+      ) = await (
+        itemFuture,
+        creditsFuture,
+        similarFuture,
+        recommendationsFuture,
+        watchProvidersFuture,
+        videosFuture,
+      ).wait;
 
       final castResults = (credits['cast'] as List<dynamic>?) ?? const [];
       final crewResults = (credits['crew'] as List<dynamic>?) ?? const [];
@@ -211,11 +223,6 @@ class NotificationRefreshService {
       final CrewMember? director = directorJson == null
           ? null
           : CrewMember.fromJson(directorJson);
-
-      final similar = await similarFuture;
-      final recommendations = await recommendationsFuture;
-      final watchProviders = await watchProvidersFuture;
-      final videos = await videosFuture;
 
       final mediaDetails = MediaDetails(
         item: item,
@@ -250,6 +257,29 @@ class NotificationRefreshService {
         tmdbId,
         MediaType.tv.name,
         DateTime.now(),
+      );
+    } on ParallelWaitError<
+      (
+        MediaItem,
+        Map<String, dynamic>,
+        List<MediaItem>,
+        List<MediaItem>,
+        Map<String, dynamic>,
+        List<Map<String, dynamic>>,
+      ),
+      (Object?, Object?, Object?, Object?, Object?, Object?)
+    > catch (e) {
+      // Report the first underlying error, as when the futures were awaited
+      // one by one.
+      Error.throwWithStackTrace(
+        e.errors.$1 ??
+            e.errors.$2 ??
+            e.errors.$3 ??
+            e.errors.$4 ??
+            e.errors.$5 ??
+            e.errors.$6 ??
+            e,
+        e.stackTrace ?? StackTrace.current,
       );
     } catch (e) {
       debugPrint('Failed to refresh returning series $tmdbId: $e');

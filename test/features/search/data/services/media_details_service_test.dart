@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mediavore/core/domain/entities/actor_details.dart';
 import 'package:mediavore/core/domain/entities/manual_media.dart';
 import 'package:mediavore/core/domain/entities/media_details.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
@@ -661,6 +662,30 @@ void main() {
         () => remote.getMediaDetailsBundle(any(), type: any(named: 'type')),
       );
       verifyNever(() => cache.getSeason(any(), any()));
+    });
+  });
+
+  group('getActorDetails', () {
+    test('should return the cached value without an uncaught error when both '
+        'remote calls throw', () async {
+      const cached = ActorDetails(id: 42, name: 'Leo', items: [movie]);
+      when(() => cache.getActorDetails(42)).thenAnswer((_) async => cached);
+      when(
+        () => remote.getActorDetails(42),
+      ).thenAnswer((_) async => throw Exception('details boom'));
+      when(
+        () => remote.getPersonCredits(42),
+      ).thenAnswer((_) async => throw Exception('credits boom'));
+
+      final uncaught = <Object>[];
+      final result = await runZonedGuarded(
+        () => service.getActorDetails(42),
+        (Object error, StackTrace stackTrace) => uncaught.add(error),
+      );
+      await pumpEventQueue();
+
+      expect(result, same(cached));
+      expect(uncaught, isEmpty);
     });
   });
 }
