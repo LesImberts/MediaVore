@@ -415,6 +415,89 @@ void main() {
     expect(provider.candidates.map((c) => c.item.id), contains(503));
   });
 
+  test('a stale in-flight discover neither advances the new deck nor leaks '
+      'its titles after a filter change', () async {
+    MediaItem movie(int id) => MediaItem(
+      id: id,
+      title: 'Movie $id',
+      overview: '',
+      releaseDate: '2023-01-01',
+    );
+    final stalePage1 = Completer<List<MediaItem>>();
+    var moviePage1Calls = 0;
+    when(
+      () => repo.discoverMedia(
+        // The stub must not match tv discover calls: keep type explicit,
+        // even though MediaType.movie is the method's default.
+        // ignore: avoid_redundant_argument_values
+        type: MediaType.movie,
+        page: any(named: 'page'),
+      ),
+    ).thenAnswer((invocation) {
+      final page = invocation.namedArguments[#page] as int;
+      // The very first movie page-1 call (the "All" load) stays in flight
+      // until the test answers it with stale titles.
+      if (page == 1 && moviePage1Calls++ == 0) return stalePage1.future;
+      return Future.value(switch (page) {
+        1 => [movie(401), movie(402)],
+        2 => [movie(403), movie(404)],
+        3 => [movie(405), movie(406)],
+        _ => <MediaItem>[],
+      });
+    });
+    when(
+      () => repo.discoverMedia(
+        type: MediaType.tv,
+        page: any(named: 'page'),
+      ),
+    ).thenAnswer((_) async => <MediaItem>[]);
+    when(
+      () => repo.getMediaDetails(any(), type: any(named: 'type')),
+    ).thenAnswer(
+      (invocation) async => MediaDetails(
+        item: movie(invocation.positionalArguments.first as int),
+        cast: const [],
+      ),
+    );
+
+    // Open the swipe in "All": its first movie page is held in flight.
+    final initialLoad = provider.init();
+    await pumpEventQueue();
+
+    // Switch to "Films" while the old page still waits: the new deck fetches
+    // movie pages 1 and 2 for itself.
+    await provider.setFilter(MediaKind.movie);
+    expect(provider.candidates.map((c) => c.item.id), [401, 402, 403, 404]);
+
+    // The stale "All" page finally answers with unrelated titles.
+    stalePage1.complete([movie(901), movie(902)]);
+    await initialLoad;
+    await pumpEventQueue();
+
+    // Refilling the deck must request page 3 — the stale completion must not
+    // have advanced the counter — and must never serve the stale titles.
+    await provider.swipeLeft();
+    await provider.swipeLeft();
+    await pumpEventQueue();
+    expect(provider.candidates.map((c) => c.item.id), [403, 404, 405, 406]);
+    expect(provider.candidates.map((c) => c.item.id), isNot(contains(901)));
+    expect(provider.candidates.map((c) => c.item.id), isNot(contains(902)));
+
+    verify(
+      // Strict mocktail matching needs the exact named args.
+      // ignore: avoid_redundant_argument_values
+      () => repo.discoverMedia(type: MediaType.movie, page: 2),
+    ).called(1);
+    verify(
+      // ignore: avoid_redundant_argument_values
+      () => repo.discoverMedia(type: MediaType.movie, page: 3),
+    ).called(1);
+    verifyNever(
+      // ignore: avoid_redundant_argument_values
+      () => repo.discoverMedia(type: MediaType.movie, page: 4),
+    );
+  });
+
   group('with LibraryProvider', () {
     late LibraryProvider libraryProvider;
 
