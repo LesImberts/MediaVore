@@ -61,6 +61,60 @@ void main() {
     });
   });
 
+  group('CacheAdminProvider loading flags on error', () {
+    test(
+      'updateCacheSize should reset the loading flag when the repository throws',
+      () async {
+        when(
+          () => mockRepository.getCacheSize(),
+        ).thenThrow(Exception('size boom'));
+
+        await expectLater(provider.updateCacheSize(), throwsException);
+
+        expect(provider.isCacheLoading, isFalse);
+      },
+    );
+
+    test(
+      'updateSeenDbSize should reset the loading flag when the repository throws',
+      () async {
+        when(
+          () => mockRepository.getSeenDbSize(),
+        ).thenThrow(Exception('db boom'));
+
+        await expectLater(provider.updateSeenDbSize(), throwsException);
+
+        expect(provider.isDbSizeLoading, isFalse);
+      },
+    );
+
+    test(
+      'clearCache should reset the loading flag when the repository throws',
+      () async {
+        when(
+          () => mockRepository.clearCache(complete: any(named: 'complete')),
+        ).thenThrow(Exception('clear boom'));
+
+        await expectLater(provider.clearCache(complete: true), throwsException);
+
+        expect(provider.isCacheLoading, isFalse);
+      },
+    );
+
+    test(
+      'fillCache should reset the loading flag when the repository throws',
+      () async {
+        when(
+          () => mockRepository.fillCache(),
+        ).thenThrow(Exception('fill boom'));
+
+        await expectLater(provider.fillCache(), throwsException);
+
+        expect(provider.isCacheLoading, isFalse);
+      },
+    );
+  });
+
   group('CacheAdminProvider import results', () {
     void stubImport() {
       when(
