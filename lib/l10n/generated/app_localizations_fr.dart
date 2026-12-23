@@ -170,6 +170,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Une erreur est survenue lors du chargement des résultats.';
 
   @override
+  String get shareLinkNothingToImport =>
+      'Ce lien de partage ne contient aucun film ni série à importer.';
+
+  @override
   String get settingsTitle => 'Paramètres';
 
   @override

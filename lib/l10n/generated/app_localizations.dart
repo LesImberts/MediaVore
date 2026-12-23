@@ -368,6 +368,12 @@ abstract class AppLocalizations {
   /// **'Something went wrong while loading results.'**
   String get searchErrorUnknown;
 
+  /// Shown when a shared list link cannot be decoded or carries nothing to import (no movie or series).
+  ///
+  /// In en, this message translates to:
+  /// **'This share link contains no movie or series to import.'**
+  String get shareLinkNothingToImport;
+
   /// No description provided for @settingsTitle.
   ///
   /// In en, this message translates to:

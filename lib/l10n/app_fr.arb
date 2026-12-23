@@ -45,6 +45,10 @@
   "searchErrorOffline": "Vous êtes hors ligne. Vérifiez votre connexion et réessayez.",
   "searchErrorServer": "TMDB est indisponible pour le moment. Réessayez plus tard.",
   "searchErrorUnknown": "Une erreur est survenue lors du chargement des résultats.",
+  "shareLinkNothingToImport": "Ce lien de partage ne contient aucun film ni série à importer.",
+  "@shareLinkNothingToImport": {
+    "description": "Affiché quand un lien de liste partagée ne peut pas être décodé ou ne contient rien à importer (aucun film ni série)."
+  },
   "settingsTitle": "Paramètres",
   "settingsSectionAppearance": "Apparence",
   "settingsLanguage": "Langue",

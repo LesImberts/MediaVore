@@ -66,6 +66,10 @@
   "searchErrorOffline": "You're offline. Check your connection and try again.",
   "searchErrorServer": "TMDB is unavailable right now. Please try again later.",
   "searchErrorUnknown": "Something went wrong while loading results.",
+  "shareLinkNothingToImport": "This share link contains no movie or series to import.",
+  "@shareLinkNothingToImport": {
+    "description": "Shown when a shared list link cannot be decoded or carries nothing to import (no movie or series)."
+  },
   "settingsTitle": "Settings",
   "settingsSectionAppearance": "Appearance",
   "settingsLanguage": "Language",
