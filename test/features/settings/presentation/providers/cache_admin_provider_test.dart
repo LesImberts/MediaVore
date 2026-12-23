@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
@@ -62,6 +64,26 @@ void main() {
   });
 
   group('CacheAdminProvider loading flags on error', () {
+    test(
+      'should not leak an uncaught error when the constructor init fails',
+      () async {
+        when(
+          () => mockRepository.getCacheSize(),
+        ).thenAnswer((_) async => throw Exception('size boom'));
+
+        final uncaught = <Object>[];
+        late CacheAdminProvider failing;
+        await runZonedGuarded(() async {
+          failing = CacheAdminProvider(mockRepository);
+          await pumpEventQueue();
+        }, (e, _) => uncaught.add(e));
+
+        expect(uncaught, isEmpty);
+        expect(failing.isCacheLoading, isFalse);
+        failing.dispose();
+      },
+    );
+
     test(
       'updateCacheSize should reset the loading flag when the repository throws',
       () async {
