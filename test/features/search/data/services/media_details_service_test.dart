@@ -709,5 +709,37 @@ void main() {
         ),
       );
     });
+
+    test('should keep the stack trace when a remote call throws '
+        'synchronously', () async {
+      when(() => cache.getActorDetails(42)).thenAnswer((_) async => null);
+
+      // A synchronous throw (before any Future is returned) reaches the
+      // generic catch of getActorDetails: the rethrown error must carry the
+      // throw site's stack trace, not the one captured at the catch site.
+      Never throwingDetails() {
+        // ignore: only_throw_errors
+        throw const FormatException('details boom');
+      }
+
+      when(
+        () => remote.getActorDetails(42),
+      ).thenAnswer((_) => throwingDetails());
+      when(
+        () => remote.getPersonCredits(42),
+      ).thenAnswer((_) async => throw Exception('credits boom'));
+
+      try {
+        await service.getActorDetails(42);
+        fail('getActorDetails should have rethrown');
+      } catch (e, st) {
+        expect(e, isA<FormatException>());
+        expect(
+          st.toString(),
+          contains('throwingDetails'),
+          reason: 'the error must keep its original stack trace',
+        );
+      }
+    });
   });
 }

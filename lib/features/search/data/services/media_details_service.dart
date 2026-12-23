@@ -407,8 +407,8 @@ class MediaDetailsService {
       // first failed request's own error, not the ParallelWaitError wrapper.
       final first = (e.errors.$1 ?? e.errors.$2)!;
       return _cachedActorDetailsOrThrow(actorId, first.error, first.stackTrace);
-    } catch (e) {
-      return _cachedActorDetailsOrThrow(actorId, e, StackTrace.current);
+    } catch (e, st) {
+      return _cachedActorDetailsOrThrow(actorId, e, st);
     }
   }
 
