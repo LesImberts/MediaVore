@@ -19,9 +19,13 @@ class ManualPosterStore {
 
   /// Caches the documents directory so [resolve] can stay synchronous.
   /// Best-effort: without it, [resolve] returns relative paths unchanged.
-  static Future<void> init() async {
+  ///
+  /// [documentsPath] skips the platform query for callers (the bootstrap) that
+  /// already resolved it.
+  static Future<void> init({String? documentsPath}) async {
     try {
-      _docsDir = (await getApplicationDocumentsDirectory()).path;
+      _docsDir =
+          documentsPath ?? (await getApplicationDocumentsDirectory()).path;
     } catch (e) {
       debugPrint('ManualPosterStore: documents directory unavailable: $e');
     }

@@ -1,6 +1,7 @@
 import 'package:injectable/injectable.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mediavore/core/cache/cached_media.dart';
+import 'package:mediavore/core/di/startup_prefetch.dart';
 import 'package:mediavore/core/utils/startup_trace.dart';
 import 'package:mediavore/features/achievements/data/models/achievement_model.dart';
 import 'package:mediavore/features/books/data/models/book_model.dart';
@@ -16,34 +17,47 @@ import 'package:mediavore/features/media_details/data/models/swipe_decision_mode
 import 'package:mediavore/features/media_details/data/models/user_list.dart';
 import 'package:path_provider/path_provider.dart';
 
+/// The app documents directory path, traced for measurement. Shared by the
+/// [DatabaseModule.isar] fallback and the startup prefetch.
+Future<String> loadDocumentsDirectoryPath() async {
+  final directory = await StartupTrace.instance.span(
+    'documents_dir',
+    getApplicationDocumentsDirectory,
+  );
+  return directory.path;
+}
+
+/// Opens the Isar database in [directory] (the app documents path), traced
+/// for measurement. Shared by the [DatabaseModule.isar] fallback and the
+/// startup prefetch.
+Future<Isar> openAppIsar(String directory) => StartupTrace.instance.span(
+  'isar_open',
+  () => Isar.open([
+    UserListSchema,
+    MediaListItemSchema,
+    SeenItemModelSchema,
+    LikedItemSchema,
+    NotifiedItemModelSchema,
+    QuickAddItemModelSchema,
+    QuickAddOptOutModelSchema,
+    SwipeDecisionModelSchema,
+    CachedMediaSchema,
+    CachedActorProfileSchema,
+    CachedSeasonSchema,
+    AchievementModelSchema,
+    ManualMediaModelSchema,
+    BookModelSchema,
+    BookReadModelSchema,
+  ], directory: directory),
+);
+
 @module
 abstract class DatabaseModule {
   @preResolve
   @singleton
   Future<Isar> get isar async {
-    final dir = await StartupTrace.instance.span(
-      'documents_dir',
-      getApplicationDocumentsDirectory,
-    );
-    return StartupTrace.instance.span(
-      'isar_open',
-      () => Isar.open([
-        UserListSchema,
-        MediaListItemSchema,
-        SeenItemModelSchema,
-        LikedItemSchema,
-        NotifiedItemModelSchema,
-        QuickAddItemModelSchema,
-        QuickAddOptOutModelSchema,
-        SwipeDecisionModelSchema,
-        CachedMediaSchema,
-        CachedActorProfileSchema,
-        CachedSeasonSchema,
-        AchievementModelSchema,
-        ManualMediaModelSchema,
-        BookModelSchema,
-        BookReadModelSchema,
-      ], directory: dir.path),
-    );
+    final prefetch = StartupPrefetch.active;
+    if (prefetch != null) return prefetch.isar;
+    return openAppIsar(await loadDocumentsDirectoryPath());
   }
 }

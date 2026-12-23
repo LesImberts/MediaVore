@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:injectable/injectable.dart';
+import 'package:mediavore/core/di/startup_prefetch.dart';
 import 'package:mediavore/core/network/tmdb_dio.dart';
 import 'package:mediavore/core/network/wikidata_dio.dart';
 import 'package:mediavore/core/security/google_books_key_store.dart';
@@ -15,6 +16,30 @@ final GetIt locator = GetIt.instance;
 
 @InjectableInit(preferRelativeImports: true, asExtension: false)
 void configureDependencies() {}
+
+/// Loads [SharedPreferences], traced for measurement. Shared by the
+/// [RegisterModule] fallback and the startup prefetch.
+Future<SharedPreferences> loadSharedPreferences() =>
+    StartupTrace.instance.span('prefs', SharedPreferences.getInstance);
+
+/// Loads the TMDB credential store, traced for measurement. Shared by the
+/// [RegisterModule] fallback and the startup prefetch.
+Future<TmdbCredentialStore> loadTmdbCredentialStore(
+  FlutterSecureStorage secureStorage,
+  SharedPreferences prefs,
+) => StartupTrace.instance.span(
+  'tmdb_store',
+  () => TmdbCredentialStore.load(secureStorage: secureStorage, prefs: prefs),
+);
+
+/// Loads the Google Books key store, traced for measurement. Shared by the
+/// [RegisterModule] fallback and the startup prefetch.
+Future<GoogleBooksKeyStore> loadGoogleBooksKeyStore(
+  FlutterSecureStorage secureStorage,
+) => StartupTrace.instance.span(
+  'books_store',
+  () => GoogleBooksKeyStore.load(secureStorage: secureStorage),
+);
 
 @module
 abstract class RegisterModule {
@@ -34,7 +59,7 @@ abstract class RegisterModule {
 
   @preResolve
   Future<SharedPreferences> get sharedPreferences =>
-      StartupTrace.instance.span('prefs', SharedPreferences.getInstance);
+      StartupPrefetch.active?.prefs ?? loadSharedPreferences();
 
   @singleton
   FlutterSecureStorage get secureStorage => const FlutterSecureStorage();
@@ -44,17 +69,13 @@ abstract class RegisterModule {
   Future<TmdbCredentialStore> tmdbCredentialStore(
     FlutterSecureStorage secureStorage,
     SharedPreferences prefs,
-  ) => StartupTrace.instance.span(
-    'tmdb_store',
-    () => TmdbCredentialStore.load(secureStorage: secureStorage, prefs: prefs),
-  );
+  ) =>
+      StartupPrefetch.active?.tmdb ??
+      loadTmdbCredentialStore(secureStorage, prefs);
 
   @preResolve
   @singleton
   Future<GoogleBooksKeyStore> googleBooksKeyStore(
     FlutterSecureStorage secureStorage,
-  ) => StartupTrace.instance.span(
-    'books_store',
-    () => GoogleBooksKeyStore.load(secureStorage: secureStorage),
-  );
+  ) => StartupPrefetch.active?.books ?? loadGoogleBooksKeyStore(secureStorage);
 }

@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart';
 import 'package:isar_community/isar.dart';
+import 'package:mediavore/core/database/app_database.dart';
 import 'package:mediavore/core/di/injection.config.dart';
 import 'package:mediavore/core/di/injection.dart';
+import 'package:mediavore/core/di/startup_prefetch.dart';
 import 'package:mediavore/core/l10n/app_language.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/l10n/locale_service.dart';
@@ -82,29 +84,60 @@ Future<void> _bootstrapServices(
   }
   await locator.reset();
 
-  await StartupTrace.instance.span('di_init', () => init(locator));
-  await StartupTrace.instance.span(
-    'manual_poster_store',
-    ManualPosterStore.init,
+  // Open prefs, the documents dir, Isar and the secure stores in parallel;
+  // DI then awaits the same futures in its own order, so none of them stacks
+  // on the critical path.
+  final prefetch = StartupPrefetch.start(
+    loadPrefs: loadSharedPreferences,
+    loadDocumentsDir: loadDocumentsDirectoryPath,
+    loadIsar: openAppIsar,
+    loadTmdb: loadTmdbCredentialStore,
+    loadBooks: loadGoogleBooksKeyStore,
   );
-  if (tmdbHttpClientAdapter != null) {
-    locator<Dio>().httpClientAdapter = tmdbHttpClientAdapter;
-  }
+  StartupPrefetch.active = prefetch;
+  try {
+    await StartupTrace.instance.span('di_init', () => init(locator));
 
-  // Background sync is best-effort: a failure here must not block startup.
-  final isMobile =
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS);
-  if (isMobile) {
-    try {
-      await StartupTrace.instance.span('workmanager', () async {
-        await BackgroundTaskService.initialize();
-        await BackgroundTaskService.registerDailySync();
-      });
-    } catch (e, stackTrace) {
-      debugPrint('Failed to init workmanager: $e');
-      debugPrint(stackTrace.toString());
+    // The documents dir was already fetched by the prefetch (Isar depends on
+    // it): reuse it instead of querying the platform again.
+    final documentsPath = await prefetch.documentsDir.then<String?>(
+      (path) => path,
+      onError: (_) => null,
+    );
+    await StartupTrace.instance.span(
+      'manual_poster_store',
+      () => ManualPosterStore.init(documentsPath: documentsPath),
+    );
+    if (tmdbHttpClientAdapter != null) {
+      locator<Dio>().httpClientAdapter = tmdbHttpClientAdapter;
+    }
+
+    // Background sync is best-effort: a failure here must not block startup.
+    final isMobile =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
+    if (isMobile) {
+      try {
+        await StartupTrace.instance.span('workmanager', () async {
+          await BackgroundTaskService.initialize();
+          await BackgroundTaskService.registerDailySync();
+        });
+      } catch (e, stackTrace) {
+        debugPrint('Failed to init workmanager: $e');
+        debugPrint(stackTrace.toString());
+      }
+    }
+  } finally {
+    StartupPrefetch.active = null;
+    if (!locator.isRegistered<Isar>()) {
+      // `init` failed before DI could take ownership of the prefetched Isar:
+      // nobody holds it, so close it and let a retry open it again.
+      final isar = await prefetch.isar.then<Isar?>(
+        (open) => open,
+        onError: (_) => null,
+      );
+      if (isar != null && isar.isOpen) await isar.close();
     }
   }
 }
