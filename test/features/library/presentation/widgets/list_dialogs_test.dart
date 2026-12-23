@@ -318,7 +318,7 @@ void main() {
 
       expect(
         find.text(
-          'A list holds films and series. Books go to To read, Reading and '
+          'A list holds movies and series. Books go to To read, Reading and '
           'Read.',
         ),
         findsOneWidget,

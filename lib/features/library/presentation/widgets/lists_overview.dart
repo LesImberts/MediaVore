@@ -26,7 +26,7 @@ String listDisplayName(AppLocalizations l10n, String name) =>
 /// series split, count), then "New list" and "Import".
 ///
 /// [type] restricts the counts and the mini posters to one media type. When
-/// [books] is shown too, a "Films and series" header separates the custom
+/// [books] is shown too, a "Movies and series" header separates the custom
 /// lists from the fixed book lists.
 class ListsOverview extends StatefulWidget {
   const ListsOverview({

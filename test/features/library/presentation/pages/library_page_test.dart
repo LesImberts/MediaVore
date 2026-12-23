@@ -663,12 +663,12 @@ void main() {
         find.byKey(const Key('library_media_lists_header')),
         findsOneWidget,
       );
-      expect(find.text('Films and series'), findsOneWidget);
+      expect(find.text('Movies and series'), findsOneWidget);
       expect(find.byKey(const Key('library_book_lists_help')), findsOneWidget);
       expect(
         find.text(
           'Books are sorted automatically by status. Change the status from '
-          "the book's page. Custom lists only hold films and series.",
+          "the book's page. Custom lists only hold movies and series.",
         ),
         findsOneWidget,
       );

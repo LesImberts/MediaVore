@@ -619,7 +619,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get listsNewListMediaOnly =>
-      'A list holds films and series. Books go to To read, Reading and Read.';
+      'A list holds movies and series. Books go to To read, Reading and Read.';
 
   @override
   String get listsNameHint => 'List name';
@@ -1427,7 +1427,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get librarySectionLists => 'Lists';
 
   @override
-  String get libraryMediaListsTitle => 'Films and series';
+  String get libraryMediaListsTitle => 'Movies and series';
 
   @override
   String get homeTitle => 'Tonight';
@@ -3639,7 +3639,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryBookListsHelp =>
-      'Books are sorted automatically by status. Change the status from the book\'s page. Custom lists only hold films and series.';
+      'Books are sorted automatically by status. Change the status from the book\'s page. Custom lists only hold movies and series.';
 
   @override
   String get historyBookFinished => 'Book finished';

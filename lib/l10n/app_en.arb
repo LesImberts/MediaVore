@@ -298,9 +298,9 @@
   "listsEmpty": "No items in this list.",
   "listsCreateNew": "Create New List",
   "listsNewList": "New List",
-  "listsNewListMediaOnly": "A list holds films and series. Books go to To read, Reading and Read.",
+  "listsNewListMediaOnly": "A list holds movies and series. Books go to To read, Reading and Read.",
   "@listsNewListMediaOnly": {
-    "description": "Message of the create-list dialog: custom lists only accept films and series, books are sorted by status in the fixed lists"
+    "description": "Message of the create-list dialog: custom lists only accept movies and series, books are sorted by status in the fixed lists"
   },
   "listsNameHint": "List name",
   "commonCreate": "Create",
@@ -890,7 +890,7 @@
   "navTogether": "Together",
   "navMe": "Me",
   "librarySectionLists": "Lists",
-  "libraryMediaListsTitle": "Films and series",
+  "libraryMediaListsTitle": "Movies and series",
   "@libraryMediaListsTitle": {
     "description": "Title of the custom lists block on the Library › Lists page, distinguishing it from the fixed book lists"
   },
@@ -2686,9 +2686,9 @@
       }
     }
   },
-  "libraryBookListsHelp": "Books are sorted automatically by status. Change the status from the book's page. Custom lists only hold films and series.",
+  "libraryBookListsHelp": "Books are sorted automatically by status. Change the status from the book's page. Custom lists only hold movies and series.",
   "@libraryBookListsHelp": {
-    "description": "Help text of the book lists block: books are sorted by status in the fixed lists, custom lists only hold films and series"
+    "description": "Help text of the book lists block: books are sorted by status in the fixed lists, custom lists only hold movies and series"
   },
   "historyBookFinished": "Book finished",
   "historyTimesRead": "{count, plural, =1{Read once} other{Read {count} times}}",
