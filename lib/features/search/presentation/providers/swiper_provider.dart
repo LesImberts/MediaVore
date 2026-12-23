@@ -821,7 +821,7 @@ class SwiperProvider extends ChangeNotifier {
           }
         }
 
-        final item = await _takeNextMedia(activeFilters);
+        final item = await _takeNextMedia(activeFilters, generation);
         if (generation != _loadGeneration) return;
         if (item == null) {
           // Media is exhausted: keep filling the deck with books, if any.
@@ -896,12 +896,21 @@ class SwiperProvider extends ChangeNotifier {
   /// Takes the next movie or series to examine, fetching the discover pages
   /// of the active kind(s) as needed. In "All", the returned item alternates
   /// between a movie and a series. Returns `null` once every media page is
-  /// exhausted.
-  Future<MediaItem?> _takeNextMedia(SearchFilters activeFilters) async {
+  /// exhausted, or when [generation] is no longer the active load generation:
+  /// a stale response must not feed a deck it no longer belongs to.
+  Future<MediaItem?> _takeNextMedia(
+    SearchFilters activeFilters,
+    int generation,
+  ) async {
     if (_filter != MediaKind.series &&
         _pendingMovies.isEmpty &&
         _hasMoreMovies) {
-      final pageItems = await _fetchMediaPage(MediaType.movie, activeFilters);
+      final pageItems = await _fetchMediaPage(
+        MediaType.movie,
+        activeFilters,
+        generation,
+      );
+      if (generation != _loadGeneration) return null;
       if (pageItems == null || pageItems.isEmpty) {
         _hasMoreMovies = false;
       } else {
@@ -909,13 +918,19 @@ class SwiperProvider extends ChangeNotifier {
       }
     }
     if (_filter != MediaKind.movie && _pendingTv.isEmpty && _hasMoreTv) {
-      final pageItems = await _fetchMediaPage(MediaType.tv, activeFilters);
+      final pageItems = await _fetchMediaPage(
+        MediaType.tv,
+        activeFilters,
+        generation,
+      );
+      if (generation != _loadGeneration) return null;
       if (pageItems == null || pageItems.isEmpty) {
         _hasMoreTv = false;
       } else {
         _pendingTv.addAll(pageItems);
       }
     }
+    if (generation != _loadGeneration) return null;
 
     // Alternate the queues in "All" so the deck mixes both kinds.
     _nextFromTv = !_nextFromTv;
@@ -932,14 +947,18 @@ class SwiperProvider extends ChangeNotifier {
   }
 
   /// Fetches the next discover page of [type]. Returns `null` when the deck
-  /// reached [_maxPages]; an empty page ends that type's deck.
+  /// reached [_maxPages], or when [generation] is no longer the active load
+  /// generation — a filter change happened while the request was in flight.
+  /// An empty page ends that type's deck.
   ///
-  /// The page counter only advances once the request succeeded: a page whose
-  /// discover call fails is proposed again on the next load, instead of being
-  /// silently skipped.
+  /// The page counter only advances once the request succeeded AND the load
+  /// generation is still current: a failed or stale page is proposed again on
+  /// the next load, instead of being silently skipped or polluting a newer
+  /// deck.
   Future<List<MediaItem>?> _fetchMediaPage(
     MediaType type,
     SearchFilters activeFilters,
+    int generation,
   ) async {
     final page = type == MediaType.tv ? _currentTvPage : _currentMoviePage;
     if (page > _maxPages) return null;
@@ -951,6 +970,7 @@ class SwiperProvider extends ChangeNotifier {
             filters: activeFilters,
             genresMatchAny: true,
           );
+    if (generation != _loadGeneration) return null;
     if (type == MediaType.tv) {
       _currentTvPage++;
     } else {
