@@ -16,19 +16,27 @@ class NotificationProvider with ChangeNotifier {
   List<NotifiedItem> _notifiedItems = [];
   bool _isNotifiedRefreshing = false;
   StreamSubscription<void>? _notifiedItemsSubscription;
+  Timer? _notifiedDebounce;
 
   List<NotifiedItem> get notifiedItems => _notifiedItems;
   bool get isNotifiedRefreshing => _isNotifiedRefreshing;
 
   Future<void> init() async {
+    // A burst of DB writes (e.g. a whole pass refresh) triggers one reload
+    // after they settle rather than one per write.
+    const reloadDelay = Duration(milliseconds: 300);
     await loadNotifiedItems();
     _notifiedItemsSubscription = repository.watchNotifiedItems().listen((_) {
-      unawaited(loadNotifiedItems());
+      _notifiedDebounce?.cancel();
+      _notifiedDebounce = Timer(reloadDelay, () {
+        unawaited(loadNotifiedItems());
+      });
     });
   }
 
   @override
   void dispose() {
+    _notifiedDebounce?.cancel();
     _notifiedItemsSubscription?.cancel();
     super.dispose();
   }
