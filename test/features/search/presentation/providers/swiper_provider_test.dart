@@ -367,6 +367,54 @@ void main() {
     expect(provider.hasMore, isFalse);
   });
 
+  test('a discover page that fails is requested again on the next load, not '
+      'skipped', () async {
+    MediaItem seriesCard(int id) => MediaItem(
+      id: id,
+      title: 'Show $id',
+      overview: '',
+      releaseDate: '2020-01-01',
+      mediaType: MediaType.tv,
+    );
+    var page2Attempts = 0;
+    when(
+      () => repo.discoverMedia(
+        type: MediaType.tv,
+        page: any(named: 'page'),
+      ),
+    ).thenAnswer((invocation) async {
+      final page = invocation.namedArguments[#page] as int;
+      // The first page-2 request fails, like a network error would.
+      if (page == 2 && page2Attempts++ == 0) {
+        throw Exception('offline');
+      }
+      return switch (page) {
+        1 => [seriesCard(501), seriesCard(502)],
+        2 => [seriesCard(503), seriesCard(504)],
+        _ => <MediaItem>[],
+      };
+    });
+    when(() => repo.getMediaDetails(any(), type: MediaType.tv)).thenAnswer(
+      (invocation) async => MediaDetails(
+        item: seriesCard(invocation.positionalArguments.first as int),
+        cast: const [],
+      ),
+    );
+
+    await provider.init(filter: MediaKind.series);
+    // The first load fills the deck from page 1, then its page-2 fetch fails:
+    // the error is swallowed and the two cards already shown stay.
+    expect(provider.candidates.map((c) => c.item.id), [501, 502]);
+
+    // Swiping refills the deck: the failed page 2 must be requested again
+    // with the same number, never skipped.
+    await provider.swipeLeft();
+    await pumpEventQueue();
+
+    verify(() => repo.discoverMedia(type: MediaType.tv, page: 2)).called(2);
+    expect(provider.candidates.map((c) => c.item.id), contains(503));
+  });
+
   group('with LibraryProvider', () {
     late LibraryProvider libraryProvider;
 
@@ -941,6 +989,57 @@ void main() {
       );
       await provider.init(filter: MediaKind.series);
       expect(provider.candidates.map((c) => c.item.id), isNot(contains(501)));
+    });
+
+    test(
+      'a past decision with an unknown media type does not break init',
+      () async {
+        // "miniseries" is not a MediaType name: loading it must not throw and
+        // must not hide the series with that id.
+        when(() => repo.getSwipeDecisions()).thenAnswer(
+          (_) async => [
+            SwipeDecisionModel(
+              tmdbId: 501,
+              title: 'Show 501',
+              decision: 'added',
+              decidedAt: DateTime(2024),
+              targetList: 'watchlist',
+              mediaType: 'miniseries',
+            ),
+          ],
+        );
+
+        await provider.init(filter: MediaKind.series);
+
+        expect(provider.candidates.map((c) => c.item.id), contains(501));
+      },
+    );
+
+    test('undo falls back to movie for an unknown stored media type', () async {
+      await provider.init(filter: MediaKind.series);
+      await provider.swipeRight('watchlist');
+
+      when(() => repo.undoLastSwipeDecision()).thenAnswer(
+        (_) async => SwipeDecisionModel(
+          isarId: 1,
+          tmdbId: 501,
+          title: 'Show 501',
+          decision: 'added',
+          decidedAt: DateTime.now(),
+          targetList: 'watchlist',
+          mediaType: 'miniseries',
+        ),
+      );
+
+      final undoResult = await provider.undoLastDecision();
+
+      expect(undoResult, isNotNull);
+      // Unknown stored types fall back to movie, so the undo still removes
+      // the title from its list instead of crashing.
+      verify(
+        () => repo.removeFromList(501, MediaType.movie, 'watchlist'),
+      ).called(1);
+      expect(provider.currentCandidate?.item.id, 501);
     });
 
     test('list and seen keys are typed: a movie key for id 501 leaves the '
