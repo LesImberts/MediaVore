@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mediavore/core/domain/entities/media_details.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
+import 'package:mediavore/core/widgets/media_kind.dart';
 import 'package:mediavore/features/media_details/data/models/swipe_decision_model.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
 import 'package:mediavore/features/search/presentation/providers/swiper_provider.dart';
@@ -47,6 +48,18 @@ void main() {
     collectionName: 'Epic Saga',
   );
 
+  /// Past swipe decisions persisted by earlier sessions, as returned by
+  /// [MockMediaRepository.getSwipeDecisions].
+  List<SwipeDecisionModel> pastDecisions(Set<int> ids) => [
+    for (final id in ids)
+      SwipeDecisionModel(
+        tmdbId: id,
+        title: 'Movie $id',
+        decision: 'added',
+        decidedAt: DateTime(2024),
+      ),
+  ];
+
   setUpAll(() {
     registerFallbackValue(MediaType.movie);
     registerFallbackValue(movie1);
@@ -72,7 +85,6 @@ void main() {
   setUp(() {
     repo = MockMediaRepository();
 
-    when(() => repo.getDecidedTmdbIds()).thenAnswer((_) async => <int>{});
     when(
       () => repo.getSwipeDecisions(),
     ).thenAnswer((_) async => <SwipeDecisionModel>[]);
@@ -121,9 +133,11 @@ void main() {
   test(
     'init filters out already decided, already seen, and already in list items',
     () async {
-      when(() => repo.getDecidedTmdbIds()).thenAnswer((_) async => {101});
+      when(
+        () => repo.getSwipeDecisions(),
+      ).thenAnswer((_) async => pastDecisions({101}));
 
-      await provider.init(existingListIds: {102}, seenIds: {});
+      await provider.init(existingListKeys: {'102:movie'}, seenKeys: {});
 
       // 101 is decided, 102 is already in a list -> only saga 201 should be loaded
       expect(provider.candidates.length, 1);
@@ -187,7 +201,9 @@ void main() {
     'swipeRight on saga adds all missing saga parts in chronological order',
     () async {
       // Only saga available
-      when(() => repo.getDecidedTmdbIds()).thenAnswer((_) async => {101, 102});
+      when(
+        () => repo.getSwipeDecisions(),
+      ).thenAnswer((_) async => pastDecisions({101, 102}));
       await provider.init();
 
       expect(provider.candidates.length, 1);
@@ -248,7 +264,10 @@ void main() {
     );
     when(
       () => repo.discoverMedia(
-        type: any(named: 'type'),
+        // The stub must not match tv discover calls: keep type explicit,
+        // even though MediaType.movie is the method's default.
+        // ignore: avoid_redundant_argument_values
+        type: MediaType.movie,
         page: any(named: 'page'),
       ),
     ).thenAnswer((invocation) async {
@@ -257,6 +276,12 @@ void main() {
           ? [for (var i = 1; i <= 3; i++) movie(page * 100 + i)]
           : <MediaItem>[];
     });
+    when(
+      () => repo.discoverMedia(
+        type: MediaType.tv,
+        page: any(named: 'page'),
+      ),
+    ).thenAnswer((_) async => <MediaItem>[]);
     when(
       () => repo.getMediaDetails(any(), type: any(named: 'type')),
     ).thenAnswer(
@@ -338,7 +363,7 @@ void main() {
         type: any(named: 'type'),
         page: any(named: 'page'),
       ),
-    ).called(50);
+    ).called(100);
     expect(provider.hasMore, isFalse);
   });
 
@@ -381,8 +406,8 @@ void main() {
       'swipeRight with saga updates LibraryProvider entries for all parts',
       () async {
         when(
-          () => repo.getDecidedTmdbIds(),
-        ).thenAnswer((_) async => {101, 102});
+          () => repo.getSwipeDecisions(),
+        ).thenAnswer((_) async => pastDecisions({101, 102}));
         await provider.init();
         await provider.swipeRight('watchlist');
 
@@ -554,9 +579,9 @@ void main() {
     test(
       'should keep past decisions out of the deck when setFilters runs during init',
       () async {
-        final decidedCompleter = Completer<Set<int>>();
+        final decidedCompleter = Completer<List<SwipeDecisionModel>>();
         when(
-          () => repo.getDecidedTmdbIds(),
+          () => repo.getSwipeDecisions(),
         ).thenAnswer((_) => decidedCompleter.future);
         when(
           () => repo.discoverMedia(
@@ -572,7 +597,7 @@ void main() {
 
         // The user changes a filter while init still reads past decisions.
         final filtersFuture = provider.setFilters(comedyFilter);
-        decidedCompleter.complete({101});
+        decidedCompleter.complete(pastDecisions({101}));
         await Future.wait([initFuture, filtersFuture]);
 
         expect(provider.filters, comedyFilter);
@@ -633,9 +658,9 @@ void main() {
       'should mark all unseen saga parts as seen and skip already seen ones',
       () async {
         when(
-          () => repo.getDecidedTmdbIds(),
-        ).thenAnswer((_) async => {101, 102});
-        await provider.init(seenIds: {202});
+          () => repo.getSwipeDecisions(),
+        ).thenAnswer((_) async => pastDecisions({101, 102}));
+        await provider.init(seenKeys: {'202:movie'});
 
         expect(provider.currentCandidate?.isSaga, isTrue);
 
@@ -659,8 +684,8 @@ void main() {
       'should mark all parts of an unseen saga via markManyAsSeen',
       () async {
         when(
-          () => repo.getDecidedTmdbIds(),
-        ).thenAnswer((_) async => {101, 102});
+          () => repo.getSwipeDecisions(),
+        ).thenAnswer((_) async => pastDecisions({101, 102}));
         await provider.init();
 
         await provider.swipeSeen();
@@ -716,9 +741,9 @@ void main() {
       'should revert only newly marked saga parts on undoLastDecision',
       () async {
         when(
-          () => repo.getDecidedTmdbIds(),
-        ).thenAnswer((_) async => {101, 102});
-        await provider.init(seenIds: {202});
+          () => repo.getSwipeDecisions(),
+        ).thenAnswer((_) async => pastDecisions({101, 102}));
+        await provider.init(seenKeys: {'202:movie'});
         await provider.swipeSeen();
 
         when(() => repo.undoLastSwipeDecision()).thenAnswer(
@@ -783,5 +808,234 @@ void main() {
         expect(searchProvider.seenItems, isEmpty);
       },
     );
+  });
+
+  group('series', () {
+    late MediaItem show1;
+    late MediaItem show2;
+
+    setUp(() {
+      show1 = const MediaItem(
+        id: 501,
+        title: 'Show 501',
+        overview: 'First series.',
+        releaseDate: '2020-01-01',
+        mediaType: MediaType.tv,
+      );
+      show2 = const MediaItem(
+        id: 502,
+        title: 'Show 502',
+        overview: 'Second series.',
+        releaseDate: '2021-01-01',
+        mediaType: MediaType.tv,
+      );
+
+      when(
+        () => repo.discoverMedia(
+          type: MediaType.tv,
+          page: any(named: 'page'),
+        ),
+      ).thenAnswer((invocation) async {
+        final page = invocation.namedArguments[#page] as int;
+        return page == 1 ? [show1, show2] : <MediaItem>[];
+      });
+      when(
+        () => repo.getMediaDetails(501, type: MediaType.tv),
+      ).thenAnswer((_) async => MediaDetails(item: show1, cast: const []));
+      when(
+        () => repo.getMediaDetails(502, type: MediaType.tv),
+      ).thenAnswer((_) async => MediaDetails(item: show2, cast: const []));
+    });
+
+    test(
+      'probes that a tv-only discover page offers the item as a series',
+      () async {
+        // Movie discover is empty: the only source of cards is the tv queue.
+        when(
+          () => repo.discoverMedia(
+            // The stub must not match tv discover calls: keep type explicit,
+            // even though MediaType.movie is the method's default.
+            // ignore: avoid_redundant_argument_values
+            type: MediaType.movie,
+            page: any(named: 'page'),
+          ),
+        ).thenAnswer((_) async => <MediaItem>[]);
+
+        await provider.init();
+
+        expect(provider.candidates, isNotEmpty);
+        expect(provider.currentCandidate?.item.id, 501);
+        expect(provider.currentCandidate?.item.mediaType, MediaType.tv);
+        // Strict mocktail matching needs the exact named args.
+        verify(
+          () => repo.discoverMedia(
+            type: MediaType.tv,
+            // ignore: avoid_redundant_argument_values
+            page: 1,
+          ),
+        ).called(1);
+        verify(() => repo.getMediaDetails(501, type: MediaType.tv)).called(1);
+      },
+    );
+
+    test('loads a series from the tv discover as a tv card', () async {
+      await provider.init(filter: MediaKind.series);
+
+      expect(provider.candidates, isNotEmpty);
+      expect(provider.candidates.first.item.id, 501);
+      expect(provider.candidates.first.item.mediaType, MediaType.tv);
+      expect(provider.candidates.first.isSaga, isFalse);
+      // Strict mocktail matching needs the exact named args.
+      verify(
+        () => repo.discoverMedia(
+          type: MediaType.tv,
+          // ignore: avoid_redundant_argument_values
+          page: 1,
+        ),
+      ).called(1);
+      verify(() => repo.getMediaDetails(501, type: MediaType.tv)).called(1);
+    });
+
+    test(
+      'swipeRight adds a series with its tv type to the target list',
+      () async {
+        await provider.init(filter: MediaKind.series);
+        expect(provider.currentCandidate?.item.id, 501);
+
+        await provider.swipeRight('watchlist');
+
+        verify(() => repo.addToList(show1, 'watchlist')).called(1);
+        verify(
+          () => repo.recordSwipeDecision(
+            any(
+              that: isA<SwipeDecisionModel>()
+                  .having((d) => d.tmdbId, 'tmdbId', 501)
+                  .having((d) => d.decision, 'decision', 'added')
+                  .having((d) => d.targetList, 'targetList', 'watchlist')
+                  .having((d) => d.mediaType, 'mediaType', 'tv'),
+            ),
+          ),
+        ).called(1);
+        expect(provider.sessionAddedCount, 1);
+        expect(provider.currentCandidate?.item.id, 502);
+      },
+    );
+
+    test('swipeLeft discards a series and records its tv type', () async {
+      await provider.init(filter: MediaKind.series);
+      expect(provider.currentCandidate?.item.id, 501);
+
+      await provider.swipeLeft();
+
+      verifyNever(() => repo.addToList(any(), any()));
+      verify(
+        () => repo.recordSwipeDecision(
+          any(
+            that: isA<SwipeDecisionModel>()
+                .having((d) => d.tmdbId, 'tmdbId', 501)
+                .having((d) => d.decision, 'decision', 'discarded')
+                .having((d) => d.mediaType, 'mediaType', 'tv'),
+          ),
+        ),
+      ).called(1);
+      expect(provider.sessionDiscardedCount, 1);
+      expect(provider.currentCandidate?.item.id, 502);
+    });
+
+    test(
+      'swipeSeen marks a series as seen at its top level with tv type',
+      () async {
+        await provider.init(filter: MediaKind.series);
+        expect(provider.currentCandidate?.item.id, 501);
+
+        await provider.swipeSeen();
+
+        verify(
+          () => repo.markAsSeen(
+            any(
+              that: isA<SeenItem>()
+                  .having((s) => s.tmdbId, 'tmdbId', 501)
+                  .having((s) => s.type, 'type', MediaType.tv)
+                  .having((s) => s.seasonNumber, 'seasonNumber', isNull)
+                  .having((s) => s.episodeNumber, 'episodeNumber', isNull),
+            ),
+          ),
+        ).called(1);
+        verify(
+          () => repo.recordSwipeDecision(
+            any(
+              that: isA<SwipeDecisionModel>()
+                  .having((d) => d.tmdbId, 'tmdbId', 501)
+                  .having((d) => d.decision, 'decision', 'seen')
+                  .having((d) => d.mediaType, 'mediaType', 'tv'),
+            ),
+          ),
+        ).called(1);
+        expect(provider.sessionSeenCount, 1);
+        expect(provider.currentCandidate?.item.id, 502);
+      },
+    );
+
+    test(
+      'undoLastDecision removes an added series from its list by tv type and '
+      'restores the card',
+      () async {
+        await provider.init(filter: MediaKind.series);
+        await provider.swipeRight('watchlist');
+        expect(provider.canUndo, isTrue);
+
+        when(() => repo.undoLastSwipeDecision()).thenAnswer(
+          (_) async => SwipeDecisionModel(
+            isarId: 1,
+            tmdbId: 501,
+            title: 'Show 501',
+            decision: 'added',
+            decidedAt: DateTime.now(),
+            targetList: 'watchlist',
+            mediaType: 'tv',
+          ),
+        );
+
+        final undoResult = await provider.undoLastDecision();
+
+        expect(undoResult, isNotNull);
+        expect(undoResult!.restoredCandidate.item.id, 501);
+        expect(undoResult.restoredCandidate.item.mediaType, MediaType.tv);
+        expect(provider.sessionAddedCount, 0);
+        verify(
+          () => repo.removeFromList(501, MediaType.tv, 'watchlist'),
+        ).called(1);
+        expect(provider.currentCandidate?.item.id, 501);
+      },
+    );
+
+    test('in All, the deck interleaves one movie and one series', () async {
+      when(
+        () => repo.discoverMedia(
+          // The stub must not match tv discover calls: keep type explicit,
+          // even though MediaType.movie is the method's default.
+          // ignore: avoid_redundant_argument_values
+          type: MediaType.movie,
+          page: any(named: 'page'),
+        ),
+      ).thenAnswer((invocation) async {
+        final page = invocation.namedArguments[#page] as int;
+        return page == 1 ? [movie1] : <MediaItem>[];
+      });
+
+      await provider.init();
+
+      // _nextFromTv toggles before each pick: series, movie, series.
+      expect(provider.candidates.map((c) => c.item.mediaType).toList(), [
+        MediaType.tv,
+        MediaType.movie,
+        MediaType.tv,
+      ]);
+      expect(provider.candidates.map((c) => c.item.id).toList(), [
+        501,
+        101,
+        502,
+      ]);
+    });
   });
 }
