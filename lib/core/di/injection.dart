@@ -7,6 +7,7 @@ import 'package:mediavore/core/network/wikidata_dio.dart';
 import 'package:mediavore/core/security/google_books_key_store.dart';
 import 'package:mediavore/core/security/tmdb_credential_store.dart';
 import 'package:mediavore/core/services/app_update_service.dart';
+import 'package:mediavore/core/utils/startup_trace.dart';
 import 'package:mediavore/features/media_details/data/datasources/video_link_resolver.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -33,7 +34,7 @@ abstract class RegisterModule {
 
   @preResolve
   Future<SharedPreferences> get sharedPreferences =>
-      SharedPreferences.getInstance();
+      StartupTrace.instance.span('prefs', SharedPreferences.getInstance);
 
   @singleton
   FlutterSecureStorage get secureStorage => const FlutterSecureStorage();
@@ -43,11 +44,17 @@ abstract class RegisterModule {
   Future<TmdbCredentialStore> tmdbCredentialStore(
     FlutterSecureStorage secureStorage,
     SharedPreferences prefs,
-  ) => TmdbCredentialStore.load(secureStorage: secureStorage, prefs: prefs);
+  ) => StartupTrace.instance.span(
+    'tmdb_store',
+    () => TmdbCredentialStore.load(secureStorage: secureStorage, prefs: prefs),
+  );
 
   @preResolve
   @singleton
   Future<GoogleBooksKeyStore> googleBooksKeyStore(
     FlutterSecureStorage secureStorage,
-  ) => GoogleBooksKeyStore.load(secureStorage: secureStorage);
+  ) => StartupTrace.instance.span(
+    'books_store',
+    () => GoogleBooksKeyStore.load(secureStorage: secureStorage),
+  );
 }

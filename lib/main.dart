@@ -16,6 +16,7 @@ import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/theme/font_licenses.dart';
 import 'package:mediavore/core/utils/app_distribution.dart';
 import 'package:mediavore/core/utils/manual_poster_store.dart';
+import 'package:mediavore/core/utils/startup_trace.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/features/achievements/presentation/providers/achievement_provider.dart';
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
@@ -51,6 +52,7 @@ Locale _resolveLocale(List<Locale>? deviceLocales, Iterable<Locale> _) =>
     resolveAppLanguage(deviceLocales ?? const []).locale;
 
 Future<void> main() async {
+  StartupTrace.start();
   debugPrint('--- App Starting ---');
   WidgetsFlutterBinding.ensureInitialized();
   registerFontLicenses();
@@ -62,9 +64,16 @@ Future<void> main() async {
 /// [tmdbHttpClientAdapter] replaces the transport of the TMDB [Dio] (its
 /// interceptors are kept): app-level tests answer TMDB with a fake server.
 /// Production leaves it null.
-Future<void> bootstrapServices({
+Future<void> bootstrapServices({HttpClientAdapter? tmdbHttpClientAdapter}) {
+  return StartupTrace.instance.span(
+    'bootstrap',
+    () => _bootstrapServices(tmdbHttpClientAdapter),
+  );
+}
+
+Future<void> _bootstrapServices(
   HttpClientAdapter? tmdbHttpClientAdapter,
-}) async {
+) async {
   // A previous attempt may have failed midway: release what it opened and
   // clear partial registrations so `init` can register everything again.
   if (locator.isRegistered<Isar>()) {
@@ -73,8 +82,11 @@ Future<void> bootstrapServices({
   }
   await locator.reset();
 
-  await init(locator);
-  await ManualPosterStore.init();
+  await StartupTrace.instance.span('di_init', () => init(locator));
+  await StartupTrace.instance.span(
+    'manual_poster_store',
+    ManualPosterStore.init,
+  );
   if (tmdbHttpClientAdapter != null) {
     locator<Dio>().httpClientAdapter = tmdbHttpClientAdapter;
   }
@@ -86,8 +98,10 @@ Future<void> bootstrapServices({
           defaultTargetPlatform == TargetPlatform.iOS);
   if (isMobile) {
     try {
-      await BackgroundTaskService.initialize();
-      await BackgroundTaskService.registerDailySync();
+      await StartupTrace.instance.span('workmanager', () async {
+        await BackgroundTaskService.initialize();
+        await BackgroundTaskService.registerDailySync();
+      });
     } catch (e, stackTrace) {
       debugPrint('Failed to init workmanager: $e');
       debugPrint(stackTrace.toString());
@@ -119,6 +133,7 @@ class _BootstrapperAppState extends State<BootstrapperApp> {
     super.initState();
     // Allow the first frame to paint the spinner BEFORE starting any heavy init
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      StartupTrace.instance.mark('loading_frame');
       _initializeApp();
     });
   }
@@ -259,6 +274,9 @@ class _MediaVoreAppState extends State<MediaVoreApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      StartupTrace.instance.mark('app_first_frame');
+    });
   }
 
   @override
