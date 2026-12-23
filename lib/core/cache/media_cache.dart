@@ -424,6 +424,7 @@ class MediaCache {
     _itemCache.clear();
     _actorProfileCache.clear();
     _seasonCache.clear();
+    _collectionPartsCache.clear();
   }
 
   Future<MediaItem?> _itemFromRow(String key, CachedMedia row) async {

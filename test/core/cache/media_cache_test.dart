@@ -149,6 +149,23 @@ void main() {
       expect(mediaCount, 0);
       await isar.close(deleteFromDisk: true);
     });
+
+    test(
+      'clearAll should clear the cached collection parts from memory',
+      () async {
+        final isar = await openIsar();
+        final cache = MediaCache(isar);
+        await cache.init();
+
+        cache.cacheCollectionParts(10, [tMediaItem]);
+        expect(cache.getCachedCollection(10), isNotNull);
+
+        await cache.clearAll();
+
+        expect(cache.getCachedCollection(10), isNull);
+        await isar.close(deleteFromDisk: true);
+      },
+    );
   });
 
   group('MediaCache cleanup', () {
