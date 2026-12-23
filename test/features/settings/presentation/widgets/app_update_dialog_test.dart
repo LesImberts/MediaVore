@@ -248,7 +248,12 @@ void main() {
         // No raw Markdown markers, no commit-hash or compare links.
         expect(rendered, isNot(contains('##')));
         expect(rendered, isNot(contains('**')));
-        expect(rendered, isNot(contains('\n* ')));
+        expect(
+          rendered
+              .split('\n')
+              .where((line) => line.trimLeft().startsWith('* ')),
+          isEmpty,
+        );
         expect(rendered, isNot(contains('ab780d9')));
       },
     );
