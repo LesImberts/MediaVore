@@ -821,6 +821,8 @@ void main() {
         overview: 'First series.',
         releaseDate: '2020-01-01',
         mediaType: MediaType.tv,
+        // An episode runtime must not leak into the series-level seen record.
+        runtime: 42,
       );
       show2 = const MediaItem(
         id: 502,
@@ -877,6 +879,86 @@ void main() {
         verify(() => repo.getMediaDetails(501, type: MediaType.tv)).called(1);
       },
     );
+
+    test('P6a series filter fetches and adds a series', () async {
+      MediaItem m(int id, {MediaType t = MediaType.movie}) => MediaItem(
+        id: id,
+        title: 'Item $id',
+        overview: '',
+        releaseDate: '2024-01-01',
+        mediaType: t,
+      );
+      when(
+        () => repo.discoverMedia(
+          type: any(named: 'type'),
+          page: any(named: 'page'),
+        ),
+      ).thenAnswer(
+        (i) async =>
+            i.namedArguments[#page] == 1 &&
+                i.namedArguments[#type] == MediaType.tv
+            ? [m(10, t: MediaType.tv)]
+            : <MediaItem>[],
+      );
+      when(() => repo.getMediaDetails(10, type: any(named: 'type'))).thenAnswer(
+        (i) async => MediaDetails(
+          item: m(
+            10,
+            t: (i.namedArguments[#type] as MediaType?) ?? MediaType.movie,
+          ),
+          cast: const [],
+        ),
+      );
+
+      final p = SwiperProvider(repo);
+      await p.init(filter: MediaKind.series);
+
+      expect(p.currentCandidate!.item.mediaType, MediaType.tv);
+    });
+
+    test('a past decision typed movie never hides the series with the same id, '
+        'a tv one does', () async {
+      // An earlier session decided movie 501: series 501 must stay in the
+      // deck because the typed keys differ.
+      when(
+        () => repo.getSwipeDecisions(),
+      ).thenAnswer((_) async => pastDecisions({501}));
+      await provider.init(filter: MediaKind.series);
+      expect(provider.candidates.map((c) => c.item.id), contains(501));
+
+      // A tv-typed decision for 501 hides it.
+      when(() => repo.getSwipeDecisions()).thenAnswer(
+        (_) async => [
+          SwipeDecisionModel(
+            tmdbId: 501,
+            title: 'Show 501',
+            decision: 'added',
+            decidedAt: DateTime(2024),
+            targetList: 'watchlist',
+            mediaType: 'tv',
+          ),
+        ],
+      );
+      await provider.init(filter: MediaKind.series);
+      expect(provider.candidates.map((c) => c.item.id), isNot(contains(501)));
+    });
+
+    test('list and seen keys are typed: a movie key for id 501 leaves the '
+        'series in the deck, the tv key removes it', () async {
+      await provider.init(
+        filter: MediaKind.series,
+        existingListKeys: {'501:movie'},
+        seenKeys: {'501:movie'},
+      );
+      expect(provider.candidates.map((c) => c.item.id), contains(501));
+
+      await provider.init(
+        filter: MediaKind.series,
+        existingListKeys: {'501:tv'},
+        seenKeys: {'501:tv'},
+      );
+      expect(provider.candidates.map((c) => c.item.id), isNot(contains(501)));
+    });
 
     test('loads a series from the tv discover as a tv card', () async {
       await provider.init(filter: MediaKind.series);
@@ -957,7 +1039,10 @@ void main() {
                   .having((s) => s.tmdbId, 'tmdbId', 501)
                   .having((s) => s.type, 'type', MediaType.tv)
                   .having((s) => s.seasonNumber, 'seasonNumber', isNull)
-                  .having((s) => s.episodeNumber, 'episodeNumber', isNull),
+                  .having((s) => s.episodeNumber, 'episodeNumber', isNull)
+                  // An episode runtime must not leak into the series-level
+                  // record, unlike a movie's own runtime.
+                  .having((s) => s.runtime, 'runtime', isNull),
             ),
           ),
         ).called(1);
@@ -973,6 +1058,38 @@ void main() {
         ).called(1);
         expect(provider.sessionSeenCount, 1);
         expect(provider.currentCandidate?.item.id, 502);
+      },
+    );
+
+    test(
+      'undoLastDecision after swipeSeen removes the series watching by tv type',
+      () async {
+        await provider.init(filter: MediaKind.series);
+        await provider.swipeSeen();
+        expect(provider.currentCandidate?.item.id, 502);
+
+        when(() => repo.undoLastSwipeDecision()).thenAnswer(
+          (_) async => SwipeDecisionModel(
+            isarId: 1,
+            tmdbId: 501,
+            title: 'Show 501',
+            decision: 'seen',
+            decidedAt: DateTime.now(),
+            mediaType: 'tv',
+          ),
+        );
+
+        final undoResult = await provider.undoLastDecision();
+
+        expect(undoResult, isNotNull);
+        expect(undoResult!.decision, 'seen');
+        expect(undoResult.restoredCandidate.item.id, 501);
+        expect(undoResult.restoredCandidate.item.mediaType, MediaType.tv);
+        expect(provider.sessionSeenCount, 0);
+        expect(provider.currentCandidate?.item.id, 501);
+        verify(() => repo.removeFromSeen(501, MediaType.tv)).called(1);
+        // The series was marked as seen with its tv type: never as a movie.
+        verifyNever(() => repo.removeFromSeen(501, MediaType.movie));
       },
     );
 
@@ -1005,6 +1122,8 @@ void main() {
         verify(
           () => repo.removeFromList(501, MediaType.tv, 'watchlist'),
         ).called(1);
+        // The series was added with its tv type: undo must never try a movie.
+        verifyNever(() => repo.removeFromList(501, MediaType.movie, any()));
         expect(provider.currentCandidate?.item.id, 501);
       },
     );
@@ -1037,5 +1156,138 @@ void main() {
         502,
       ]);
     });
+
+    test('in All, an exhausted tv discover keeps the deck on movie pages and '
+        'hasMore stays true until they run out too', () async {
+      MediaItem movieCard(int id) => MediaItem(
+        id: id,
+        title: 'Movie $id',
+        overview: '',
+        releaseDate: '2023-01-01',
+      );
+      when(
+        () => repo.discoverMedia(
+          type: MediaType.tv,
+          page: any(named: 'page'),
+        ),
+      ).thenAnswer((_) async => <MediaItem>[]);
+      when(
+        () => repo.discoverMedia(
+          // The stub must not match tv discover calls: keep type explicit,
+          // even though MediaType.movie is the method's default.
+          // ignore: avoid_redundant_argument_values
+          type: MediaType.movie,
+          page: any(named: 'page'),
+        ),
+      ).thenAnswer((invocation) async {
+        final page = invocation.namedArguments[#page] as int;
+        return page <= 3
+            ? [movieCard(100 + 2 * page - 1), movieCard(100 + 2 * page)]
+            : <MediaItem>[];
+      });
+      when(
+        () => repo.getMediaDetails(any(), type: any(named: 'type')),
+      ).thenAnswer(
+        (invocation) async => MediaDetails(
+          item: movieCard(invocation.positionalArguments.first as int),
+          cast: const [],
+        ),
+      );
+
+      await provider.init();
+
+      // Tv discover returns nothing, yet the "All" deck must not end: it
+      // fills with movies and hasMore stays true while movie pages remain.
+      expect(provider.candidates, isNotEmpty);
+      expect(
+        provider.candidates.every((c) => c.item.mediaType == MediaType.movie),
+        isTrue,
+      );
+      expect(provider.hasMore, isTrue);
+
+      final seen = <int>[];
+      while (provider.currentCandidate != null) {
+        seen.add(provider.currentCandidate!.item.id);
+        await provider.swipeLeft();
+      }
+
+      // Two movies from each of the three movie pages were offered: the deck
+      // kept refilling long after the tv pages ran empty.
+      expect(seen, [101, 102, 103, 104, 105, 106]);
+
+      // The last refill of the drain can still be in flight: settle it, then
+      // both kinds are exhausted and the deck reports no more cards.
+      await pumpEventQueue();
+      expect(provider.hasMore, isFalse);
+    });
+
+    test(
+      'in All, an exhausted movie discover keeps the deck on series pages and '
+      'hasMore stays true until they run out too',
+      () async {
+        MediaItem seriesCard(int id) => MediaItem(
+          id: id,
+          title: 'Show $id',
+          overview: '',
+          releaseDate: '2020-01-01',
+          mediaType: MediaType.tv,
+        );
+        when(
+          () => repo.discoverMedia(
+            // The stub must not match tv discover calls: keep type explicit,
+            // even though MediaType.movie is the method's default.
+            // ignore: avoid_redundant_argument_values
+            type: MediaType.movie,
+            page: any(named: 'page'),
+          ),
+        ).thenAnswer((_) async => <MediaItem>[]);
+        when(
+          () => repo.discoverMedia(
+            type: MediaType.tv,
+            page: any(named: 'page'),
+          ),
+        ).thenAnswer((invocation) async {
+          final page = invocation.namedArguments[#page] as int;
+          return page <= 3
+              ? [seriesCard(500 + 2 * page - 1), seriesCard(500 + 2 * page)]
+              : <MediaItem>[];
+        });
+        when(
+          () => repo.getMediaDetails(any(), type: any(named: 'type')),
+        ).thenAnswer(
+          (invocation) async => MediaDetails(
+            item: seriesCard(invocation.positionalArguments.first as int),
+            cast: const [],
+          ),
+        );
+
+        await provider.init();
+
+        // The empty movie discover must not end the "All" deck: it fills with
+        // series and keeps hasMore true while tv pages remain.
+        expect(provider.candidates, isNotEmpty);
+        expect(
+          provider.candidates.every((c) => c.item.mediaType == MediaType.tv),
+          isTrue,
+        );
+        expect(provider.hasMore, isTrue);
+
+        final seen = <int>[];
+        while (provider.currentCandidate != null) {
+          expect(provider.currentCandidate!.item.mediaType, MediaType.tv);
+          seen.add(provider.currentCandidate!.item.id);
+          await provider.swipeLeft();
+        }
+
+        // Two series from each of the three tv pages were offered: the deck
+        // kept refilling long after the movie pages ran empty.
+        expect(seen, [501, 502, 503, 504, 505, 506]);
+
+        // The last refill of the drain can still be in flight: settle it, then
+        // both kinds are exhausted and the deck reports no more cards.
+        await pumpEventQueue();
+        expect(provider.hasMore, isFalse);
+      },
+    );
   });
 }
