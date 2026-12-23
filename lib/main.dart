@@ -123,6 +123,9 @@ Future<void> _bootstrapServices(
         onError: (_) => null,
       );
       if (isar != null && isar.isOpen) await isar.close();
+      // Let the secure-store chain settle too, so a retry never touches the
+      // Keystore/Keychain while this attempt still does.
+      await prefetch.books.then<void>((_) {}, onError: (_) {});
     }
   }
 }
