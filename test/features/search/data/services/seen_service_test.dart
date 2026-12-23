@@ -469,8 +469,9 @@ void main() {
       ).thenAnswer((_) async {});
     });
 
-    test('clearing the whole history of a series drops its Quick Add entries '
-        'and rewatch start, keeping the releases refresh', () async {
+    test('should drop the Quick Add entries '
+        'and rewatch start when clearing a whole series, keeping the releases '
+        'refresh', () async {
       await service.removeFromSeen(42, MediaType.tv);
 
       verify(() => localDataSource.removeFromSeen(42, 'tv')).called(1);
@@ -484,7 +485,7 @@ void main() {
     });
 
     test(
-      'does not touch Quick Add or rewatch when clearing one episode',
+      'should not touch Quick Add or rewatch when clearing one episode',
       () async {
         await service.removeFromSeen(
           42,
@@ -508,7 +509,7 @@ void main() {
       },
     );
 
-    test('keeps the movie-only path unchanged', () async {
+    test('should keep the movie-only path unchanged', () async {
       await service.removeFromSeen(7, MediaType.movie);
 
       verify(() => localDataSource.removeFromSeen(7, 'movie')).called(1);

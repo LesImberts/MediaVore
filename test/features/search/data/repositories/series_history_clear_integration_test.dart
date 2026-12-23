@@ -71,7 +71,7 @@ void main() {
     await isar.close(deleteFromDisk: true);
   });
 
-  test('clearing a series history removes its viewings, Quick Add queue, '
+  test('should clear a series: viewings, Quick Add queue, '
       'rewatch start and in-progress entry, keeping the movie with the same id '
       'and other series', () async {
     // Seen rows: the series (two episodes), a movie sharing its id and an

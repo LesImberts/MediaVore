@@ -627,7 +627,7 @@ void main() {
     });
 
     testWidgets(
-      'clearing the history of a series from the "more" menu removes every '
+      'should clear a series history from the "more" menu, removing every '
       'viewing of the series',
       (WidgetTester tester) async {
         const tSeriesItem = MediaItem(
