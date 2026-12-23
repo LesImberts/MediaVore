@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
+import 'package:mediavore/core/error/exceptions.dart';
 import 'package:mediavore/core/l10n/locale_service.dart';
 import 'package:mediavore/features/books/data/datasources/adaptation_cache.dart';
 import 'package:mediavore/features/books/data/datasources/wikidata_data_source.dart';
@@ -16,8 +17,10 @@ import 'package:mediavore/features/books/domain/services/isbn.dart';
 /// Wikidata-backed implementation of [AdaptationRepository].
 ///
 /// Manual links stored on the book win over Wikidata; results are cached so a
-/// page opening offline still shows what was already known, and failures stay
-/// silent (a debug log) with a short-lived cache entry.
+/// page opening offline still shows what was already known. A network failure
+/// is logged but not cached, so the query is retried on the next visit once
+/// back online; any other failure stays silent (a debug log) with a short-lived
+/// cache entry.
 @LazySingleton(as: AdaptationRepository)
 class AdaptationRepositoryImpl implements AdaptationRepository {
   final WikidataDataSource _wikidata;
@@ -79,6 +82,11 @@ class AdaptationRepositoryImpl implements AdaptationRepository {
       );
       await _cache.writeAdaptations(key, adaptations);
       return _linksOf(adaptations);
+    } on NetworkException catch (error) {
+      // No connectivity yet: do not record a failure, so the page shows the
+      // adaptations again as soon as the network is back.
+      debugPrint('AdaptationRepository: Wikidata adaptations failed: $error');
+      return const [];
     } catch (error) {
       debugPrint('AdaptationRepository: Wikidata adaptations failed: $error');
       await _cache.writeAdaptationsFailure(key);
@@ -138,6 +146,13 @@ class AdaptationRepositoryImpl implements AdaptationRepository {
           language: _locale.current.code,
         );
         await _cache.writeSourceBooks(key, books);
+      } on NetworkException catch (error) {
+        // No connectivity yet: do not record a failure, so the source books
+        // show up again as soon as the network is back.
+        debugPrint(
+          'AdaptationRepository: Wikidata source books failed: $error',
+        );
+        return result;
       } catch (error) {
         debugPrint(
           'AdaptationRepository: Wikidata source books failed: $error',
