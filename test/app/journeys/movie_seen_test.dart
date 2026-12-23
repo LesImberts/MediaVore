@@ -523,10 +523,22 @@ void registerMovieSeenJourney() {
 
           await tester.tap(undo);
           await _pumpUntil(tester, () => !seenShows());
+          // The restore lands after the button has changed: poll the
+          // database (bounded), then let the end of the undo (reloads) run.
+          var entries = await watchlistEntries(tester, app);
+          for (var i = 0; i < 100 && entries.length < 2; i++) {
+            await _drainIo(tester, steps: 1);
+            entries = await watchlistEntries(tester, app);
+          }
+          await _drainIo(tester, steps: 40);
           await pumpUntilSettled(tester);
 
-          expect(await _persisted(tester, app), isEmpty);
+          final filmViewings = await tester.runAsync(
+            () => app.repository.getSeenStatus(sharedId, MediaType.movie),
+          );
+          expect(filmViewings, isEmpty);
           // The film is back as its own entry; the series is untouched.
+          expect(entries, [tvEntry, movieEntry]);
           expect(await watchlistEntries(tester, app), [tvEntry, movieEntry]);
           expect(search.watchlistIds, ['$sharedId', '$sharedId']);
         },
