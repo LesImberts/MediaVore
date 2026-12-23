@@ -1976,6 +1976,10 @@
   "togetherScanQrButton": "Scan a friend's QR",
   "togetherParticipantsTitle": "Participants",
   "togetherYouHost": "Me (Host)",
+  "togetherHostInitials": "ME",
+  "@togetherHostInitials": {
+    "description": "Initials shown on the host's avatar in a Together session (MOI in French, ME in English)."
+  },
   "togetherFriendName": "Friend",
   "@togetherFriendName": {
     "description": "Name of a scanned participant whose QR code carries none; later ones get a number (Friend 2)."

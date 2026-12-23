@@ -2806,6 +2806,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get togetherYouHost => 'Me (Host)';
 
   @override
+  String get togetherHostInitials => 'ME';
+
+  @override
   String get togetherFriendName => 'Friend';
 
   @override
