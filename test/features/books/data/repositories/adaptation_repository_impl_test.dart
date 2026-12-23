@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
+import 'package:mediavore/core/error/exceptions.dart';
 import 'package:mediavore/features/books/data/datasources/adaptation_cache.dart';
 import 'package:mediavore/features/books/data/models/wikidata_models.dart';
 import 'package:mediavore/features/books/data/repositories/adaptation_repository_impl.dart';
@@ -9,6 +10,7 @@ import 'package:mediavore/features/books/domain/entities/book_status.dart';
 import 'package:mediavore/features/books/domain/entities/library_book.dart';
 import 'package:mediavore/features/books/domain/entities/source_book_link.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../helpers/mocks.dart';
 
@@ -277,7 +279,7 @@ void main() {
           isbn13: any(named: 'isbn13'),
           language: any(named: 'language'),
         ),
-      ).thenThrow(Exception('offline'));
+      ).thenThrow(const ServerException('unexpected response'));
 
       final links = await repository.adaptationsOfSource(
         source: openLibrarySource,
@@ -287,6 +289,28 @@ void main() {
       expect(links, isEmpty);
       verify(() => cache.writeAdaptationsFailure(any())).called(1);
     });
+
+    test(
+      'should return [] without recording a failure on a network error',
+      () async {
+        when(
+          () => wikidata.findAdaptations(
+            openLibraryWorkId: any(named: 'openLibraryWorkId'),
+            isbn13: any(named: 'isbn13'),
+            language: any(named: 'language'),
+          ),
+        ).thenThrow(const NetworkException('offline'));
+
+        final links = await repository.adaptationsOfSource(
+          source: openLibrarySource,
+          sourceId: 'OL893415W',
+        );
+
+        expect(links, isEmpty);
+        verifyNever(() => cache.writeAdaptationsFailure(any()));
+        verifyNever(() => cache.writeAdaptations(any(), any()));
+      },
+    );
 
     test('should pass the app language to Wikidata', () async {
       final french = AdaptationRepositoryImpl(
@@ -472,7 +496,7 @@ void main() {
           isTv: false,
           language: any(named: 'language'),
         ),
-      ).thenThrow(Exception('offline'));
+      ).thenThrow(const ServerException('unexpected response'));
 
       final books = await repository.sourceBooksOfMedia(841, MediaType.movie);
 
@@ -485,6 +509,34 @@ void main() {
         ),
       ]);
       verify(() => cache.writeSourceBooksFailure(any())).called(1);
+    });
+
+    test('should keep the library links without recording a failure on a '
+        'network error', () async {
+      when(() => library.getBooks()).thenAnswer(
+        (_) async => [
+          book(linkedMedia: ['841:movie']),
+        ],
+      );
+      when(
+        () => wikidata.findSourceBooks(
+          tmdbId: 841,
+          isTv: false,
+          language: any(named: 'language'),
+        ),
+      ).thenThrow(const NetworkException('offline'));
+
+      final books = await repository.sourceBooksOfMedia(841, MediaType.movie);
+
+      expect(books, [
+        const SourceBookLink(
+          source: openLibrarySource,
+          sourceId: 'OL893415W',
+          title: 'Dune',
+          inLibrary: true,
+        ),
+      ]);
+      verifyNever(() => cache.writeSourceBooksFailure(any()));
     });
 
     test('should map a Wikidata TV series id to a series', () async {
@@ -527,6 +579,114 @@ void main() {
         verify(
           () => library.removeLinkedMedia(1, 841, MediaType.movie),
         ).called(1);
+      },
+    );
+  });
+
+  group('integration with the real cache', () {
+    test(
+      'should show adaptations again once back online after a network error',
+      () async {
+        var now = DateTime(2026, 12, 1, 12);
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final repository = AdaptationRepositoryImpl(
+          wikidataDataSource: wikidata,
+          cache: AdaptationCache(prefs, clock: () => now),
+          libraryRepository: library,
+          localeService: FakeLocaleService(),
+        );
+
+        when(
+          () => wikidata.findAdaptations(
+            openLibraryWorkId: 'OL893415W',
+            isbn13: any(named: 'isbn13'),
+            language: any(named: 'language'),
+          ),
+        ).thenThrow(const NetworkException('offline'));
+
+        // Visit while offline: no adaptations, nothing is cached as failed.
+        expect(
+          await repository.adaptationsOfSource(
+            source: openLibrarySource,
+            sourceId: 'OL893415W',
+          ),
+          isEmpty,
+        );
+
+        when(
+          () => wikidata.findAdaptations(
+            openLibraryWorkId: 'OL893415W',
+            isbn13: any(named: 'isbn13'),
+            language: any(named: 'language'),
+          ),
+        ).thenAnswer(
+          (_) async => const [
+            WikidataAdaptation(tmdbId: 841, isTv: false, label: 'Dune'),
+          ],
+        );
+        now = now.add(const Duration(minutes: 1));
+
+        // Back online one minute later: the query is retried, not served from
+        // a stale failure entry.
+        final links = await repository.adaptationsOfSource(
+          source: openLibrarySource,
+          sourceId: 'OL893415W',
+        );
+        expect(links, [
+          const AdaptationLink(
+            tmdbId: 841,
+            type: MediaType.movie,
+            title: 'Dune',
+          ),
+        ]);
+      },
+    );
+
+    test(
+      'should show source books again once back online after a network error',
+      () async {
+        var now = DateTime(2026, 12, 1, 12);
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final repository = AdaptationRepositoryImpl(
+          wikidataDataSource: wikidata,
+          cache: AdaptationCache(prefs, clock: () => now),
+          libraryRepository: library,
+          localeService: FakeLocaleService(),
+        );
+
+        when(
+          () => wikidata.findSourceBooks(
+            tmdbId: 841,
+            isTv: false,
+            language: any(named: 'language'),
+          ),
+        ).thenThrow(const NetworkException('offline'));
+
+        // Visit while offline: no source books, nothing is cached as failed.
+        expect(
+          await repository.sourceBooksOfMedia(841, MediaType.movie),
+          isEmpty,
+        );
+
+        when(
+          () => wikidata.findSourceBooks(
+            tmdbId: 841,
+            isTv: false,
+            language: any(named: 'language'),
+          ),
+        ).thenAnswer(
+          (_) async => const [
+            WikidataBook(label: 'Dune', openLibraryWorkId: 'OL893415W'),
+          ],
+        );
+        now = now.add(const Duration(minutes: 1));
+
+        // Back online one minute later: the query is retried.
+        final books = await repository.sourceBooksOfMedia(841, MediaType.movie);
+        expect(books, hasLength(1));
+        expect(books.single.title, 'Dune');
       },
     );
   });
