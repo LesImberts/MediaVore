@@ -71,6 +71,18 @@ void main() {
     }, workmanagerOverride: _ThrowingWorkmanager());
 
     testApp(
+      'should boot even when the workmanager initialization never completes',
+      (tester, app) async {
+        expect(find.byType(AppTabBar), findsOneWidget);
+        expect(app.workmanager.registered, isEmpty);
+      },
+      // The real registration, on a platform call that hangs: before #611 the
+      // bootstrap awaited it, so the app never showed.
+      workmanagerOverride: _HangingWorkmanager(),
+      timeout: const Timeout(Duration(seconds: 60)),
+    );
+
+    testApp(
       'should boot when an injected registration throws synchronously',
       (tester, app) async {
         expect(find.byType(AppTabBar), findsOneWidget);
@@ -95,4 +107,13 @@ class _ThrowingWorkmanager extends FakeWorkmanager {
   }) async {
     throw StateError('workmanager initialize failed');
   }
+}
+
+/// A [FakeWorkmanager] whose [FakeWorkmanager.initialize] never completes.
+class _HangingWorkmanager extends FakeWorkmanager {
+  @override
+  Future<void> initialize(
+    Function callbackDispatcher, {
+    bool isInDebugMode = false,
+  }) => Completer<void>().future;
 }
