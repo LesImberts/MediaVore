@@ -6,6 +6,7 @@ import 'package:mediavore/core/utils/tmdb_image_utils.dart';
 import 'package:mediavore/core/widgets/app_card.dart';
 import 'package:mediavore/core/widgets/media_kind.dart';
 import 'package:mediavore/core/widgets/media_poster_card.dart';
+import 'package:mediavore/core/widgets/section_header.dart';
 import 'package:mediavore/features/library/presentation/widgets/list_dialogs.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
@@ -24,7 +25,9 @@ String listDisplayName(AppLocalizations l10n, String name) =>
 /// Overview of every list: one row per list (mini posters, name, films /
 /// series split, count), then "New list" and "Import".
 ///
-/// [type] restricts the counts and the mini posters to one media type.
+/// [type] restricts the counts and the mini posters to one media type. When
+/// [books] is shown too, a "Films and series" header separates the custom
+/// lists from the fixed book lists.
 class ListsOverview extends StatefulWidget {
   const ListsOverview({
     super.key,
@@ -123,8 +126,14 @@ class _ListsOverviewState extends State<ListsOverview> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: [
-        if (widget.showMediaLists)
+        if (widget.showMediaLists) ...[
+          if (widget.books != null)
+            SectionHeader(
+              key: const Key('library_media_lists_header'),
+              title: l10n.libraryMediaListsTitle,
+            ),
           ..._buildMediaLists(l10n, colors, provider, names),
+        ],
         if (widget.books != null) ...[
           if (widget.showMediaLists) const SizedBox(height: 20),
           widget.books!,

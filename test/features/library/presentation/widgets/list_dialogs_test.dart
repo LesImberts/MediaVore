@@ -279,4 +279,51 @@ void main() {
       },
     );
   });
+
+  group('showCreateListDialog', () {
+    testWidgets('should explain that lists only hold films and series', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<SearchProvider>.value(
+              value: SearchProvider(repo),
+            ),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => Center(
+                  child: ElevatedButton(
+                    onPressed: () => showCreateListDialog(context),
+                    child: const Text('New List'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('New List'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'A list holds films and series. Books go to To read, Reading and '
+          'Read.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(TextField), findsOneWidget);
+    });
+  });
 }
