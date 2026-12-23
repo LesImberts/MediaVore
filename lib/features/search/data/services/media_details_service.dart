@@ -400,15 +400,13 @@ class MediaDetailsService {
       await cache.cacheActorDetails(fullDetails);
       return fullDetails;
     } on ParallelWaitError<
-      (ActorDetails, ({List<MediaItem> cast, List<MediaItem> crew})),
-      (Object?, Object?)
+      (ActorDetails?, ({List<MediaItem> cast, List<MediaItem> crew})?),
+      (AsyncError?, AsyncError?)
     > catch (e) {
-      return _cachedActorDetailsOrThrow(
-        actorId,
-        // Same exception types as when the futures were awaited one by one.
-        e.errors.$1 ?? e.errors.$2 ?? e,
-        e.stackTrace ?? StackTrace.current,
-      );
+      // Same exception as when the futures were awaited one by one: the
+      // first failed request's own error, not the ParallelWaitError wrapper.
+      final first = (e.errors.$1 ?? e.errors.$2)!;
+      return _cachedActorDetailsOrThrow(actorId, first.error, first.stackTrace);
     } catch (e) {
       return _cachedActorDetailsOrThrow(actorId, e, StackTrace.current);
     }

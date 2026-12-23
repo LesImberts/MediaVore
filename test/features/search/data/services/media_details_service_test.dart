@@ -687,5 +687,27 @@ void main() {
       expect(result, same(cached));
       expect(uncaught, isEmpty);
     });
+
+    test('should rethrow the original remote error when both remote calls '
+        'throw and nothing is cached', () async {
+      when(() => cache.getActorDetails(42)).thenAnswer((_) async => null);
+      when(
+        () => remote.getActorDetails(42),
+      ).thenAnswer((_) async => throw const FormatException('details boom'));
+      when(
+        () => remote.getPersonCredits(42),
+      ).thenAnswer((_) async => throw Exception('credits boom'));
+
+      await expectLater(
+        service.getActorDetails(42),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            'details boom',
+          ),
+        ),
+      );
+    });
   });
 }

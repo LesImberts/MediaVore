@@ -260,27 +260,32 @@ class NotificationRefreshService {
       );
     } on ParallelWaitError<
       (
-        MediaItem,
-        Map<String, dynamic>,
-        List<MediaItem>,
-        List<MediaItem>,
-        Map<String, dynamic>,
-        List<Map<String, dynamic>>,
+        MediaItem?,
+        Map<String, dynamic>?,
+        List<MediaItem>?,
+        List<MediaItem>?,
+        Map<String, dynamic>?,
+        List<Map<String, dynamic>>?,
       ),
-      (Object?, Object?, Object?, Object?, Object?, Object?)
+      (
+        AsyncError?,
+        AsyncError?,
+        AsyncError?,
+        AsyncError?,
+        AsyncError?,
+        AsyncError?,
+      )
     > catch (e) {
-      // Report the first underlying error, as when the futures were awaited
-      // one by one.
-      Error.throwWithStackTrace(
-        e.errors.$1 ??
-            e.errors.$2 ??
-            e.errors.$3 ??
-            e.errors.$4 ??
-            e.errors.$5 ??
-            e.errors.$6 ??
-            e,
-        e.stackTrace ?? StackTrace.current,
-      );
+      // Log the first failed request's own error, as when the futures were
+      // awaited one by one; a failed refresh is never rethrown.
+      final first =
+          e.errors.$1 ??
+          e.errors.$2 ??
+          e.errors.$3 ??
+          e.errors.$4 ??
+          e.errors.$5 ??
+          e.errors.$6;
+      debugPrint('Failed to refresh returning series $tmdbId: ${first?.error}');
     } catch (e) {
       debugPrint('Failed to refresh returning series $tmdbId: $e');
     }
