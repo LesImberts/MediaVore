@@ -784,6 +784,36 @@
     }
   },
   "achievementsAllLevelsCompleted": "All levels completed",
+  "watchTimeDays": "{count, plural, =1{1 day} other{{count} days}}",
+  "@watchTimeDays": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "watchTimeYears": "{count, plural, =1{{value} year} other{{value} years}}",
+  "@watchTimeYears": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "achievementProgressDays": "{current}/{target} {target, plural, =1{day} other{days}}",
+  "@achievementProgressDays": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
   "achievementsHiddenMask": "???",
   "@achievementsHiddenMask": {
     "description": "Placeholder text shown for a hidden achievement before it is unlocked"

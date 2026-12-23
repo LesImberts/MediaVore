@@ -362,6 +362,36 @@
   "achievementsLevelTitle": "Niveau {level} · {title}",
   "achievementsNextLevel": "Suivant : {title} · {progress}",
   "achievementsAllLevelsCompleted": "Tous les niveaux terminés",
+  "watchTimeDays": "{count, plural, =1{1 jour} other{{count} jours}}",
+  "@watchTimeDays": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "watchTimeYears": "{count, plural, one{{value} an} other{{value} ans}}",
+  "@watchTimeYears": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "achievementProgressDays": "{current}/{target} {target, plural, one{jour} other{jours}}",
+  "@achievementProgressDays": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
   "achievementsHiddenMask": "???",
   "achievementLevelUnlocked": "Niveau {level} débloqué !",
   "achievementsGroupedUnlockedTitle": "{count, plural, =1{1 succès débloqué !} other{Vous avez débloqué {count} succès !}}",
