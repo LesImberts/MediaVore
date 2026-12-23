@@ -171,6 +171,18 @@ void main() {
       expect(await lifecycle.startAutomaticWarmup(), isFalse);
     });
 
+    test('should check a throttled policy only on the first call', () async {
+      final policy = MockCacheWarmupPolicy();
+      when(policy.shouldRunAutomatically).thenReturn(false);
+      final lifecycle = build(policy: policy)..skipInit();
+
+      await lifecycle.startAutomaticWarmup();
+      await lifecycle.startAutomaticWarmup();
+
+      verify(policy.shouldRunAutomatically).called(1);
+      verifyNever(() => warmup.run());
+    });
+
     test('should be ready right away after skipInit', () async {
       final lifecycle = build()..skipInit();
 

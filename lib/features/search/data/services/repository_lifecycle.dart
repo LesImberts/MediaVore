@@ -27,8 +27,9 @@ class RepositoryLifecycle {
 
   final Completer<void> _initCompleter = Completer<void>();
 
-  /// In-flight automatic warm-up, shared by concurrent callers; resolves to
-  /// whether the run found the device offline (TMDB unreachable).
+  /// The automatic warm-up, started by the first [startAutomaticWarmup] call
+  /// and shared by every later one; resolves to whether the run found the
+  /// device offline (TMDB unreachable).
   Future<bool>? _automaticWarmup;
 
   Future<bool>? _languageChange;
@@ -76,19 +77,20 @@ class RepositoryLifecycle {
   /// skipped when the [warmupPolicy] is throttled; it also stops itself when
   /// no TMDB credential is set. Returns whether the run found the device
   /// offline (TMDB unreachable), so the UI can surface its offline banner.
-  Future<bool> startAutomaticWarmup() async {
+  Future<bool> startAutomaticWarmup() =>
+      _automaticWarmup ??= _runAutomaticWarmup();
+
+  Future<bool> _runAutomaticWarmup() async {
     await ensureInitialized();
     final policy = warmupPolicy;
     if (policy != null && !policy.shouldRunAutomatically()) {
       debugPrint('[Repo] Skipping automatic cache warm-up (throttled).');
       return false;
     }
-    _automaticWarmup ??= warmup.run().then((completed) async {
-      final offline = warmup.sawNetworkFailure;
-      if (completed) await policy?.markCompleted();
-      return offline;
-    });
-    return _automaticWarmup!;
+    final completed = await warmup.run();
+    final offline = warmup.sawNetworkFailure;
+    if (completed) await policy?.markCompleted();
+    return offline;
   }
 
   /// Drops the cache when the app language changed since it was filled, then
