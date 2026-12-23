@@ -236,6 +236,13 @@ void registerListsJourney() {
         await pumpUntilSettled(tester);
         await _typeInDialog(tester, listName);
         await _confirmDialog(tester);
+        // The write lands on real Isar: the row shows up after it, not on
+        // the next frame.
+        await _until(
+          tester,
+          () async => _row(listName).evaluate().isNotEmpty,
+          reason: 'the created list row appears',
+        );
         expect(_row(listName), findsOneWidget);
         await _expectStored(tester, app, listName, isEmpty);
 
@@ -360,6 +367,12 @@ void registerListsJourney() {
           () async => appMessageController.current != null,
           reason: 'the import is confirmed',
         );
+        // Same real-I/O wait as for an interactive creation.
+        await _until(
+          tester,
+          () async => _row('$listName copy').evaluate().isNotEmpty,
+          reason: 'the imported list row appears',
+        );
         expect(_row('$listName copy'), findsOneWidget);
         // The imported list keeps the share link order, not only its set.
         expect(await _entries(tester, app, '$listName copy'), _weekend);
@@ -399,6 +412,12 @@ void registerListsJourney() {
         await _openList(tester, listName);
         await _moreAction(tester, Icons.delete);
         await _confirmDialog(tester);
+        // Deleting writes on real Isar; the open page pops once it lands.
+        await _until(
+          tester,
+          () async => find.byType(ListPage).evaluate().isEmpty,
+          reason: 'the deleted list page closes',
+        );
         expect(find.byType(ListPage), findsNothing);
         expect(_row(listName), findsNothing);
         expect(_search(tester).listNames, isNot(contains(listName)));
@@ -469,6 +488,11 @@ void registerListsJourney() {
           tester,
           () async => appMessageController.current != null,
           reason: 'the import is confirmed',
+        );
+        await _until(
+          tester,
+          () async => _row('Weekend (2)').evaluate().isNotEmpty,
+          reason: 'the imported list row appears',
         );
         expect(_row('Weekend (2)'), findsOneWidget);
         await _expectStored(
