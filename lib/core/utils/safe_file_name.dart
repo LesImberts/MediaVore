@@ -4,8 +4,10 @@
 ///
 /// Each character of `/ \ : * ? " < > |`, the ASCII control characters
 /// (U+0000–U+001F, U+007F) and every whitespace run is replaced by `_`; runs
-/// of `_` collapse into one. Other Unicode letters (é, ü, 日本) are kept.
-/// The result is truncated to [maxLength] user-perceived characters so the
+/// of `_` (including underscores already in [input]) collapse into one, and
+/// leading or trailing `_` and `.` are removed. Other Unicode letters
+/// (é, ü, 日本) are kept.
+/// The result is truncated to [maxLength] code points so the
 /// complete file name stays well under the 255-byte limit of most file
 /// systems, and [fallback] is returned when nothing usable remains.
 String safeFileNamePart(
@@ -36,18 +38,19 @@ String safeFileNamePart(
     }
   }
 
-  var name = _trimEdgeDots(buffer.toString());
+  var name = _trimEdgeSeparators(buffer.toString());
   if (name.isEmpty) return fallback;
-  // Truncation counts runes (user-perceived characters), so a surrogate pair
-  // such as an emoji at the boundary is never split in half.
-  name = _trimEdgeDots(String.fromCharCodes(name.runes.take(maxLength)));
+  // Truncation counts runes (code points), so a surrogate pair such as an
+  // emoji at the boundary is never split in half. A multi-code-point grapheme
+  // (flag, skin tone) may be shortened, which still gives a valid file name.
+  name = _trimEdgeSeparators(String.fromCharCodes(name.runes.take(maxLength)));
   return name.isEmpty ? fallback : name;
 }
 
 /// Removes leading and trailing `_` and `.`: a leading dot would make a
 /// hidden file, a trailing dot is invalid on Windows, and separators never
 /// open or close the name.
-String _trimEdgeDots(String name) {
+String _trimEdgeSeparators(String name) {
   var start = 0;
   var end = name.length;
   while (start < end && (name[start] == '_' || name[start] == '.')) {
