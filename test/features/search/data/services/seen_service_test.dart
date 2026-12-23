@@ -37,6 +37,7 @@ void main() {
   late MockMediaDetailsService details;
   late MockNotificationRefreshService notifications;
   late MockQuickAddService quickAdd;
+  late List<int> clearedRewatchStarts;
   late SeenService service;
 
   final tMediaDetails = MediaDetails(
@@ -82,6 +83,7 @@ void main() {
     ).thenAnswer((_) async {});
     when(() => notifications.refreshAfterSeen(any())).thenAnswer((_) async {});
     when(() => quickAdd.queueNextAfterSeen(any())).thenAnswer((_) async {});
+    clearedRewatchStarts = [];
 
     service = SeenService(
       localDataSource: localDataSource,
@@ -89,6 +91,7 @@ void main() {
       details: details,
       notifications: notifications,
       quickAdd: quickAdd,
+      clearRewatchStart: (tmdbId) async => clearedRewatchStarts.add(tmdbId),
     );
   });
 
@@ -446,5 +449,73 @@ void main() {
         ).called(1);
       },
     );
+  });
+
+  group('SeenService.removeFromSeen', () {
+    setUp(() {
+      when(
+        () => localDataSource.removeFromSeen(
+          any(),
+          any(),
+          seasonNumber: any(named: 'seasonNumber'),
+          episodeNumber: any(named: 'episodeNumber'),
+        ),
+      ).thenAnswer((_) async {});
+      when(
+        () => localDataSource.removeQuickAddItemsByTmdb(any(), any()),
+      ).thenAnswer((_) async {});
+      when(
+        () => notifications.refreshNotificationDateByTmdbId(any(), any()),
+      ).thenAnswer((_) async {});
+    });
+
+    test('clearing the whole history of a series drops its Quick Add entries '
+        'and rewatch start, keeping the releases refresh', () async {
+      await service.removeFromSeen(42, MediaType.tv);
+
+      verify(() => localDataSource.removeFromSeen(42, 'tv')).called(1);
+      verify(
+        () => localDataSource.removeQuickAddItemsByTmdb(42, 'tv'),
+      ).called(1);
+      expect(clearedRewatchStarts, [42]);
+      verify(
+        () => notifications.refreshNotificationDateByTmdbId(42, MediaType.tv),
+      ).called(1);
+    });
+
+    test(
+      'does not touch Quick Add or rewatch when clearing one episode',
+      () async {
+        await service.removeFromSeen(
+          42,
+          MediaType.tv,
+          seasonNumber: 1,
+          episodeNumber: 2,
+        );
+
+        verify(
+          () => localDataSource.removeFromSeen(
+            42,
+            'tv',
+            seasonNumber: 1,
+            episodeNumber: 2,
+          ),
+        ).called(1);
+        verifyNever(
+          () => localDataSource.removeQuickAddItemsByTmdb(any(), any()),
+        );
+        expect(clearedRewatchStarts, isEmpty);
+      },
+    );
+
+    test('keeps the movie-only path unchanged', () async {
+      await service.removeFromSeen(7, MediaType.movie);
+
+      verify(() => localDataSource.removeFromSeen(7, 'movie')).called(1);
+      verifyNever(
+        () => localDataSource.removeQuickAddItemsByTmdb(any(), any()),
+      );
+      expect(clearedRewatchStarts, isEmpty);
+    });
   });
 }
