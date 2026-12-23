@@ -522,6 +522,8 @@ class SwiperProvider extends ChangeNotifier {
       final key = _key(movie.id, movie.mediaType);
       if (!_seenKeys.contains(key)) {
         // A series is marked as seen at its top level: no season, no episode.
+        // Its runtime is one episode's, so the series-level record stores none
+        // (like the detail page's series-level « Vu »); only movies keep it.
         seenItemsToRecord.add(
           SeenItem(
             tmdbId: movie.id,
@@ -529,7 +531,7 @@ class SwiperProvider extends ChangeNotifier {
             title: movie.title,
             posterPath: movie.posterPath,
             seenDate: effectiveSeenDate,
-            runtime: movie.runtime,
+            runtime: movie.mediaType == MediaType.movie ? movie.runtime : null,
             genres: movie.genres,
           ),
         );
