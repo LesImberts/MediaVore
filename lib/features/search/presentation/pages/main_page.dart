@@ -33,15 +33,15 @@ class MainPage extends StatefulWidget {
   /// Tabs of the shell, in order; [AppTab.visibleTabs] by default.
   final List<AppTab>? tabs;
 
+  /// How long after the first frame the background cache warm-up starts, so
+  /// the Home screen renders first.
+  static const Duration warmupDelay = Duration(seconds: 3);
+
   @override
   State<MainPage> createState() => _MainPageState();
 }
 
 class _MainPageState extends State<MainPage> {
-  /// How long after the first frame the background cache warm-up starts, so
-  /// the Home screen renders first.
-  static const warmupDelay = Duration(seconds: 3);
-
   late AppLinks _appLinks;
   StreamSubscription<Uri>? _linkSubscription;
   StreamSubscription<void>? _achievementSubscription;
@@ -92,7 +92,7 @@ class _MainPageState extends State<MainPage> {
       );
 
       // Background cache warm-up, deferred so the first frame is not blocked.
-      _warmupTimer = Timer(warmupDelay, () {
+      _warmupTimer = Timer(MainPage.warmupDelay, () {
         if (!mounted) return;
         unawaited(context.read<SearchProvider>().startAutomaticCacheWarmup());
       });

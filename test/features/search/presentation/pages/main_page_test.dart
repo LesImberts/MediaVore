@@ -532,7 +532,7 @@ void main() {
   });
 
   group('automatic cache warm-up', () {
-    testWidgets('should start the warm-up only after the 3 s delay', (
+    testWidgets('should start the warm-up only after MainPage.warmupDelay', (
       tester,
     ) async {
       await tester.pumpWidget(createWidgetUnderTest());
@@ -540,7 +540,7 @@ void main() {
 
       verifyNever(() => mockRepository.startAutomaticCacheWarmup());
 
-      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(MainPage.warmupDelay);
       await tester.pump();
 
       verify(() => mockRepository.startAutomaticCacheWarmup()).called(1);
@@ -590,7 +590,7 @@ void main() {
         expect(find.byType(OnboardingPage), findsOneWidget);
         verifyNever(() => mockRepository.startAutomaticCacheWarmup());
 
-        await tester.pump(const Duration(seconds: 3));
+        await tester.pump(MainPage.warmupDelay);
         await tester.pump();
 
         verify(() => mockRepository.startAutomaticCacheWarmup()).called(1);
