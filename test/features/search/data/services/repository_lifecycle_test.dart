@@ -35,6 +35,7 @@ void main() {
     when(() => cache.init()).thenAnswer((_) async {});
     when(() => cache.clearAll()).thenAnswer((_) async {});
     when(() => warmup.run()).thenAnswer((_) async => true);
+    when(() => warmup.sawNetworkFailure).thenReturn(false);
   });
 
   group('RepositoryLifecycle.ensureInitialized', () {
@@ -72,28 +73,48 @@ void main() {
     });
   });
 
-  group('RepositoryLifecycle.init warm-up', () {
-    test('should start the warm-up without a policy', () async {
+  group('RepositoryLifecycle.init', () {
+    test('should open the cache without starting the warm-up', () async {
       await build().init();
 
-      verify(() => warmup.run()).called(1);
+      verifyNever(() => warmup.run());
     });
+  });
+
+  group('RepositoryLifecycle.startAutomaticWarmup', () {
+    test(
+      'should run the warm-up exactly once, even for repeated calls',
+      () async {
+        final lifecycle = build()..skipInit();
+
+        await Future.wait([
+          lifecycle.startAutomaticWarmup(),
+          lifecycle.startAutomaticWarmup(),
+        ]);
+        await lifecycle.startAutomaticWarmup();
+
+        verify(() => warmup.run()).called(1);
+      },
+    );
 
     test('should skip the warm-up when the policy throttles it', () async {
       final policy = MockCacheWarmupPolicy();
       when(policy.shouldRunAutomatically).thenReturn(false);
+      final lifecycle = build(policy: policy)..skipInit();
 
-      await build(policy: policy).init();
+      await lifecycle.startAutomaticWarmup();
 
       verifyNever(() => warmup.run());
+      verifyNever(policy.markCompleted);
     });
 
     test('should record a completed warm-up in the policy', () async {
       final policy = MockCacheWarmupPolicy();
       when(policy.shouldRunAutomatically).thenReturn(true);
       when(policy.markCompleted).thenAnswer((_) async {});
+      final lifecycle = build(policy: policy)..skipInit();
 
-      await build(policy: policy).init();
+      await lifecycle.startAutomaticWarmup();
       await pumpEventQueue();
 
       verify(policy.markCompleted).called(1);
@@ -103,11 +124,60 @@ void main() {
       final policy = MockCacheWarmupPolicy();
       when(policy.shouldRunAutomatically).thenReturn(true);
       when(() => warmup.run()).thenAnswer((_) async => false);
+      final lifecycle = build(policy: policy)..skipInit();
 
-      await build(policy: policy).init();
+      await lifecycle.startAutomaticWarmup();
       await pumpEventQueue();
 
       verifyNever(policy.markCompleted);
+    });
+
+    test('should wait for a pending init before running', () async {
+      final opened = Completer<void>();
+      when(() => cache.init()).thenAnswer((_) => opened.future);
+      final lifecycle = build();
+
+      var ran = false;
+      unawaited(lifecycle.init());
+      unawaited(lifecycle.startAutomaticWarmup().then((_) => ran = true));
+      await pumpEventQueue();
+      expect(ran, isFalse);
+
+      opened.complete();
+      await pumpEventQueue();
+      expect(ran, isTrue);
+      verify(() => warmup.run()).called(1);
+    });
+
+    test('should report a network failure from the warm-up', () async {
+      when(() => warmup.run()).thenAnswer((_) async => false);
+      when(() => warmup.sawNetworkFailure).thenReturn(true);
+      final lifecycle = build()..skipInit();
+
+      expect(await lifecycle.startAutomaticWarmup(), isTrue);
+    });
+
+    test('should report no network failure on a clean run', () async {
+      final lifecycle = build()..skipInit();
+
+      expect(await lifecycle.startAutomaticWarmup(), isFalse);
+    });
+
+    test('should report no network failure when throttled', () async {
+      final policy = MockCacheWarmupPolicy();
+      when(policy.shouldRunAutomatically).thenReturn(false);
+      final lifecycle = build(policy: policy)..skipInit();
+
+      expect(await lifecycle.startAutomaticWarmup(), isFalse);
+    });
+
+    test('should be ready right away after skipInit', () async {
+      final lifecycle = build()..skipInit();
+
+      await lifecycle.startAutomaticWarmup();
+
+      verifyNever(() => cache.init());
+      verify(() => warmup.run()).called(1);
     });
   });
 
