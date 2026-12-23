@@ -422,5 +422,121 @@ void registerMovieSeenJourney() {
         tmdb: _tmdb(),
       );
     }
+
+    // #615: a film and a series with the same TMDB id are two distinct
+    // watchlist entries. Marking the film seen removes only the film, and
+    // undoing it brings the film back without ever touching the series.
+    group('film and series sharing the same TMDB id', () {
+      const int sharedId = 7001;
+      const String tvEntry = '7001:tv';
+      const String movieEntry = '7001:movie';
+      const series = MediaItem(
+        id: sharedId,
+        title: 'Series $sharedId',
+        overview: '',
+        releaseDate: '2020-01-01',
+        posterPath: '/p$sharedId.jpg',
+        mediaType: MediaType.tv,
+      );
+      final film = _movie(sharedId);
+      final seenButton = find.byKey(const ValueKey('seen_movie_$sharedId'));
+
+      /// Watchlist entries of the real database, in list order.
+      Future<List<String>> watchlistEntries(
+        WidgetTester tester,
+        TestApp app,
+      ) async => (await tester.runAsync(
+        () => app.repository.getListEntries('watchlist'),
+      ))!;
+
+      /// Whether the detail page's main action shows the "seen" check.
+      bool seenShows() => find
+          .descendant(of: seenButton, matching: find.byIcon(Icons.check))
+          .evaluate()
+          .isNotEmpty;
+
+      /// Marks the film seen from its detail page and waits until the
+      /// confirmation message shows: it appears once the viewing is stored
+      /// and the watchlist updated (real I/O).
+      Future<void> markFilmSeen(WidgetTester tester) async {
+        await openDetail(tester, sharedId);
+        await tester.tap(seenButton);
+        final undo = find.text(_l10n(tester).commonUndo);
+        await _pumpUntil(tester, () => undo.evaluate().isNotEmpty);
+        await pumpUntilSettled(tester);
+      }
+
+      testApp(
+        'marking a film seen keeps the series sharing its id in the '
+        'watchlist',
+        (tester, app) async {
+          final search = _search(tester);
+          expect(search.watchlistIds, ['$sharedId']);
+          expect(await watchlistEntries(tester, app), [tvEntry]);
+
+          await markFilmSeen(tester);
+
+          // Nothing was added (the old toggle) and nothing removed: the
+          // watchlist still holds exactly the series.
+          expect(await watchlistEntries(tester, app), [tvEntry]);
+          expect(search.watchlistIds, ['$sharedId']);
+        },
+        seed: const AppSeed(
+          lists: {
+            'watchlist': [series],
+          },
+        ),
+        tmdb: _tmdb(),
+      );
+
+      testApp(
+        'marking a film seen removes only the film, not the series sharing '
+        'its id',
+        (tester, app) async {
+          final search = _search(tester);
+          expect(search.watchlistIds, ['$sharedId', '$sharedId']);
+          expect(await watchlistEntries(tester, app), [tvEntry, movieEntry]);
+
+          await markFilmSeen(tester);
+
+          expect(await watchlistEntries(tester, app), [tvEntry]);
+          expect(search.watchlistIds, ['$sharedId']);
+        },
+        seed: AppSeed(
+          lists: {
+            'watchlist': [series, film],
+          },
+        ),
+        tmdb: _tmdb(),
+      );
+
+      testApp(
+        'undoing a film seen brings the film back and leaves the series '
+        'untouched',
+        (tester, app) async {
+          final search = _search(tester);
+          await openDetail(tester, sharedId);
+          await tester.tap(seenButton);
+          final undo = find.text(_l10n(tester).commonUndo);
+          await _pumpUntil(tester, () => undo.evaluate().isNotEmpty);
+          expect(seenShows(), isTrue);
+
+          await tester.tap(undo);
+          await _pumpUntil(tester, () => !seenShows());
+          await pumpUntilSettled(tester);
+
+          expect(await _persisted(tester, app), isEmpty);
+          // The film is back as its own entry; the series is untouched.
+          expect(await watchlistEntries(tester, app), [tvEntry, movieEntry]);
+          expect(search.watchlistIds, ['$sharedId', '$sharedId']);
+        },
+        seed: AppSeed(
+          lists: {
+            'watchlist': [series, film],
+          },
+        ),
+        tmdb: _tmdb(),
+      );
+    });
   });
 }
