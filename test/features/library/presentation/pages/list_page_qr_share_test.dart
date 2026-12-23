@@ -115,37 +115,36 @@ void main() {
     );
   }
 
-  testWidgets(
-    'sharing the QR code writes a sanitized file name and shares it',
-    (tester) async {
-      // A `/` in the list name must not become a sub-directory: the QR PNG
-      // file name is sanitized like the history file name (#629).
-      await tester.pumpWidget(buildTestWidget(initialList: 'Face/Off'));
-      await tester.pumpAndSettle();
+  testWidgets('should share the QR code under a sanitized file name', (
+    tester,
+  ) async {
+    // A `/` in the list name must not become a sub-directory: the QR PNG
+    // file name is sanitized like the history file name (#629).
+    await tester.pumpWidget(buildTestWidget(initialList: 'Face/Off'));
+    await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('lists_more_actions')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Partager la liste'));
-      await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('lists_more_actions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Partager la liste'));
+    await tester.pumpAndSettle();
 
-      // The RepaintBoundary is rasterized to a real PNG; run it outside the
-      // fake-async zone of the test.
-      await tester.runAsync(() async {
-        await tester.tap(find.text("Partager l'image du QR code"));
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-      });
-      await tester.pumpAndSettle();
+    // The RepaintBoundary is rasterized to a real PNG; run it outside the
+    // fake-async zone of the test.
+    await tester.runAsync(() async {
+      await tester.tap(find.text("Partager l'image du QR code"));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pumpAndSettle();
 
-      expect(tester.takeException(), isNull);
-      expect(shareCalls, hasLength(1));
-      final files = (shareCalls.single.arguments as Map)['paths'] as List;
-      expect(files, hasLength(1));
-      expect(files.single, endsWith('mediavore_qr_Face_Off.png'));
-      final written = File('${tmp.path}/mediavore_qr_Face_Off.png');
-      expect(written.existsSync(), isTrue);
-      expect(written.lengthSync(), greaterThan(0));
-    },
-  );
+    expect(tester.takeException(), isNull);
+    expect(shareCalls, hasLength(1));
+    final files = (shareCalls.single.arguments as Map)['paths'] as List;
+    expect(files, hasLength(1));
+    expect(files.single, endsWith('mediavore_qr_Face_Off.png'));
+    final written = File('${tmp.path}/mediavore_qr_Face_Off.png');
+    expect(written.existsSync(), isTrue);
+    expect(written.lengthSync(), greaterThan(0));
+  });
 }
 
 TestWidgetsFlutterBinding testerBinding() {

@@ -189,7 +189,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('share via system writes a safe file name and shares it', (
+  testWidgets('should share the history under a safe file name', (
     tester,
   ) async {
     await openExportSheet(tester);
@@ -211,25 +211,26 @@ void main() {
     expect(written.readAsStringSync(), contains('"title":"Face/Off"'));
   });
 
-  testWidgets('save to device reports success after the system dialog closes', (
-    tester,
-  ) async {
-    final picker = _SlowPicker();
-    FilePickerPlatform.instance = picker;
-    await openExportSheet(tester);
+  testWidgets(
+    'should report a successful save after the system dialog closes',
+    (tester) async {
+      final picker = _SlowPicker();
+      FilePickerPlatform.instance = picker;
+      await openExportSheet(tester);
 
-    await tester.tap(find.text('Save to device'));
-    await tester
-        .pumpAndSettle(); // sheet closed, dialog "open" (picker pending)
-    expect(picker.savedFileName, 'mediavore_Face_Off_history.json');
+      await tester.tap(find.text('Save to device'));
+      await tester
+          .pumpAndSettle(); // sheet closed, dialog "open" (picker pending)
+      expect(picker.savedFileName, 'mediavore_Face_Off_history.json');
 
-    picker.done.complete();
-    await tester.pumpAndSettle();
+      picker.done.complete();
+      await tester.pumpAndSettle();
 
-    expect(find.text('File saved successfully'), findsOneWidget);
-  });
+      expect(find.text('File saved successfully'), findsOneWidget);
+    },
+  );
 
-  testWidgets('save to device reports the failure when the picker throws', (
+  testWidgets('should report a failed save when the picker throws', (
     tester,
   ) async {
     final picker = _FailingPicker();
@@ -243,5 +244,22 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Save failed'), findsOneWidget);
+  });
+
+  testWidgets('should report a failed share', (tester) async {
+    await openExportSheet(tester);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('dev.fluttercommunity.plus/share'),
+      (call) async => throw PlatformException(code: 'boom'),
+    );
+
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Share via System'));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('Could not share the history'), findsOneWidget);
   });
 }
