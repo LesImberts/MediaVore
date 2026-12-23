@@ -69,6 +69,19 @@ void main() {
       expect(app.workmanager.initialized, isFalse);
       expect(app.workmanager.registered, isEmpty);
     }, workmanagerOverride: _ThrowingWorkmanager());
+
+    testApp(
+      'should boot when an injected registration throws synchronously',
+      (tester, app) async {
+        expect(find.byType(AppTabBar), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+      // [MediaVoreApp] must not let any registration failure escape the
+      // post-frame callback, not only the ones the real one already catches.
+      wrapApp: (_) => MediaVoreApp(
+        registerBackgroundTasks: () => throw StateError('registration failed'),
+      ),
+    );
   });
 }
 

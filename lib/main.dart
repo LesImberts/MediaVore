@@ -327,7 +327,17 @@ class _MediaVoreAppState extends State<MediaVoreApp>
       StartupTrace.instance.mark('app_first_frame');
       // Off the bootstrap critical path: background registration runs after
       // first paint, best-effort, so startup never waits on it.
-      unawaited(widget.registerBackgroundTasks());
+      // Future.sync also turns a synchronous throw into an error, so an
+      // injected callback cannot throw out of the frame either.
+      unawaited(
+        Future<void>.sync(widget.registerBackgroundTasks).catchError((
+          Object error,
+          StackTrace stackTrace,
+        ) {
+          debugPrint('Failed to register background tasks: $error');
+          debugPrint(stackTrace.toString());
+        }),
+      );
     });
   }
 
