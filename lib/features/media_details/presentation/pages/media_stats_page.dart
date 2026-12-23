@@ -516,133 +516,193 @@ class _MediaStatsPageState extends State<MediaStatsPage> {
   void _pickMonth(List<String> availableYears) {
     final sortedYears = List<String>.from(availableYears)
       ..sort((a, b) => a.compareTo(b));
-    final initialPage = sortedYears.indexOf(_selectedYear ?? '');
-    final pageController = PageController(
-      initialPage: initialPage >= 0 ? initialPage : 0,
-    );
 
     showModalBottomSheet<void>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setModalState) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.chevron_left),
-                      tooltip: context.l10n.statsPreviousPeriod,
-                      onPressed: () {
-                        pageController.previousPage(
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeInOut,
-                        );
-                      },
-                    ),
-                    Text(
-                      context.l10n.statsSelectPeriod,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.chevron_right),
-                      tooltip: context.l10n.statsNextPeriod,
-                      onPressed: () {
-                        pageController.nextPage(
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeInOut,
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1),
-              SizedBox(
-                height: 250,
-                child: PageView.builder(
-                  controller: pageController,
-                  itemCount: sortedYears.length,
-                  onPageChanged: (index) {
-                    setModalState(() {
-                      _selectedYear = sortedYears[index];
-                    });
-                    setState(() {
-                      _selectedYear = sortedYears[index];
-                    });
-                  },
-                  itemBuilder: (context, yearIndex) {
-                    final year = sortedYears[yearIndex];
-                    return Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8.0),
-                          child: Text(
-                            year,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 18,
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: GridView.count(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            crossAxisCount: 3,
-                            childAspectRatio: 2,
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            children: statsMonthKeys
-                                .map(
-                                  (m) => InkWell(
-                                    onTap: () {
-                                      setState(() {
-                                        _selectedMonth = m;
-                                        _selectedYear = year;
-                                        _selectedScope =
-                                            StatsScope.specificMonth;
-                                      });
-                                      Navigator.pop(context);
-                                    },
-                                    child: Container(
-                                      margin: const EdgeInsets.all(4),
-                                      decoration: BoxDecoration(
-                                        color:
-                                            _selectedMonth == m &&
-                                                _selectedYear == year &&
-                                                _selectedScope ==
-                                                    StatsScope.specificMonth
-                                            ? Theme.of(
-                                                context,
-                                              ).colorScheme.primaryContainer
-                                            : null,
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(
-                                          color: Theme.of(
-                                            context,
-                                          ).dividerColor.withValues(alpha: 0.1),
-                                        ),
-                                      ),
-                                      alignment: Alignment.center,
-                                      child: Text(_monthLabel(m)),
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                          ),
-                        ),
-                      ],
+      builder: (context) => _MonthPickerSheet(
+        years: sortedYears,
+        selectedYear: _selectedYear,
+        selectedMonth: _selectedMonth,
+        onYearSelected: (year) {
+          setState(() {
+            _selectedYear = year;
+          });
+        },
+        onMonthSelected: (month, year) {
+          setState(() {
+            _selectedMonth = month;
+            _selectedYear = year;
+            _selectedScope = StatsScope.specificMonth;
+          });
+        },
+      ),
+    );
+  }
+}
+
+/// Month/year picker shown by `_MediaStatsPageState._pickMonth`. Owns the
+/// [PageController] of its [PageView] so it lives exactly as long as the sheet
+/// is mounted: disposing it when the route pops would kill it before the exit
+/// animation ends, while the [PageView] is still attached.
+class _MonthPickerSheet extends StatefulWidget {
+  const _MonthPickerSheet({
+    required this.years,
+    required this.selectedYear,
+    required this.selectedMonth,
+    required this.onYearSelected,
+    required this.onMonthSelected,
+  });
+
+  /// Available years, sorted ascending.
+  final List<String> years;
+
+  /// Current selection of the stats page.
+  final String? selectedYear;
+  final String? selectedMonth;
+
+  /// Reports a swiped-to year to the page's state.
+  final ValueChanged<String> onYearSelected;
+
+  /// Reports a tapped month (and its year) to the page's state.
+  final void Function(String month, String year) onMonthSelected;
+
+  @override
+  State<_MonthPickerSheet> createState() => _MonthPickerSheetState();
+}
+
+class _MonthPickerSheetState extends State<_MonthPickerSheet> {
+  late final PageController _pageController;
+
+  /// Year currently shown by the [PageView]; mirrored locally so the sheet
+  /// rebuilds its own highlight while swiping.
+  late String _year;
+
+  @override
+  void initState() {
+    super.initState();
+    final initialPage = widget.years.indexOf(widget.selectedYear ?? '');
+    _pageController = PageController(
+      initialPage: initialPage >= 0 ? initialPage : 0,
+    );
+    _year = widget.selectedYear ?? '';
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.chevron_left),
+                  tooltip: context.l10n.statsPreviousPeriod,
+                  onPressed: () {
+                    _pageController.previousPage(
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeInOut,
                     );
                   },
                 ),
-              ),
-            ],
+                Text(
+                  context.l10n.statsSelectPeriod,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.chevron_right),
+                  tooltip: context.l10n.statsNextPeriod,
+                  onPressed: () {
+                    _pageController.nextPage(
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeInOut,
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
-        ),
+          const Divider(height: 1),
+          SizedBox(
+            height: 250,
+            child: PageView.builder(
+              controller: _pageController,
+              itemCount: widget.years.length,
+              onPageChanged: (index) {
+                setState(() {
+                  _year = widget.years[index];
+                });
+                widget.onYearSelected(widget.years[index]);
+              },
+              itemBuilder: (context, yearIndex) {
+                final year = widget.years[yearIndex];
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8.0),
+                      child: Text(
+                        year,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: GridView.count(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        crossAxisCount: 3,
+                        childAspectRatio: 2,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        children: statsMonthKeys
+                            .map(
+                              (m) => InkWell(
+                                onTap: () {
+                                  widget.onMonthSelected(m, year);
+                                  Navigator.pop(context);
+                                },
+                                child: Container(
+                                  margin: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        widget.selectedMonth == m &&
+                                            _year == year
+                                        ? Theme.of(
+                                            context,
+                                          ).colorScheme.primaryContainer
+                                        : null,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: Theme.of(
+                                        context,
+                                      ).dividerColor.withValues(alpha: 0.1),
+                                    ),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(_monthLabel(m)),
+                                ),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
       ),
-    ).whenComplete(pageController.dispose);
+    );
   }
 }
