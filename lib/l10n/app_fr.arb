@@ -295,6 +295,7 @@
   "detailHistoryShareText": "Historique de visionnage de {title}",
   "detailSaveHistoryDialog": "Enregistrer l'historique",
   "detailSaveFailed": "Échec de l'enregistrement : {error}",
+  "detailHistoryShareFailed": "Impossible de partager l'historique : {error}",
   "detailExportHistory": "Exporter l'historique de ce titre",
   "detailProgress": "Progression : {seen} / {total} épisodes vus",
   "detailOfflineMode": "Mode hors ligne",

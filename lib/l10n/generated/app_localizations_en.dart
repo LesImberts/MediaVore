@@ -1036,6 +1036,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String detailHistoryShareFailed(String error) {
+    return 'Could not share the history: $error';
+  }
+
+  @override
   String get detailExportHistory => 'Export history for this item';
 
   @override
