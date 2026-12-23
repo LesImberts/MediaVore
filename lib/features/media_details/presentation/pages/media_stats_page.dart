@@ -643,6 +643,6 @@ class _MediaStatsPageState extends State<MediaStatsPage> {
           ),
         ),
       ),
-    );
+    ).whenComplete(pageController.dispose);
   }
 }
