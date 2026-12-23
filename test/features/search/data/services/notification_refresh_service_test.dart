@@ -72,17 +72,19 @@ void main() {
 
         final uncaught = <Object>[];
         final done = Completer<void>();
-        runZonedGuarded(
-          () async {
-            await service.refreshReturningSeries(42);
-            // Let any error left on an unlistened future surface.
-            await Future<void>.delayed(Duration.zero);
-            done.complete();
-          },
-          (e, _) {
-            uncaught.add(e);
-            if (!done.isCompleted) done.complete();
-          },
+        unawaited(
+          runZonedGuarded(
+            () async {
+              await service.refreshReturningSeries(42);
+              // Let any error left on an unlistened future surface.
+              await Future<void>.delayed(Duration.zero);
+              done.complete();
+            },
+            (e, _) {
+              uncaught.add(e);
+              if (!done.isCompleted) done.complete();
+            },
+          ),
         );
         await done.future;
 
