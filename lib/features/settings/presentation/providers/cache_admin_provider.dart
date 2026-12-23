@@ -122,11 +122,11 @@ class CacheAdminProvider with ChangeNotifier implements CacheAdminActions {
     notifyListeners();
     try {
       await repository.clearCache(complete: complete);
+      _cacheSize = await repository.getCacheSize();
     } finally {
       _isCacheLoading = false;
       notifyListeners();
     }
-    await updateCacheSize();
   }
 
   @override
@@ -135,11 +135,11 @@ class CacheAdminProvider with ChangeNotifier implements CacheAdminActions {
     notifyListeners();
     try {
       await repository.fillCache();
+      _cacheSize = await repository.getCacheSize();
     } finally {
       _isCacheLoading = false;
       notifyListeners();
     }
-    await updateCacheSize();
   }
 
   @override

@@ -56,6 +56,34 @@ void main() {
       verify(() => mockRepository.clearCache(complete: true)).called(1);
     });
 
+    test('clearCache drops the loading flag exactly once on success', () async {
+      await provider.init();
+      when(() => mockRepository.getCacheSize()).thenAnswer((_) async => 0);
+
+      final loadingStates = <bool>[];
+      provider.addListener(() => loadingStates.add(provider.isCacheLoading));
+
+      await provider.clearCache(complete: true);
+
+      expect(loadingStates, [true, false]);
+      expect(provider.isCacheLoading, isFalse);
+      expect(provider.cacheSize, 0);
+    });
+
+    test('fillCache drops the loading flag exactly once on success', () async {
+      await provider.init();
+      when(() => mockRepository.getCacheSize()).thenAnswer((_) async => 4096);
+
+      final loadingStates = <bool>[];
+      provider.addListener(() => loadingStates.add(provider.isCacheLoading));
+
+      await provider.fillCache();
+
+      expect(loadingStates, [true, false]);
+      expect(provider.isCacheLoading, isFalse);
+      expect(provider.cacheSize, 4096);
+    });
+
     test('exportAllData delegates to repository', () async {
       final data = await provider.exportAllData();
       expect(data, [1, 2, 3]);
