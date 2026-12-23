@@ -51,6 +51,7 @@ class _ListIntersectionPageState extends State<ListIntersectionPage> {
 
   Future<void> _fetchMediaDetails() async {
     final provider = context.read<SearchProvider>();
+    final l10n = context.l10n;
     final entries = widget.sharedPayload.entries;
     if (entries.isEmpty) return;
 
@@ -65,7 +66,7 @@ class _ListIntersectionPageState extends State<ListIntersectionPage> {
       } catch (_) {
         _mediaCache[key] = MediaItem(
           id: entry.id,
-          title: 'Unknown',
+          title: l10n.commonUnknown,
           overview: '',
           releaseDate: '',
           mediaType: entry.type,

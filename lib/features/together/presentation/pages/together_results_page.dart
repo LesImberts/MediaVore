@@ -48,6 +48,7 @@ class _TogetherResultsPageState extends State<TogetherResultsPage> {
   Future<void> _loadItemsDetails() async {
     final searchProvider = context.read<SearchProvider>();
     final session = context.read<TogetherSessionProvider>();
+    final l10n = context.l10n;
 
     // « Un livre » sessions need no TMDB fetch: the candidates come from the
     // local library, matched by Open Library work id.
@@ -84,7 +85,7 @@ class _TogetherResultsPageState extends State<TogetherResultsPage> {
       } catch (_) {
         _mediaCache[key] = MediaItem(
           id: entry.id,
-          title: 'Unknown',
+          title: l10n.commonUnknown,
           overview: '',
           releaseDate: '',
           mediaType: entry.type,

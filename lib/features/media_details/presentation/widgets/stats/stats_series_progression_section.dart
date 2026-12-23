@@ -32,7 +32,7 @@ class SeriesProgressionSection extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      item.title,
+                      titleOrUnknown(item.title, context.l10n),
                       style: const TextStyle(fontWeight: FontWeight.w600),
                       overflow: TextOverflow.ellipsis,
                     ),

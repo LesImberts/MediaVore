@@ -488,7 +488,7 @@ class _InProgressPageState extends State<InProgressPage> {
         l10n.homeEpisodeCode(tailSeason, tailEpisode),
       );
     }
-    return omission.title;
+    return titleOrUnknown(omission.title, l10n);
   }
 
   String _omissionDetail(AppLocalizations l10n, QuickAddOmission omission) {
