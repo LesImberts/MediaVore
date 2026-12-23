@@ -111,6 +111,7 @@ Future<TestApp> bootTestApp(
   FakeTmdb? tmdb,
   FakeImageService? imageService,
   Widget Function(Widget)? wrapApp,
+  FakeWorkmanager? workmanagerOverride,
 }) async {
   final server = tmdb ?? FakeTmdb();
   final live = _isLiveBinding;
@@ -163,7 +164,7 @@ Future<TestApp> bootTestApp(
   }
   // On a device too: a real periodic sync (no initial delay) can run its
   // background isolate mid-test, against the real TMDB and the same Isar.
-  final workmanager = FakeWorkmanager();
+  final workmanager = workmanagerOverride ?? FakeWorkmanager();
   WorkmanagerPlatform.instance = workmanager;
   // Incoming deep links are pushed by the test, on a device too.
   final links = _mockAppLinks(tester);
@@ -405,6 +406,7 @@ void testApp(
   FakeTmdb Function()? tmdb,
   FakeImageService Function()? imageService,
   Widget Function(Widget)? wrapApp,
+  FakeWorkmanager? workmanagerOverride,
   Timeout? timeout,
 }) {
   testWidgets(description, (tester) async {
@@ -414,6 +416,7 @@ void testApp(
       tmdb: tmdb?.call(),
       imageService: imageService?.call(),
       wrapApp: wrapApp,
+      workmanagerOverride: workmanagerOverride,
     );
     try {
       await body(tester, app);

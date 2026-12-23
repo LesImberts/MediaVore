@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -111,23 +113,6 @@ Future<void> _bootstrapServices(
     if (tmdbHttpClientAdapter != null) {
       locator<Dio>().httpClientAdapter = tmdbHttpClientAdapter;
     }
-
-    // Background sync is best-effort: a failure here must not block startup.
-    final isMobile =
-        !kIsWeb &&
-        (defaultTargetPlatform == TargetPlatform.android ||
-            defaultTargetPlatform == TargetPlatform.iOS);
-    if (isMobile) {
-      try {
-        await StartupTrace.instance.span('workmanager', () async {
-          await BackgroundTaskService.initialize();
-          await BackgroundTaskService.registerDailySync();
-        });
-      } catch (e, stackTrace) {
-        debugPrint('Failed to init workmanager: $e');
-        debugPrint(stackTrace.toString());
-      }
-    }
   } finally {
     StartupPrefetch.active = null;
     if (!locator.isRegistered<Isar>()) {
@@ -140,6 +125,28 @@ Future<void> _bootstrapServices(
       if (isar != null && isar.isOpen) await isar.close();
     }
   }
+}
+
+/// Registers the workmanager background tasks, off the bootstrap critical
+/// path: [MediaVoreApp] fires this after the first frame renders and never
+/// awaits it, so a slow or failing platform registration cannot delay first
+/// paint. Mobile-only and best-effort: failures are caught and logged, and
+/// never reach the UI.
+Future<void> registerBackgroundTasks() async {
+  final isMobile =
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+  if (!isMobile) return;
+  await StartupTrace.instance.span('workmanager', () async {
+    try {
+      await BackgroundTaskService.initialize();
+      await BackgroundTaskService.registerDailySync();
+    } catch (e, stackTrace) {
+      debugPrint('Failed to init workmanager: $e');
+      debugPrint(stackTrace.toString());
+    }
+  });
 }
 
 class BootstrapperApp extends StatefulWidget {
@@ -291,8 +298,20 @@ class _StartupErrorScreen extends StatelessWidget {
   }
 }
 
+/// Default [MediaVoreApp.registerBackgroundTasks]: the top-level
+/// [registerBackgroundTasks]. Named because the parameter shadows the function
+/// in `MediaVoreApp`'s initializer.
+const defaultRegisterBackgroundTasks = registerBackgroundTasks;
+
 class MediaVoreApp extends StatefulWidget {
-  const MediaVoreApp({super.key});
+  const MediaVoreApp({
+    super.key,
+    this.registerBackgroundTasks = defaultRegisterBackgroundTasks,
+  });
+
+  /// Best-effort registration of the workmanager tasks, fired (and never
+  /// awaited) after the first frame. Injectable so tests can stub or fail it.
+  final Future<void> Function() registerBackgroundTasks;
 
   @override
   State<MediaVoreApp> createState() => _MediaVoreAppState();
@@ -306,6 +325,9 @@ class _MediaVoreAppState extends State<MediaVoreApp>
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       StartupTrace.instance.mark('app_first_frame');
+      // Off the bootstrap critical path: background registration runs after
+      // first paint, best-effort, so startup never waits on it.
+      unawaited(widget.registerBackgroundTasks());
     });
   }
 
