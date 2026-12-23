@@ -1,5 +1,6 @@
 // StartupPrefetch: opens prefs, the documents dir, Isar and the secure stores
 // in parallel so the bootstrap does not wait for them one after the other.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -131,6 +132,51 @@ void main() {
         expect(tmdbIndex, greaterThan(prefsIndex));
         expect(order[tmdbIndex], 'tmdb:true');
         expect(booksIndex, greaterThan(tmdbIndex));
+      },
+    );
+
+    test(
+      'should open Isar in parallel with prefs and the secure stores',
+      () async {
+        final prefs = await SharedPreferences.getInstance();
+        final documentsDir = Completer<String>();
+        final isarStarted = Completer<String>();
+        final booksGate = Completer<void>();
+        var booksDone = false;
+        final prefetch = StartupPrefetch.start(
+          loadPrefs: () async => prefs,
+          loadDocumentsDir: () => documentsDir.future,
+          loadIsar: (path) {
+            isarStarted.complete(path);
+            return Completer<Isar>().future;
+          },
+          loadTmdb: loadTmdbCredentialStore,
+          loadBooks: (secureStorage) async {
+            await booksGate.future;
+            final store = await GoogleBooksKeyStore.load(
+              secureStorage: secureStorage,
+            );
+            booksDone = true;
+            return store;
+          },
+        );
+
+        // The documents dir is still pending: prefs and the TMDB store load
+        // anyway, they do not wait for Isar.
+        await prefetch.tmdb.timeout(const Duration(seconds: 5));
+        expect(isarStarted.isCompleted, isFalse);
+
+        // The secure stores are still pending: Isar starts opening anyway.
+        documentsDir.complete('/docs');
+        expect(
+          await isarStarted.future.timeout(const Duration(seconds: 5)),
+          '/docs',
+        );
+        expect(booksDone, isFalse);
+
+        booksGate.complete();
+        await prefetch.books;
+        expect(booksDone, isTrue);
       },
     );
 
