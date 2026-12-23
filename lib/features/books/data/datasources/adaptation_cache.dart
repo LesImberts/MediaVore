@@ -8,7 +8,8 @@ import 'package:mediavore/features/books/data/models/wikidata_models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// A cached Wikidata answer: an empty list is a recorded miss, [failed] marks
-/// a failed request that must not be retried before [AdaptationCache.failureTtl].
+/// a failed request that must not be retried before
+/// [AdaptationCache.failureTtl].
 class CachedSourceBooks {
   const CachedSourceBooks(this.books, {this.failed = false});
 

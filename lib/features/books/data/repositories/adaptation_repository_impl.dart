@@ -19,8 +19,8 @@ import 'package:mediavore/features/books/domain/services/isbn.dart';
 /// Manual links stored on the book win over Wikidata; results are cached so a
 /// page opening offline still shows what was already known. A network failure
 /// is logged but not cached, so the query is retried on the next visit once
-/// back online; any other failure stays silent (a debug log) with a short-lived
-/// cache entry.
+/// back online; any other failure stays silent (a debug log) with a cache
+/// entry kept for [AdaptationCache.failureTtl].
 @LazySingleton(as: AdaptationRepository)
 class AdaptationRepositoryImpl implements AdaptationRepository {
   final WikidataDataSource _wikidata;
