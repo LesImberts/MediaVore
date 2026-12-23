@@ -1285,7 +1285,9 @@ class SearchProvider
               if (cacheDate == null ||
                   DateTime.now().difference(cacheDate).inDays >= 2) {
                 try {
-                  BackgroundTaskService.dispatchOneOffRefresh(item.tmdbId);
+                  await BackgroundTaskService.dispatchOneOffRefresh(
+                    item.tmdbId,
+                  );
                 } catch (e) {
                   debugPrint('Failed to dispatch background task: $e');
                 }
