@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:mediavore/core/utils/tmdb_image_utils.dart';
 
 /// The one image cache of the app: keeps posters on disk between launches.
 ///
@@ -11,7 +12,10 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 /// Discover, the swipe stack, the cast and the lists add many more, so Home
 /// posters were evicted between launches and downloaded again.
 ///
-/// This manager raises the bar to [maxObjects] files valid for [stalePeriod].
+/// This manager raises the bar to [maxObjects] files valid for [stalePeriod]:
+/// TMDB posters (content-addressed under [TmdbImageUtils.baseUrl]) stay
+/// trustworthy for a year, while other URLs keep their own Cache-Control
+/// validity via [LongLivedFileService].
 /// [configureImageCache] installs it once at startup, so no call site needs a
 /// `cacheManager` argument (a guard test enforces that).
 class AppImageCacheManager extends CacheManager with ImageCacheManager {
@@ -40,13 +44,17 @@ class AppImageCacheManager extends CacheManager with ImageCacheManager {
       );
 }
 
-/// [FileService] whose responses stay valid for
+/// [FileService] that keeps TMDB image responses valid for
 /// [AppImageCacheManager.stalePeriod].
 ///
-/// TMDB poster paths (`/<hash>.jpg`) are content-addressed: the bytes of a
-/// URL never change, so a file can be trusted for a year without asking the
-/// network again. The content itself is downloaded by the wrapped inner
-/// [FileService]; everything else is delegated to its response.
+/// TMDB poster paths under [TmdbImageUtils.baseUrl] (`/<hash>.jpg`) are
+/// content-addressed: the bytes of a URL never change, so a file can be
+/// trusted for a year without asking the network again. The content itself is
+/// downloaded by the wrapped inner [FileService]. Every other URL (Open
+/// Library / Google Books covers, YouTube thumbnails, or any http(s) URL
+/// [TmdbImageUtils.buildUrl] returns as-is) is delegated to the inner
+/// response unchanged, keeping its own `validTill` from the server
+/// (Cache-Control): those URLs can serve changing bytes.
 class LongLivedFileService extends FileService {
   LongLivedFileService({FileService? inner})
     : _inner = inner ?? HttpFileService();
@@ -59,12 +67,15 @@ class LongLivedFileService extends FileService {
     Map<String, String>? headers,
   }) async {
     final response = await _inner.get(url, headers: headers);
+    if (!url.startsWith(TmdbImageUtils.baseUrl)) {
+      return response;
+    }
     return _LongLivedResponse(response);
   }
 }
 
-/// Response of [LongLivedFileService]: a year of validity, with the bytes and
-/// the headers of the wrapped [FileServiceResponse].
+/// Response of [LongLivedFileService] for a TMDB image: a year of validity,
+/// with the bytes and the headers of the wrapped [FileServiceResponse].
 class _LongLivedResponse implements FileServiceResponse {
   _LongLivedResponse(this.inner);
 
