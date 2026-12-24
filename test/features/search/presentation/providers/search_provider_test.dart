@@ -692,6 +692,272 @@ void main() {
     });
   });
 
+  group('SearchProvider - Stale search responses', () {
+    MediaItem media(int id) =>
+        MediaItem(id: id, title: 'T$id', overview: '', releaseDate: '');
+
+    /// Stubs text `/search` so [slowQuery] resolves through [slow] (movies
+    /// and TV share the future, like the two awaited calls of one page) and
+    /// every other query resolves immediately: movies return
+    /// `[media(fastId)]`, TV returns nothing. People lookups return empty.
+    void stubTextSearch({
+      String slowQuery = 'du',
+      Completer<List<MediaItem>>? slow,
+      int fastId = 2,
+    }) {
+      when(
+        () => mockRepository.searchPeople(any()),
+      ).thenAnswer((_) async => <PersonSummary>[]);
+      when(
+        () => mockRepository.searchMedia(
+          any(),
+          page: any(named: 'page'),
+          type: any(named: 'type'),
+        ),
+      ).thenAnswer((invocation) {
+        final query = invocation.positionalArguments[0] as String;
+        if (query == slowQuery && slow != null) return slow.future;
+        final type =
+            invocation.namedArguments[const Symbol('type')] as MediaType;
+        return Future.value(
+          type == MediaType.movie ? <MediaItem>[media(fastId)] : <MediaItem>[],
+        );
+      });
+    }
+
+    test(
+      'should ignore a stale response that lands after a newer search committed',
+      () async {
+        final slowSearch = Completer<List<MediaItem>>();
+        stubTextSearch(slow: slowSearch);
+
+        // The older query is still in flight when the newer one commits.
+        final oldSearch = provider.searchMedia('du');
+        await provider.searchMedia('dog');
+
+        expect(provider.items.map((item) => item.id), [2]);
+        expect(provider.isLoading, isFalse);
+
+        // The stale old response then lands: it must not overwrite the newer
+        // results, people, error, loading or pagination state.
+        slowSearch.complete(<MediaItem>[media(1)]);
+        await oldSearch;
+
+        expect(provider.items.map((item) => item.id), [2]);
+        expect(provider.peopleResults, isEmpty);
+        expect(provider.error, isNull);
+        expect(provider.errorType, isNull);
+        expect(provider.isLoading, isFalse);
+        expect(provider.hasMore, isTrue);
+        expect(provider.currentQuery, 'dog');
+      },
+    );
+
+    test(
+      'should ignore a stale failure instead of surfacing its error',
+      () async {
+        final slowSearch = Completer<List<MediaItem>>();
+        stubTextSearch(slow: slowSearch);
+
+        final oldSearch = provider.searchMedia('du');
+        await provider.searchMedia('dog');
+
+        slowSearch.completeError(const NetworkException('timeout'));
+        await oldSearch;
+
+        expect(provider.error, isNull);
+        expect(provider.errorType, isNull);
+        expect(provider.isOffline, isFalse);
+        expect(provider.items.map((item) => item.id), [2]);
+      },
+    );
+
+    test(
+      'should not clear the loading flag with a stale response while a newer search is still loading',
+      () async {
+        final slowOld = Completer<List<MediaItem>>();
+        final slowNew = Completer<List<MediaItem>>();
+        stubTextSearch(slow: slowOld);
+        when(
+          () => mockRepository.searchMedia(
+            any(),
+            page: any(named: 'page'),
+            type: any(named: 'type'),
+          ),
+        ).thenAnswer((invocation) {
+          final query = invocation.positionalArguments[0] as String;
+          final type =
+              invocation.namedArguments[const Symbol('type')] as MediaType;
+          if (query == 'du') return slowOld.future;
+          return type == MediaType.movie
+              ? slowNew.future
+              : Future.value(<MediaItem>[]);
+        });
+
+        final oldSearch = provider.searchMedia('du');
+        final newSearch = provider.searchMedia('dog');
+        expect(provider.isLoading, isTrue);
+
+        // The stale older query finishes first: it must leave the newer
+        // search's loading flag untouched.
+        slowOld.complete(<MediaItem>[media(1)]);
+        await oldSearch;
+        expect(provider.isLoading, isTrue);
+        expect(provider.items, isEmpty);
+
+        slowNew.complete(<MediaItem>[media(2)]);
+        await newSearch;
+        expect(provider.isLoading, isFalse);
+        expect(provider.items.map((item) => item.id), [2]);
+      },
+    );
+
+    test(
+      'should ignore a stale fetchNextPage response (no append, no loading flip)',
+      () async {
+        when(
+          () => mockRepository.searchPeople(any()),
+        ).thenAnswer((_) async => <PersonSummary>[]);
+        final nextPage = Completer<List<MediaItem>>();
+        final newerSearch = Completer<List<MediaItem>>();
+        when(
+          () => mockRepository.searchMedia(
+            any(),
+            page: any(named: 'page'),
+            type: any(named: 'type'),
+          ),
+        ).thenAnswer((invocation) {
+          final query = invocation.positionalArguments[0] as String;
+          final page = invocation.namedArguments[const Symbol('page')] as int;
+          final type =
+              invocation.namedArguments[const Symbol('type')] as MediaType;
+          if (query == 'A' && page == 1) {
+            return Future.value(
+              type == MediaType.movie ? <MediaItem>[media(1)] : <MediaItem>[],
+            );
+          }
+          if (query == 'A') return nextPage.future;
+          return type == MediaType.movie
+              ? newerSearch.future
+              : Future.value(<MediaItem>[]);
+        });
+
+        await provider.searchMedia('A');
+        expect(provider.items.map((item) => item.id), [1]);
+
+        final stalePage = provider.fetchNextPage();
+        final newSearch = provider.searchMedia('B');
+
+        // The stale page-2 response lands while the newer search is still
+        // loading: neither appended nor resets its loading flag.
+        nextPage.complete(<MediaItem>[media(99)]);
+        await stalePage;
+        expect(provider.items.map((item) => item.id), [1]);
+        expect(provider.isLoading, isTrue);
+
+        newerSearch.complete(<MediaItem>[media(2)]);
+        await newSearch;
+        expect(provider.isLoading, isFalse);
+        expect(provider.items.map((item) => item.id), [2]);
+      },
+    );
+
+    test(
+      'should not repopulate results from an in-flight search after clearSearch',
+      () async {
+        final slowSearch = Completer<List<MediaItem>>();
+        stubTextSearch(slow: slowSearch);
+
+        final inFlight = provider.searchMedia('du');
+        provider.clearSearch();
+        expect(provider.items, isEmpty);
+        expect(provider.isLoading, isFalse);
+
+        slowSearch.complete(<MediaItem>[media(1)]);
+        await inFlight;
+
+        expect(provider.items, isEmpty);
+        expect(provider.peopleResults, isEmpty);
+        expect(provider.isLoading, isFalse);
+        expect(provider.hasMore, isTrue);
+        expect(provider.errorType, isNull);
+      },
+    );
+
+    test(
+      'should retry a failed next-page batch from its start page (no gap)',
+      () async {
+        provider.setFilters(type: MediaType.movie, hideSeen: true);
+        MediaItem pageItem(int id) =>
+            MediaItem(id: id, title: 'M$id', overview: '', releaseDate: '');
+
+        when(
+          () => mockRepository.searchMedia(any(), type: any(named: 'type')),
+        ).thenAnswer((_) async => [for (var i = 1; i <= 20; i++) pageItem(i)]);
+        when(
+          () => mockRepository.searchMedia(
+            any(),
+            page: 2,
+            type: any(named: 'type'),
+          ),
+        ).thenAnswer((_) async => [pageItem(21), pageItem(22)]);
+        when(
+          () => mockRepository.searchMedia(
+            any(),
+            page: 3,
+            type: any(named: 'type'),
+          ),
+        ).thenThrow(const NetworkException('down'));
+
+        await provider.searchMedia('M');
+        expect(provider.items, hasLength(20));
+
+        // Page 2 is collected but the batch fails on page 3: nothing must be
+        // appended yet, and the cursor returns to the batch start page.
+        await provider.fetchNextPage();
+        expect(provider.items, hasLength(20));
+        expect(provider.errorType, SearchErrorType.offline);
+        expect(provider.isLoading, isFalse);
+
+        clearInteractions(mockRepository);
+        when(
+          () => mockRepository.searchMedia(
+            any(),
+            page: 2,
+            type: any(named: 'type'),
+          ),
+        ).thenAnswer((_) async => [for (var i = 21; i <= 39; i++) pageItem(i)]);
+        when(
+          () => mockRepository.searchMedia(
+            any(),
+            page: 3,
+            type: any(named: 'type'),
+          ),
+        ).thenAnswer((_) async => [for (var i = 40; i <= 58; i++) pageItem(i)]);
+
+        // The retry re-fetches the whole batch from page 2, so no page is
+        // skipped: pages 2 and 3 land in order, and their items fill the
+        // gap left by the abandoned attempt.
+        await provider.retryNextPage();
+        verifyInOrder([
+          () => mockRepository.searchMedia(
+            any(),
+            page: 2,
+            type: any(named: 'type'),
+          ),
+          () => mockRepository.searchMedia(
+            any(),
+            page: 3,
+            type: any(named: 'type'),
+          ),
+        ]);
+        expect(provider.errorType, isNull);
+        final ids = provider.items.map((item) => item.id).toList()..sort();
+        expect(ids, [for (var i = 1; i <= 58; i++) i]);
+      },
+    );
+  });
+
   group('SearchProvider - Seen Status', () {
     test(
       'should load all seen items and deduplicate episodes for TV counts',
