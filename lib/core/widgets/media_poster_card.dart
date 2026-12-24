@@ -308,17 +308,30 @@ class _PosterFace extends StatelessWidget {
         errorBuilder: (context, error, stackTrace) => _withoutImage(context),
       );
     } else if (url != null) {
-      face = CachedNetworkImage(
-        imageUrl: url,
-        fit: BoxFit.cover,
-        fadeInDuration: Duration.zero,
-        fadeOutDuration: Duration.zero,
-        imageBuilder: (context, provider) => _withImage(
-          context,
-          Image(image: provider, fit: BoxFit.cover, excludeFromSemantics: true),
-        ),
-        placeholder: (context, url) => _withoutImage(context),
-        errorWidget: (context, url, error) => _withoutImage(context),
+      face = LayoutBuilder(
+        builder: (context, constraints) {
+          final maxWidth = constraints.maxWidth;
+          return CachedNetworkImage(
+            imageUrl: url,
+            // Decode at the display size instead of the full source size.
+            memCacheWidth: maxWidth.isFinite && maxWidth > 0
+                ? (maxWidth * MediaQuery.devicePixelRatioOf(context)).round()
+                : null,
+            fit: BoxFit.cover,
+            fadeInDuration: Duration.zero,
+            fadeOutDuration: Duration.zero,
+            imageBuilder: (context, provider) => _withImage(
+              context,
+              Image(
+                image: provider,
+                fit: BoxFit.cover,
+                excludeFromSemantics: true,
+              ),
+            ),
+            placeholder: (context, url) => _withoutImage(context),
+            errorWidget: (context, url, error) => _withoutImage(context),
+          );
+        },
       );
     } else {
       face = _withoutImage(context);

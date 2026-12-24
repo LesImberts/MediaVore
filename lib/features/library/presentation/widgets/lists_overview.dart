@@ -331,7 +331,6 @@ class _MiniPosters extends StatelessWidget {
                               : MediaKind.movie,
                           imageUrl: TmdbImageUtils.buildUrl(
                             previews[i].posterPath,
-                            size: TmdbImageSize.w92,
                           ),
                         ),
                       ),

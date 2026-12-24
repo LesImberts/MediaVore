@@ -166,10 +166,7 @@ class SeenHistoryPageState extends State<SeenHistoryPage> {
       return ClipRRect(
         borderRadius: BorderRadius.circular(6),
         child: CachedNetworkImage(
-          imageUrl: TmdbImageUtils.buildUrl(
-            item.posterPath,
-            size: TmdbImageSize.w92,
-          )!,
+          imageUrl: TmdbImageUtils.buildUrl(item.posterPath)!,
           width: 44,
           height: 64,
           fit: BoxFit.cover,

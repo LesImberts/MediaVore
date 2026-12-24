@@ -99,7 +99,7 @@ class ListSagaTile extends StatelessWidget {
                         context,
                         representative,
                         seenCount: provider.getSeenCount(representative),
-                        imageSize: 'w92',
+                        imageSize: 'w185',
                       ),
                     ),
                   ],
