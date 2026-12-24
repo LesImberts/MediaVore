@@ -326,7 +326,8 @@ it with a recorded answer when one is available.
 
 The real Markdown body of the GitHub release **v1.5.1**, as shown by the in-app
 update dialog after `cleanReleaseNotes`
-(`lib/features/settings/presentation/widgets/release_notes.dart`). It is a release-please body, so it exercises every
+(`lib/features/settings/presentation/widgets/release_notes.dart`). It is a
+release-please body, so it exercises every
 stripping rule at once: a version heading linking to the tag compare, one
 commit-hash link per bullet, PR/issue links, and the Android SHA-256 block
 wrapped in the `<!-- mediavore-android-sha256 -->` marker.
@@ -340,7 +341,8 @@ Used by `test/features/settings/presentation/widgets/release_notes_test.dart`
 
 ### When to regenerate
 
-Only when the changelog Markdown format (how release-please orders sections or
-how `.github/workflows/release.yml` composes the body) changes. Do not touch the
-file for a normal feature change: the issue numbers and commit hashes are
-illustrative anyway, and the tests only assert the shape, not the content.
+Only when the changelog Markdown format (how release-please writes sections or
+how `.github/workflows/release.yml` composes the body) changes: fetch the body
+of the latest release again with the command above. The tests assert the
+cleaning rules on this body (`#593` link kept, `ab780d9` commit link and
+checksum block removed), so update their expectations with the fixture.
