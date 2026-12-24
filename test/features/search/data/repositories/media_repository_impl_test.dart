@@ -1854,6 +1854,87 @@ void main() {
         verifyNever(() => mockLocalDataSource.addQuickAddItem(any()));
       },
     );
+
+    test(
+      'should keep a queued episode without an air date when the lead changes',
+      () async {
+        final future = DateTime.now().add(const Duration(days: 5));
+        when(
+          () => mockLocalDataSource.getSeenStatus(1, 'tv'),
+        ).thenAnswer((_) async => [seen(1, 1), seen(1, 2), seen(1, 3)]);
+        when(() => mockLocalDataSource.getQuickAddItems()).thenAnswer(
+          (_) async => [
+            // The "date TBA" fallback anchor: queueNextAfterSeen would not
+            // re-add it after a removal, so the lead change must keep it.
+            QuickAddItemModel(
+              tmdbId: 1,
+              type: 'tv',
+              seasonNumber: 1,
+              episodeNumber: 4,
+              insertedAt: markedAt,
+            ),
+          ],
+        );
+        stubReanchor(ep4AirDate: day(future));
+
+        await earlyRepo.setSeriesEarlyReleaseDays(1, 7);
+        await earlyRepo.reanchorSeries(1);
+
+        verifyNever(
+          () => mockLocalDataSource.removeQuickAddItemByTmdbSeasonEpisode(
+            1,
+            seasonNumber: 1,
+            episodeNumber: 4,
+          ),
+        );
+      },
+    );
+
+    test('should not duplicate the queue when the re-scan finds the same aired '
+        'anchor', () async {
+      final future = DateTime.now().add(const Duration(days: 5));
+      when(
+        () => mockLocalDataSource.getSeenStatus(1, 'tv'),
+      ).thenAnswer((_) async => [seen(1, 1), seen(1, 2), seen(1, 3)]);
+      when(() => mockLocalDataSource.getQuickAddItems()).thenAnswer(
+        (_) async => [
+          QuickAddItemModel(
+            tmdbId: 1,
+            type: 'tv',
+            seasonNumber: 1,
+            episodeNumber: 4,
+            insertedAt: markedAt,
+            airDate: DateTime.parse(day(future)),
+          ),
+        ],
+      );
+      stubReanchor(ep4AirDate: day(future));
+
+      await earlyRepo.setSeriesEarlyReleaseDays(1, 7);
+      await earlyRepo.reanchorSeries(1);
+
+      // The queued anchor is still available with the new lead, so it is
+      // never removed.
+      verifyNever(
+        () => mockLocalDataSource.removeQuickAddItemByTmdbSeasonEpisode(
+          1,
+          seasonNumber: 1,
+          episodeNumber: 4,
+        ),
+      );
+      // The re-scan finds the very same episode; against the real Isar data
+      // source, addQuickAddItem skips an existing tmdb/season/episode, so
+      // the queue keeps a single row. At this level the honest assertion is
+      // that the existing entry is untouched and the re-added episode is
+      // the same one.
+      final captured = verify(
+        () => mockLocalDataSource.addQuickAddItem(captureAny()),
+      ).captured;
+      expect(captured, hasLength(1));
+      final quick = captured.single as QuickAddItemModel;
+      expect((quick.seasonNumber, quick.episodeNumber), (1, 4));
+      expect(quick.airDate, DateTime.parse(day(future)));
+    });
   });
 
   group('addAllToList', () {

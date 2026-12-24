@@ -133,21 +133,26 @@ class QuickAddService {
   }
 
   /// Re-anchors [tmdbId]'s Quick Add entry after its early-release lead
-  /// changed: drops any queued episode that no longer counts as available with
-  /// the current lead, then re-queues the next available episode after the
-  /// viewing tail ([queueNextAfterSeen], which respects opt-outs).
+  /// changed: drops any queued episode with a known air date that no longer
+  /// counts as available with the current lead, then re-queues the next
+  /// available episode after the viewing tail ([queueNextAfterSeen], which
+  /// respects opt-outs). Undated ("date TBA") anchors are kept.
   Future<void> reanchorSeries(int tmdbId) async {
     final now = DateTime.now();
     final leadDays = earlyReleaseDays?.call(tmdbId) ?? 0;
 
     // Drop queued episodes that are no longer available with the new lead
     // (an aired anchor stays; one only reachable through early release does
-    // not, so turning the lead off removes it from the queue).
+    // not, so turning the lead off removes it from the queue). Undated
+    // anchors — the "date TBA" fallback, or rows stored before an air date
+    // was known — are kept: [isAvailable] cannot judge them, and removing
+    // them would lose the anchor without [queueNextAfterSeen] re-adding it.
     final queued = await localDataSource.getQuickAddItems();
     for (final item in queued) {
       final season = item.seasonNumber;
       final episode = item.episodeNumber;
       if (item.tmdbId != tmdbId || season == null || episode == null) continue;
+      if (item.airDate == null) continue;
       final available = isAvailable(
         EpisodeRef(
           seasonNumber: season,
