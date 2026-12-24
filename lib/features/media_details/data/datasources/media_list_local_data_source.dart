@@ -216,6 +216,9 @@ class MediaListLocalDataSource {
     });
   }
 
+  /// Removes the seen entries of [tmdbId] of [type], scoped to a season
+  /// and/or an episode when those are provided; otherwise every viewing of
+  /// the title (a movie, or a whole series) is removed.
   Future<void> removeFromSeen(
     int tmdbId,
     String type, {
@@ -223,13 +226,17 @@ class MediaListLocalDataSource {
     int? episodeNumber,
   }) async {
     await _isar.writeTxn(() async {
-      await _isar.seenItemModels
+      var query = _isar.seenItemModels
           .filter()
           .tmdbIdEqualTo(tmdbId)
-          .typeEqualTo(type)
-          .seasonNumberEqualTo(seasonNumber)
-          .episodeNumberEqualTo(episodeNumber)
-          .deleteAll();
+          .typeEqualTo(type);
+      if (seasonNumber != null) {
+        query = query.seasonNumberEqualTo(seasonNumber);
+      }
+      if (episodeNumber != null) {
+        query = query.episodeNumberEqualTo(episodeNumber);
+      }
+      await query.deleteAll();
     });
   }
 
@@ -646,9 +653,15 @@ class MediaListLocalDataSource {
     });
   }
 
-  Future<void> removeQuickAddItemsByTmdb(int tmdbId) async {
+  /// Removes the Quick Add queue entries of [tmdbId] of [type]; the series'
+  /// opt-outs are never touched.
+  Future<void> removeQuickAddItemsByTmdb(int tmdbId, String type) async {
     await _isar.writeTxn(() async {
-      await _isar.quickAddItemModels.filter().tmdbIdEqualTo(tmdbId).deleteAll();
+      await _isar.quickAddItemModels
+          .filter()
+          .tmdbIdEqualTo(tmdbId)
+          .typeEqualTo(type)
+          .deleteAll();
     });
   }
 
