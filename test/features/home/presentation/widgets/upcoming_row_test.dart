@@ -39,7 +39,7 @@ void main() {
       final poster = tester.widget<MediaPosterCard>(
         find.byType(MediaPosterCard),
       );
-      expect(poster.data.imageUrl, endsWith('/w92/dune.jpg'));
+      expect(poster.data.imageUrl, endsWith('/w185/dune.jpg'));
       // The date badge is gone: its day number is not drawn on its own.
       expect(find.text('18'), findsNothing);
       // The date stays readable in the subtitle.

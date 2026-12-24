@@ -83,7 +83,7 @@ void main() {
                 context,
                 item(type: MediaType.tv, seasons: 1, posterPath: '/p.jpg'),
                 seenCount: 1,
-                imageSize: 'w92',
+                imageSize: 'w185',
               );
               return const SizedBox();
             },
@@ -93,7 +93,7 @@ void main() {
 
       expect(data.title, 'Dune');
       expect(data.kind, MediaKind.series);
-      expect(data.imageUrl, 'https://image.tmdb.org/t/p/w92/p.jpg');
+      expect(data.imageUrl, 'https://image.tmdb.org/t/p/w185/p.jpg');
       expect(data.caption, '2021 · 1 season');
       expect(data.seen, MediaSeenState.inProgress);
     });
