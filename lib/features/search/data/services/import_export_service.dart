@@ -15,6 +15,7 @@ import 'package:mediavore/features/media_details/data/models/quick_add_item_mode
 import 'package:mediavore/features/media_details/data/models/quick_add_opt_out_model.dart';
 import 'package:mediavore/features/media_details/data/models/seen_item_model.dart';
 import 'package:mediavore/features/search/data/services/media_details_service.dart';
+import 'package:mediavore/features/search/data/services/series_early_release_store.dart';
 import 'package:mediavore/features/search/data/services/series_rewatch_store.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 
@@ -37,6 +38,10 @@ class ImportExportService {
   /// rewatch and imports none.
   final SeriesRewatchStore? rewatchStore;
 
+  /// Per-series early-release leads, persisted in SharedPreferences; `null`
+  /// exports no early release and imports none.
+  final SeriesEarlyReleaseStore? earlyReleaseStore;
+
   ImportExportService({
     required this.localDataSource,
     required this.details,
@@ -44,6 +49,7 @@ class ImportExportService {
     this.bookDataSource,
     this.localeService,
     this.rewatchStore,
+    this.earlyReleaseStore,
   });
 
   /// Strings for progress messages, in the current app language.
@@ -78,6 +84,7 @@ class ImportExportService {
       lists: lists,
       optOuts: optOutModels,
       rewatchStarts: rewatchStore?.getAll() ?? {},
+      earlyReleaseDays: earlyReleaseStore?.getAll() ?? {},
       manualMedia: manualModels,
       books: bookModels,
       bookReads: bookReads,
@@ -111,6 +118,7 @@ class ImportExportService {
       lists: envelope.lists,
       optOuts: envelope.optOuts,
       rewatchStarts: envelope.rewatchStarts,
+      earlyReleaseDays: envelope.earlyReleaseDays,
     );
 
     await localDataSource.importAll(
@@ -131,6 +139,13 @@ class ImportExportService {
     if (remapped.rewatchStarts.isNotEmpty) {
       await rewatchStore?.importAll(remapped.rewatchStarts, mode: mode);
     }
+    // Same rule for the early-release leads.
+    if (remapped.earlyReleaseDays.isNotEmpty) {
+      await earlyReleaseStore?.replaceOrMerge(
+        remapped.earlyReleaseDays,
+        mode: mode,
+      );
+    }
     onProgress?.call(1.0, _l10n.progressImportComplete);
   }
 
@@ -144,6 +159,7 @@ class ImportExportService {
       Map<String, List<MediaListItem>> lists,
       List<QuickAddOptOutModel> optOuts,
       Map<int, DateTime> rewatchStarts,
+      Map<int, int> earlyReleaseDays,
     })
   >
   _remapManualIdsIfNeeded({
@@ -156,6 +172,7 @@ class ImportExportService {
     required Map<String, List<MediaListItem>> lists,
     required List<QuickAddOptOutModel> optOuts,
     required Map<int, DateTime> rewatchStarts,
+    required Map<int, int> earlyReleaseDays,
   }) async {
     if (mode == ImportMode.replace ||
         manualMedia.isEmpty ||
@@ -169,6 +186,7 @@ class ImportExportService {
         lists: lists,
         optOuts: optOuts,
         rewatchStarts: rewatchStarts,
+        earlyReleaseDays: earlyReleaseDays,
       );
     }
 
@@ -235,6 +253,7 @@ class ImportExportService {
         lists: lists,
         optOuts: optOuts,
         rewatchStarts: rewatchStarts,
+        earlyReleaseDays: earlyReleaseDays,
       );
     }
 
@@ -311,6 +330,10 @@ class ImportExportService {
       ],
       rewatchStarts: {
         for (final entry in rewatchStarts.entries)
+          remap(entry.key): entry.value,
+      },
+      earlyReleaseDays: {
+        for (final entry in earlyReleaseDays.entries)
           remap(entry.key): entry.value,
       },
     );

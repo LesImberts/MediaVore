@@ -335,6 +335,20 @@ abstract class MediaRepository {
   /// Clear any active series rewatch cycle.
   Future<void> clearSeriesRewatchStart(int tmdbId);
 
+  /// Days before their air date that episodes of a series count as available
+  /// ("episodes available early"), 0 when the series has no early release.
+  int getSeriesEarlyReleaseDays(int tmdbId);
+
+  /// Sets how many days before their air date episodes of a series count as
+  /// available; a value of 0 or less turns the early release off.
+  Future<void> setSeriesEarlyReleaseDays(int tmdbId, int leadDays);
+
+  /// Re-anchors a series' Quick Add / Upcoming entry after its early-release
+  /// lead changed: drops any queued episode that no longer counts as available
+  /// with the current lead, then re-queues the next available episode from the
+  /// viewing tail (opt-outs respected).
+  Future<void> reanchorSeries(int tmdbId);
+
   /// Creates a new manual media item with an auto-generated negative ID.
   Future<ManualMedia> createManualMedia({
     required ManualMediaKind kind,

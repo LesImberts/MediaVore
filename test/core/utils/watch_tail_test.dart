@@ -275,6 +275,52 @@ void main() {
     });
   });
 
+  group('isAvailable', () {
+    final now = DateTime(2024, 6, 10);
+    EpisodeRef episode(DateTime airDate) => ep(1, 1, airDate: airDate);
+
+    test('should match the aired rule with a zero lead', () {
+      expect(isAvailable(episode(now), now), isTrue);
+      expect(isAvailable(episode(DateTime(2024, 6, 10, 23)), now), isTrue);
+      expect(isAvailable(episode(DateTime(2024, 6, 11)), now), isFalse);
+    });
+
+    test('should count an episode airing within the lead', () {
+      // Lead of 7 days: airing on the 17th counts on the 10th.
+      expect(
+        isAvailable(episode(DateTime(2024, 6, 17)), now, leadDays: 7),
+        isTrue,
+      );
+      expect(
+        isAvailable(episode(DateTime(2024, 6, 17, 23)), now, leadDays: 7),
+        isTrue,
+      );
+    });
+
+    test('should not count an episode airing after the lead window', () {
+      expect(
+        isAvailable(episode(DateTime(2024, 6, 18)), now, leadDays: 7),
+        isFalse,
+      );
+    });
+
+    test('should never count an episode without an air date', () {
+      expect(isAvailable(ep(1, 1), now, leadDays: 7), isFalse);
+    });
+
+    test('should compare calendar days, independent of the time of day', () {
+      // Air date falls later the same local day: still available.
+      expect(
+        isAvailable(
+          ep(1, 1, airDate: DateTime(2024, 6, 17, 8)),
+          DateTime(2024, 6, 17, 6),
+          leadDays: 7,
+        ),
+        isTrue,
+      );
+    });
+  });
+
   /// Adds the new helpers that back the notification anchor.
   group('aired-unseen anchor helpers', () {
     test('should return the earliest aired unseen episode after the tail', () {
@@ -385,6 +431,44 @@ void main() {
       );
 
       expect(next?.episodeNumber, 3);
+    });
+
+    test('should count episodes within the early-release lead', () {
+      final now = DateTime(2024, 6, 10);
+      final tail = WatchTail(
+        seasonNumber: 1,
+        episodeNumber: 1,
+        seenDate: DateTime(2024),
+      );
+
+      final next = findFirstAiredUnseenAfterTail(
+        tail: tail,
+        episodes: [ep(1, 2, airDate: DateTime(2024, 6, 15))],
+        seenEpisodeKeys: const {},
+        now: now,
+        leadDays: 7,
+      );
+
+      expect(next?.episodeNumber, 2);
+    });
+
+    test('should ignore episodes outside the early-release lead', () {
+      final now = DateTime(2024, 6, 10);
+      final tail = WatchTail(
+        seasonNumber: 1,
+        episodeNumber: 1,
+        seenDate: DateTime(2024),
+      );
+
+      final next = findFirstAiredUnseenAfterTail(
+        tail: tail,
+        episodes: [ep(1, 2, airDate: DateTime(2024, 6, 18))],
+        seenEpisodeKeys: const {},
+        now: now,
+        leadDays: 7,
+      );
+
+      expect(next, isNull);
     });
 
     test('seriesStartTail should sit before the first episode', () {

@@ -1314,6 +1314,24 @@
       }
     }
   },
+  "seriesEarlyReleaseTitle": "Episodes available early",
+  "@seriesEarlyReleaseTitle": {
+    "description": "Entry label and dialog title for the per-series \"episodes available early\" setting"
+  },
+  "seriesEarlyReleaseValue": "{count, plural, =1{1 day early} other{{count} days early}}",
+  "@seriesEarlyReleaseValue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "seriesEarlyReleaseOff": "Off",
+  "seriesEarlyReleaseDescription": "Episodes of this series count as available before their TMDB air date, so they show up early (handy for daily soaps).",
+  "seriesEarlyReleaseEnableLabel": "Count episodes as available early",
+  "seriesEarlyReleaseDaysLabel": "Days before the air date",
+  "seriesEarlyReleaseFewerDays": "Fewer days",
+  "seriesEarlyReleaseMoreDays": "More days",
   "detailMoreActions": "More actions",
   "detailShare": "Share",
   "detailShareHint": "Link to the title page",

@@ -16,20 +16,23 @@ class NextEpisodeScanner {
 
   /// Finds the episode to anchor a series to.
   ///
-  /// [NextEpisodeScan.episode] is the first episode after [tail] that aired and
-  /// has not been seen; when every aired episode is seen it falls back to the
-  /// first unseen episode regardless of air date (an announced or undated one,
-  /// rendered as "date TBA" when it has no air date). Episodes whose key is in
-  /// [seenKeys] are skipped, as are those rejected by [where] (see
-  /// [findNextEpisodeAfterTail]). [NextEpisodeScan.complete] is `false` when a
-  /// season could not be evaluated, so the caller can avoid destructive
-  /// reconciliation on partial data.
+  /// [NextEpisodeScan.episode] is the first episode after [tail] that is
+  /// available ([leadDays] days before its air date counts, see
+  /// [isAvailable]) and has not been seen; when every available episode is
+  /// seen it falls back to the first unseen episode regardless of air date (an
+  /// announced or undated one, rendered as "date TBA" when it has no air
+  /// date). Episodes whose key is in [seenKeys] are skipped, as are those
+  /// rejected by [where] (see [findNextEpisodeAfterTail]).
+  /// [NextEpisodeScan.complete] is `false` when a season could not be
+  /// evaluated, so the caller can avoid destructive reconciliation on partial
+  /// data.
   Future<NextEpisodeScan> scan(
     MediaItem? detailsItem,
     WatchTail tail,
     Set<String> seenKeys, {
     required bool forceRemote,
     required DateTime now,
+    int leadDays = 0,
     bool Function(EpisodeRef episode)? where,
   }) async {
     final series = detailsItem;
@@ -94,6 +97,7 @@ class NextEpisodeScanner {
         episodes: episodes,
         seenEpisodeKeys: seenKeys,
         now: now,
+        leadDays: leadDays,
         where: where,
       );
       // The first aired unseen episode is final: any later episode sits after it.

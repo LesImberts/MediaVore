@@ -39,6 +39,7 @@ class MockManualMediaLocalDataSource extends Mock
 
 class MockMediaRepository extends Mock implements MediaRepository {
   final Map<int, DateTime> _rewatchStarts = {};
+  final Map<int, int> _earlyReleaseDays = {};
 
   @override
   DateTime? getSeriesRewatchStart(int tmdbId) {
@@ -49,6 +50,41 @@ class MockMediaRepository extends Mock implements MediaRepository {
           as DateTime?;
     } catch (_) {
       return _rewatchStarts[tmdbId];
+    }
+  }
+
+  @override
+  int getSeriesEarlyReleaseDays(int tmdbId) {
+    try {
+      return super.noSuchMethod(
+            Invocation.method(#getSeriesEarlyReleaseDays, [tmdbId]),
+          )
+          as int;
+    } catch (_) {
+      return _earlyReleaseDays[tmdbId] ?? 0;
+    }
+  }
+
+  @override
+  Future<void> setSeriesEarlyReleaseDays(int tmdbId, int leadDays) {
+    try {
+      return super.noSuchMethod(
+            Invocation.method(#setSeriesEarlyReleaseDays, [tmdbId, leadDays]),
+          )
+          as Future<void>;
+    } catch (_) {
+      _earlyReleaseDays[tmdbId] = leadDays;
+      return Future.value();
+    }
+  }
+
+  @override
+  Future<void> reanchorSeries(int tmdbId) {
+    try {
+      return super.noSuchMethod(Invocation.method(#reanchorSeries, [tmdbId]))
+          as Future<void>;
+    } catch (_) {
+      return Future.value();
     }
   }
 

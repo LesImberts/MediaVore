@@ -36,6 +36,11 @@ class ExportEnvelope {
   /// the current cycle (`rewatch.csv`). Empty when nothing is being rewatched.
   final Map<int, DateTime> rewatchStarts;
 
+  /// Per-series early-release lead in days, keyed by series id
+  /// (`early_release.csv`). Empty when no series has "episodes available
+  /// early".
+  final Map<int, int> earlyReleaseDays;
+
   /// Manually added media items (negative local IDs).
   final List<ManualMediaModel> manualMedia;
 
@@ -73,6 +78,7 @@ class ExportEnvelope {
     Map<String, List<MediaListItem>>? lists,
     List<QuickAddOptOutModel>? optOuts,
     Map<int, DateTime>? rewatchStarts,
+    Map<int, int>? earlyReleaseDays,
     List<ManualMediaModel>? manualMedia,
     List<BookModel>? books,
     List<BookReadRecord>? bookReads,
@@ -84,6 +90,7 @@ class ExportEnvelope {
        lists = lists ?? {},
        optOuts = optOuts ?? [],
        rewatchStarts = rewatchStarts ?? {},
+       earlyReleaseDays = earlyReleaseDays ?? {},
        manualMedia = manualMedia ?? [],
        books = books ?? [],
        bookReads = bookReads ?? [],
@@ -243,6 +250,17 @@ class ExportEnvelope {
         rewatchRows.add([entry.key, _date(entry.value)]);
       }
       _addCsv(archive, 'rewatch.csv', rewatchRows);
+    }
+
+    // early_release.csv
+    if (earlyReleaseDays.isNotEmpty) {
+      final earlyRows = <List<dynamic>>[
+        ['tmdbId', 'leadDays'],
+      ];
+      for (final entry in earlyReleaseDays.entries) {
+        earlyRows.add([entry.key, entry.value]);
+      }
+      _addCsv(archive, 'early_release.csv', earlyRows);
     }
 
     // manualmedia.csv
@@ -604,6 +622,17 @@ class ExportEnvelope {
       rewatchStarts[id] = start;
     }
 
+    final earlyReleaseDays = <int, int>{};
+    for (final r in _RowReader.rowsOf('early_release.csv', tables, warnings)) {
+      final id = r.tmdbId();
+      final lead = r.optInt('leadDays');
+      if (id == null || lead == null || lead <= 0) {
+        if (id != null) r.warn('invalid leadDays "${r.raw('leadDays')}"');
+        continue;
+      }
+      earlyReleaseDays[id] = lead;
+    }
+
     final manualMedia = <ManualMediaModel>[];
     for (final r in _RowReader.rowsOf('manualmedia.csv', tables, warnings)) {
       final localId = r.optInt('localId');
@@ -756,6 +785,7 @@ class ExportEnvelope {
       lists: lists,
       optOuts: optOuts,
       rewatchStarts: rewatchStarts,
+      earlyReleaseDays: earlyReleaseDays,
       manualMedia: manualMediaWithEpisodes,
       books: books,
       bookReads: bookReads,
@@ -829,6 +859,7 @@ class ExportEnvelope {
     'lists.csv',
     'optouts.csv',
     'rewatch.csv',
+    'early_release.csv',
     'manualmedia.csv',
     'manualepisodes.csv',
     'books.csv',

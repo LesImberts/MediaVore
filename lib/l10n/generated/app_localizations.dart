@@ -3003,6 +3003,54 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{Watched 1 time} other{Watched {count} times}}'**
   String detailSeriesWatchedTimes(int count);
 
+  /// Entry label and dialog title for the per-series "episodes available early" setting
+  ///
+  /// In en, this message translates to:
+  /// **'Episodes available early'**
+  String get seriesEarlyReleaseTitle;
+
+  /// No description provided for @seriesEarlyReleaseValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day early} other{{count} days early}}'**
+  String seriesEarlyReleaseValue(int count);
+
+  /// No description provided for @seriesEarlyReleaseOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get seriesEarlyReleaseOff;
+
+  /// No description provided for @seriesEarlyReleaseDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Episodes of this series count as available before their TMDB air date, so they show up early (handy for daily soaps).'**
+  String get seriesEarlyReleaseDescription;
+
+  /// No description provided for @seriesEarlyReleaseEnableLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Count episodes as available early'**
+  String get seriesEarlyReleaseEnableLabel;
+
+  /// No description provided for @seriesEarlyReleaseDaysLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Days before the air date'**
+  String get seriesEarlyReleaseDaysLabel;
+
+  /// No description provided for @seriesEarlyReleaseFewerDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Fewer days'**
+  String get seriesEarlyReleaseFewerDays;
+
+  /// No description provided for @seriesEarlyReleaseMoreDays.
+  ///
+  /// In en, this message translates to:
+  /// **'More days'**
+  String get seriesEarlyReleaseMoreDays;
+
   /// No description provided for @detailMoreActions.
   ///
   /// In en, this message translates to:

@@ -159,6 +159,28 @@ other collections.
 Added without a version bump: older apps skip the unknown entry, and archives
 without it import no rewatch cycle.
 
+### `early_release.csv`
+
+Columns: `tmdbId`, `leadDays`
+
+- `tmdbId` — int, the series (TMDB id, or negative local id for a manual
+  series).
+- `leadDays` — int, how many days before their air date the series' episodes
+  count as available ("episodes available early").
+
+Optional file: it is only present when at least one series has the early
+release lead, and an archive without it imports no lead. Its rows are skipped
+with a warning when `tmdbId` is missing or not an integer, or `leadDays` is
+not a positive integer.
+
+Import rules: **replace** replaces every stored early-release lead with the
+rows of the file; **append** and **merge** keep, per series, the imported lead
+when the file carries one and the local lead otherwise. Negative manual local
+ids are remapped like the other collections.
+
+Added without a version bump: older apps skip the unknown entry, and archives
+without it import no early release.
+
 ### `manualmedia.csv`
 
 Columns: `localId`, `kind`, `title`, `originalTitle`, `overview`, `releaseDate`, `runtime`, `seasons`, `posterPath`, `genres`, `originCountries`, `sourceUrl`, `sourceProvider`, `createdAt`, `updatedAt`

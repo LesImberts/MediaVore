@@ -1861,6 +1861,40 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get seriesEarlyReleaseTitle => 'Épisodes disponibles en avance';
+
+  @override
+  String seriesEarlyReleaseValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count j d\'avance',
+      one: '1 j d\'avance',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesEarlyReleaseOff => 'Désactivé';
+
+  @override
+  String get seriesEarlyReleaseDescription =>
+      'Les épisodes de cette série comptent comme disponibles avant leur date de diffusion TMDB, et apparaissent donc en avance (pratique pour les feuilletons).';
+
+  @override
+  String get seriesEarlyReleaseEnableLabel =>
+      'Compter les épisodes comme disponibles en avance';
+
+  @override
+  String get seriesEarlyReleaseDaysLabel => 'Jours avant la diffusion';
+
+  @override
+  String get seriesEarlyReleaseFewerDays => 'Moins de jours';
+
+  @override
+  String get seriesEarlyReleaseMoreDays => 'Plus de jours';
+
+  @override
   String get detailMoreActions => 'Plus d\'actions';
 
   @override

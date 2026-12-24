@@ -71,6 +71,9 @@ void main() {
     ).thenReturn(PreviousEpisodesBehavior.ask);
 
     when(() => mockSearchProvider.seenItems).thenReturn([]);
+    when(
+      () => mockSearchProvider.getSeriesEarlyReleaseDays(any()),
+    ).thenReturn(0);
     when(() => mockSearchProvider.listNames).thenReturn(['watchlist']);
     when(() => mockSearchProvider.isItemInList(any(), any())).thenReturn(false);
     when(
@@ -293,6 +296,54 @@ void main() {
 
       expect(find.text('E1: Aired Episode'), findsOneWidget);
       expect(find.text('E2: Future Episode'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'episode airing within the early-release lead is shown and not greyed under hideNonReleased',
+    (tester) async {
+      final soon = DateTime.now().add(const Duration(days: 5));
+      String day(DateTime d) =>
+          '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+      final episodes = [
+        {
+          'episode_number': 1,
+          'name': 'Aired Episode',
+          'air_date': '2020-01-01',
+          'runtime': 45,
+        },
+        {
+          'episode_number': 2,
+          'name': 'Early Episode',
+          'air_date': day(soon),
+          'runtime': 45,
+        },
+      ];
+
+      when(() => mockSettingsProvider.hideNonReleased).thenReturn(true);
+      when(
+        () => mockSearchProvider.getSeriesEarlyReleaseDays(any()),
+      ).thenReturn(7);
+
+      await tester.pumpWidget(
+        buildWidget(
+          item: tTvItem,
+          seenStatus: const [],
+          expandedSeason: 1,
+          episodesBySeason: {1: episodes},
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Episode 2 airs in 5 days, inside the 7-day lead: it stays visible
+      // even with hideNonReleased enabled, and is not greyed out.
+      expect(find.text('E1: Aired Episode'), findsOneWidget);
+      expect(find.text('E2: Early Episode'), findsOneWidget);
+      final earlyRow = find.ancestor(
+        of: find.text('E2: Early Episode'),
+        matching: find.byType(Opacity),
+      );
+      expect(tester.widget<Opacity>(earlyRow.first).opacity, 1.0);
     },
   );
 

@@ -164,6 +164,47 @@ void main() {
       expect(result.complete, isTrue);
     });
 
+    test('should surface an episode within the early-release lead', () async {
+      // Airs on 2026-06-05, which is 4 days after `now` (2026-06-01) and
+      // thus inside a 7-day lead.
+      stubCachedSeason(1, episodes([(1, past), (2, '2026-06-05')]));
+
+      final result = await scanner.scan(
+        series([season(1)]),
+        tail(1, 1),
+        {},
+        forceRemote: false,
+        now: DateTime(2026, 6),
+        leadDays: 7,
+      );
+
+      expect(result.episode?.seasonNumber, 1);
+      expect(result.episode?.episodeNumber, 2);
+      expect(result.complete, isTrue);
+    });
+
+    test(
+      'should keep a 7-day-lead episode out of reach beyond the window',
+      () async {
+        // Airs on 2026-06-12, 11 days after `now` and outside the lead.
+        stubCachedSeason(1, episodes([(1, past), (2, '2026-06-12')]));
+
+        final result = await scanner.scan(
+          series([season(1)]),
+          tail(1, 1),
+          {},
+          forceRemote: false,
+          now: DateTime(2026, 6),
+          leadDays: 7,
+          where: (episode) =>
+              isAvailable(episode, DateTime(2026, 6), leadDays: 7),
+        );
+
+        expect(result.episode, isNull);
+        expect(result.complete, isTrue);
+      },
+    );
+
     test(
       'should mark the scan incomplete when a season with episodes fails',
       () async {

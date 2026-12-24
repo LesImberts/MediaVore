@@ -4,6 +4,7 @@ import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/utils/formatters.dart';
 import 'package:mediavore/core/utils/release_sort.dart';
+import 'package:mediavore/core/utils/watch_tail.dart';
 import 'package:mediavore/core/widgets/app_tap_target.dart';
 import 'package:mediavore/core/widgets/media_kind.dart';
 import 'package:mediavore/core/widgets/media_poster_card.dart';
@@ -23,10 +24,16 @@ class UpcomingRow extends StatelessWidget {
     required this.onOpen,
     required this.onMarkSeen,
     required this.onMenu,
+    this.leadDays = 0,
   });
 
   final NotifiedItem item;
   final DateTime now;
+
+  /// Days before their air date that episodes of the series of [item] count as
+  /// available ("episodes available early"); only applied to TV episodes.
+  /// 0 keeps the evergreen "out today or earlier" rule.
+  final int leadDays;
 
   /// Opens the title.
   final VoidCallback onOpen;
@@ -41,10 +48,27 @@ class UpcomingRow extends StatelessWidget {
   /// Width of the poster, as in the rows of "In progress".
   static const double posterWidth = 40;
 
-  /// Out today or earlier: it can be marked as seen.
-  static bool isReleased(NotifiedItem item, DateTime now) {
+  /// Out today or earlier: it can be marked as seen. A TV episode airing
+  /// within its series' early-release window counts as out as well.
+  static bool isReleased(NotifiedItem item, DateTime now, {int leadDays = 0}) {
     final date = item.releaseDate;
-    return date != null && !date.isAfter(now);
+    if (date == null) return false;
+    if (item.type == MediaType.tv &&
+        item.seasonNumber != null &&
+        item.episodeNumber != null &&
+        leadDays > 0 &&
+        isAvailable(
+          EpisodeRef(
+            seasonNumber: item.seasonNumber!,
+            episodeNumber: item.episodeNumber!,
+            airDate: date,
+          ),
+          now,
+          leadDays: leadDays,
+        )) {
+      return true;
+    }
+    return !date.isAfter(now);
   }
 
   @override
@@ -54,7 +78,7 @@ class UpcomingRow extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final kind = MediaKind.fromMediaType(item.type);
     final date = item.releaseDate?.toLocal();
-    final released = isReleased(item, now);
+    final released = isReleased(item, now, leadDays: leadDays);
     final season = item.seasonNumber;
     final episode = item.episodeNumber;
     final runtime = Formatters.formatRuntime(item.runtime);

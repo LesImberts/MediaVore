@@ -28,6 +28,7 @@ import 'package:mediavore/features/search/data/services/notification_refresh_ser
 import 'package:mediavore/features/search/data/services/quick_add_service.dart';
 import 'package:mediavore/features/search/data/services/repository_lifecycle.dart';
 import 'package:mediavore/features/search/data/services/seen_service.dart';
+import 'package:mediavore/features/search/data/services/series_early_release_store.dart';
 import 'package:mediavore/features/search/data/services/series_rewatch_store.dart';
 import 'package:mediavore/features/search/domain/entities/search_filters.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
@@ -71,6 +72,7 @@ class MediaRepositoryImpl implements MediaRepository {
   late final ImportExportService _importExport;
   late final RepositoryLifecycle _lifecycle;
   late final SeriesRewatchStore _rewatchStore;
+  late final SeriesEarlyReleaseStore _earlyReleaseStore;
 
   /// Creates a new instance of [MediaRepositoryImpl].
   MediaRepositoryImpl({
@@ -86,6 +88,7 @@ class MediaRepositoryImpl implements MediaRepository {
     bool autoInit = true,
   }) {
     _rewatchStore = SeriesRewatchStore(prefs);
+    _earlyReleaseStore = SeriesEarlyReleaseStore(prefs);
     _details = MediaDetailsService(
       remoteDataSource: remoteDataSource,
       cache: cache,
@@ -98,6 +101,7 @@ class MediaRepositoryImpl implements MediaRepository {
       cache: cache,
       details: _details,
       scanner: scanner,
+      earlyReleaseDays: getSeriesEarlyReleaseDays,
     );
     _inProgress = InProgressService(
       localDataSource: localDataSource,
@@ -111,6 +115,7 @@ class MediaRepositoryImpl implements MediaRepository {
       details: _details,
       scanner: scanner,
       quickAdd: _quickAdd,
+      earlyReleaseDays: getSeriesEarlyReleaseDays,
     );
     _seen = SeenService(
       localDataSource: localDataSource,
@@ -135,6 +140,7 @@ class MediaRepositoryImpl implements MediaRepository {
       bookDataSource: bookDataSource,
       localeService: localeService,
       rewatchStore: _rewatchStore,
+      earlyReleaseStore: _earlyReleaseStore,
     );
     _lifecycle = RepositoryLifecycle(
       cache: cache,
@@ -835,6 +841,24 @@ class MediaRepositoryImpl implements MediaRepository {
   @override
   Future<void> clearSeriesRewatchStart(int tmdbId) =>
       _rewatchStore.clear(tmdbId);
+
+  @override
+  int getSeriesEarlyReleaseDays(int tmdbId) => _earlyReleaseStore.get(tmdbId);
+
+  @override
+  Future<void> setSeriesEarlyReleaseDays(int tmdbId, int leadDays) =>
+      _earlyReleaseStore.set(tmdbId, leadDays);
+
+  @override
+  Future<void> reanchorSeries(int tmdbId) async {
+    await _ensureInitialized();
+    await _quickAdd.reanchorSeries(tmdbId);
+    await _notifications.refreshNotificationForSeries(
+      tmdbId,
+      MediaType.tv,
+      force: true,
+    );
+  }
 
   @override
   Future<ManualMedia> createManualMedia({

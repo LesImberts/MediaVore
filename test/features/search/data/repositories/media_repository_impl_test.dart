@@ -13,6 +13,7 @@ import 'package:mediavore/features/search/data/datasources/media_remote_data_sou
 import 'package:mediavore/features/search/data/repositories/media_repository_impl.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../helpers/mocks.dart';
 
@@ -1703,6 +1704,156 @@ void main() {
       ).called(1);
       verifyNever(() => mockLocalDataSource.addQuickAddItem(any()));
     });
+  });
+
+  group('reanchorSeries with early-release lead', () {
+    const show = MediaItem(
+      id: 1,
+      title: 'Show',
+      overview: '',
+      releaseDate: '2020-01-01',
+      mediaType: MediaType.tv,
+      posterPath: '/show.jpg',
+      seasons: [
+        TVSeason(id: 1, seasonNumber: 1, episodeCount: 4),
+        TVSeason(id: 2, seasonNumber: 2, episodeCount: 2),
+      ],
+    );
+    final markedAt = DateTime(2024, 6, 1, 20);
+    late MediaRepositoryImpl earlyRepo;
+
+    String day(DateTime d) => d.toIso8601String().substring(0, 10);
+
+    Map<String, dynamic> ep(int n, {String? airDate, int? runtime}) => {
+      'episode_number': n,
+      'air_date': airDate,
+      'runtime': runtime,
+    };
+
+    SeenItemModel seen(int season, int episode) => SeenItemModel(
+      tmdbId: 1,
+      type: 'tv',
+      title: 'Show',
+      seenDate: markedAt,
+      seasonNumber: season,
+      episodeNumber: episode,
+    );
+
+    setUp(() async {
+      // A repository with the real SharedPreferences-backed early-release
+      // store, so setSeriesEarlyReleaseDays then reanchorSeries exercise the
+      // full path through the store.
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      earlyRepo = MediaRepositoryImpl(
+        remoteDataSource: mockRemoteDataSource,
+        localDataSource: mockLocalDataSource,
+        cache: mockCache,
+        prefs: prefs,
+      );
+      await earlyRepo.getAllListNames();
+      clearInteractions(mockRemoteDataSource);
+      clearInteractions(mockLocalDataSource);
+      clearInteractions(mockCache);
+    });
+
+    void stubReanchor({required String ep4AirDate}) {
+      when(
+        () => mockCache.getItem(1, MediaType.tv),
+      ).thenAnswer((_) async => show);
+      when(
+        () => mockLocalDataSource.removeQuickAddItemByTmdbSeasonEpisode(
+          any(),
+          seasonNumber: any(named: 'seasonNumber'),
+          episodeNumber: any(named: 'episodeNumber'),
+        ),
+      ).thenAnswer((_) async {});
+      when(
+        () => mockLocalDataSource.isOptedOut(
+          any(),
+          seasonNumber: any(named: 'seasonNumber'),
+          episodeNumber: any(named: 'episodeNumber'),
+        ),
+      ).thenAnswer((_) async => false);
+      when(
+        () => mockLocalDataSource.addQuickAddItem(any()),
+      ).thenAnswer((_) async {});
+      when(() => mockRemoteDataSource.getSeasonDetails(1, 1)).thenAnswer(
+        (_) async => {
+          'episodes': [
+            ep(1, airDate: '2024-05-20'),
+            ep(2, airDate: '2024-05-27'),
+            ep(3, airDate: '2024-06-03'),
+            ep(4, airDate: ep4AirDate),
+          ],
+        },
+      );
+      when(
+        () => mockRemoteDataSource.getSeasonDetails(1, 2),
+      ).thenAnswer((_) async => {'episodes': const <Map<String, dynamic>>[]});
+    }
+
+    test(
+      'should re-queue an episode airing within the lead for a caught-up series',
+      () async {
+        final future = DateTime.now().add(const Duration(days: 5));
+        when(
+          () => mockLocalDataSource.getSeenStatus(1, 'tv'),
+        ).thenAnswer((_) async => [seen(1, 1), seen(1, 2), seen(1, 3)]);
+        when(
+          () => mockLocalDataSource.getQuickAddItems(),
+        ).thenAnswer((_) async => []);
+        stubReanchor(ep4AirDate: day(future));
+
+        await earlyRepo.setSeriesEarlyReleaseDays(1, 7);
+        await earlyRepo.reanchorSeries(1);
+
+        final captured = verify(
+          () => mockLocalDataSource.addQuickAddItem(captureAny()),
+        ).captured;
+        expect(captured, hasLength(1));
+        final quick = captured.single as QuickAddItemModel;
+        expect((quick.seasonNumber, quick.episodeNumber), (1, 4));
+        expect(quick.airDate, DateTime.parse(day(future)));
+        expect(quick.title, 'Show');
+        expect(quick.posterPath, '/show.jpg');
+      },
+    );
+
+    test(
+      'should drop the queued episode when the lead is turned off',
+      () async {
+        final future = DateTime.now().add(const Duration(days: 5));
+        when(
+          () => mockLocalDataSource.getSeenStatus(1, 'tv'),
+        ).thenAnswer((_) async => [seen(1, 1), seen(1, 2), seen(1, 3)]);
+        when(() => mockLocalDataSource.getQuickAddItems()).thenAnswer(
+          (_) async => [
+            QuickAddItemModel(
+              tmdbId: 1,
+              type: 'tv',
+              seasonNumber: 1,
+              episodeNumber: 4,
+              insertedAt: markedAt,
+              airDate: DateTime.parse(day(future)),
+            ),
+          ],
+        );
+        stubReanchor(ep4AirDate: day(future));
+
+        await earlyRepo.setSeriesEarlyReleaseDays(1, 0);
+        await earlyRepo.reanchorSeries(1);
+
+        verify(
+          () => mockLocalDataSource.removeQuickAddItemByTmdbSeasonEpisode(
+            1,
+            seasonNumber: 1,
+            episodeNumber: 4,
+          ),
+        ).called(1);
+        verifyNever(() => mockLocalDataSource.addQuickAddItem(any()));
+      },
+    );
   });
 
   group('addAllToList', () {

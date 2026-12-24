@@ -39,9 +39,26 @@ Set<String> seenEpisodeKeys(
 };
 
 /// Whether [episode] has a known air date that is not after [now].
-bool isAired(EpisodeRef episode, DateTime now) {
+///
+/// Delegates to [isAvailable] with no early release: a known date at or before
+/// [now] counts as aired.
+bool isAired(EpisodeRef episode, DateTime now) => isAvailable(episode, now);
+
+/// Whether [episode] counts as available to watch on [now]'s local calendar
+/// day, given [leadDays] days of early release before the TMDB air date.
+///
+/// The comparison is on calendar days in local time (like `isReleased` in
+/// `release_status.dart`): an episode airing today counts as available whatever
+/// the time of day, and an episode airing on or before today plus [leadDays]
+/// counts as available. An episode without a known air date is never available.
+/// With [leadDays] 0 this is the evergreen "has aired" rule.
+bool isAvailable(EpisodeRef episode, DateTime now, {int leadDays = 0}) {
   final airDate = episode.airDate;
-  return airDate != null && !airDate.isAfter(now);
+  if (airDate == null) return false;
+  final local = now.toLocal();
+  final limit = DateTime(local.year, local.month, local.day + leadDays);
+  final day = DateTime(airDate.year, airDate.month, airDate.day);
+  return !day.isAfter(limit);
 }
 
 /// The furthest-along watched episode of a series — the "tail" of the viewing
@@ -168,26 +185,29 @@ bool isEpisodeAfterTail(EpisodeRef episode, WatchTail tail) {
   return episode.episodeNumber > tail.episodeNumber;
 }
 
-/// Returns the first episode after [tail] that has already aired and has not
-/// been seen, or `null` when the viewer is caught up on everything aired.
+/// Returns the first episode after [tail] that is already available and has not
+/// been seen, or `null` when the viewer is caught up on everything available.
 ///
 /// Same ordering rules as [findNextEpisodeAfterTail] (viewing order, season 0
 /// ignored, nothing at or before the tail qualifies), with two extra filters:
 /// the episode must be absent from [seenEpisodeKeys] and its
-/// [EpisodeRef.airDate] must be known and not after [now]. Use this to anchor a
-/// release to aired-but-unwatched episodes so an announced upcoming episode can
-/// never shadow them. When [where] is given, episodes it rejects are skipped
-/// as well.
+/// [EpisodeRef.airDate] must be known and within [leadDays] days after [now]
+/// (0 means "already aired", see [isAvailable]). Use this to anchor a
+/// release to available-but-unwatched episodes so an announced upcoming episode
+/// can never shadow them. When [where] is given, episodes it rejects are
+/// skipped as well.
 EpisodeRef? findFirstAiredUnseenAfterTail({
   required WatchTail tail,
   required Iterable<EpisodeRef> episodes,
   required Set<String> seenEpisodeKeys,
   required DateTime now,
+  int leadDays = 0,
   bool Function(EpisodeRef episode)? where,
 }) => findNextEpisodeAfterTail(
   tail: tail,
   episodes: episodes,
   seenEpisodeKeys: seenEpisodeKeys,
   where: (episode) =>
-      isAired(episode, now) && (where == null || where(episode)),
+      isAvailable(episode, now, leadDays: leadDays) &&
+      (where == null || where(episode)),
 );
