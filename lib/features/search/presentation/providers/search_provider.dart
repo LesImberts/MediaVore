@@ -1295,114 +1295,118 @@ class SearchProvider
     await _postMarkAsSeen(item);
   }
 
+  /// After marking as seen, removes the title from the watchlist when it is
+  /// finished, so that all entry points (SeenManager, Notification center,
+  /// WatchNext) exhibit the same behaviour.
+  Future<void> _removeFinishedFromWatchlist(SeenItem item) async {
+    if (!watchlistIds.contains(item.tmdbId.toString())) return;
+
+    if (item.type == MediaType.movie) {
+      final mediaShell = MediaItem(
+        id: item.tmdbId,
+        title: item.title,
+        overview: '',
+        releaseDate: '',
+      );
+      await toggleInList(mediaShell, 'watchlist');
+    } else if (item.type == MediaType.tv) {
+      // Fetch details to determine status/last episode info
+      try {
+        final details = await repository.getMediaDetails(
+          item.tmdbId,
+          type: MediaType.tv,
+        );
+        final mediaItem = details.item;
+        final discontinued =
+            mediaItem.status != null &&
+            {'ended', 'canceled'}.contains(mediaItem.status!.toLowerCase());
+
+        final isLastEpisode =
+            item.seasonNumber != null &&
+            item.episodeNumber != null &&
+            mediaItem.lastSeasonNumber != null &&
+            mediaItem.lastEpisodeNumber != null &&
+            mediaItem.lastSeasonNumber == item.seasonNumber &&
+            mediaItem.lastEpisodeNumber == item.episodeNumber;
+
+        // Trigger background sync if they just watched the last episode of a
+        // returning series and the cache is older than 2 days.
+        if (isLastEpisode &&
+            mediaItem.status != null &&
+            mediaItem.status!.toLowerCase() == 'returning series') {
+          final cacheDate = await repository.getCacheUpdateDate(
+            item.tmdbId,
+            MediaType.tv,
+          );
+          if (cacheDate == null ||
+              DateTime.now().difference(cacheDate).inDays >= 2) {
+            try {
+              BackgroundTaskService.dispatchOneOffRefresh(item.tmdbId);
+            } catch (e) {
+              debugPrint('Failed to dispatch background task: $e');
+            }
+          }
+        }
+
+        bool noNext = false;
+        if (discontinued && !isLastEpisode) {
+          try {
+            final next = await getNextEpisode(item.tmdbId);
+            if (next == null) noNext = true;
+          } catch (e) {
+            debugPrint('[SearchProvider] markAsSeen getNextEpisode failed: $e');
+          }
+        }
+
+        if ((isLastEpisode || noNext) && discontinued) {
+          await toggleInList(mediaItem, 'watchlist');
+        }
+      } catch (e) {
+        debugPrint('[SearchProvider] markAsSeen watchlist cleanup failed: $e');
+      }
+    }
+  }
+
+  /// If a rewatch cycle is active for the series [tmdbId] and all its
+  /// episodes have been seen again in this cycle, ends it. Runs whether or
+  /// not the series is in the watchlist, and never throws.
+  Future<void> _endRewatchCycleIfComplete(int tmdbId) async {
+    try {
+      final rewatchStart = getSeriesRewatchStart(tmdbId);
+      if (rewatchStart == null) return;
+
+      final allSeen = await repository.getSeenStatus(tmdbId, MediaType.tv);
+      final details = await repository.getMediaDetails(
+        tmdbId,
+        type: MediaType.tv,
+      );
+      final total = details.item.numberOfEpisodes ?? 0;
+      final inCycle = _episodesSeenSince(allSeen, rewatchStart);
+      if (total > 0 && inCycle >= total) {
+        await repository.clearSeriesRewatchStart(tmdbId);
+        // Nothing else notifies on a cleared cycle: refresh the series page
+        // and Home's "In progress" readers.
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('[SearchProvider] rewatch cycle end failed: $e');
+    }
+  }
+
   Future<void> _postMarkAsSeen(SeenItem item) async {
     // After marking as seen, remove from watchlist when appropriate so
     // that all entry points (SeenManager, Notification center, WatchNext)
     // exhibit the same behaviour.
     try {
-      final inWatchlist = watchlistIds.contains(item.tmdbId.toString());
-
-      if (inWatchlist) {
-        if (item.type == MediaType.movie) {
-          final mediaShell = MediaItem(
-            id: item.tmdbId,
-            title: item.title,
-            overview: '',
-            releaseDate: '',
-          );
-          await toggleInList(mediaShell, 'watchlist');
-        } else if (item.type == MediaType.tv) {
-          // Fetch details to determine status/last episode info
-          try {
-            final details = await repository.getMediaDetails(
-              item.tmdbId,
-              type: MediaType.tv,
-            );
-            final mediaItem = details.item;
-            final discontinued =
-                mediaItem.status != null &&
-                {'ended', 'canceled'}.contains(mediaItem.status!.toLowerCase());
-
-            final isLastEpisode =
-                item.seasonNumber != null &&
-                item.episodeNumber != null &&
-                mediaItem.lastSeasonNumber != null &&
-                mediaItem.lastEpisodeNumber != null &&
-                mediaItem.lastSeasonNumber == item.seasonNumber &&
-                mediaItem.lastEpisodeNumber == item.episodeNumber;
-
-            // Trigger background sync if they just watched the last episode of a returning series
-            // and the cache is older than 2 days.
-            if (isLastEpisode &&
-                mediaItem.status != null &&
-                mediaItem.status!.toLowerCase() == 'returning series') {
-              final cacheDate = await repository.getCacheUpdateDate(
-                item.tmdbId,
-                MediaType.tv,
-              );
-              if (cacheDate == null ||
-                  DateTime.now().difference(cacheDate).inDays >= 2) {
-                try {
-                  BackgroundTaskService.dispatchOneOffRefresh(item.tmdbId);
-                } catch (e) {
-                  debugPrint('Failed to dispatch background task: $e');
-                }
-              }
-            }
-
-            bool noNext = false;
-            if (discontinued && !isLastEpisode) {
-              try {
-                final next = await getNextEpisode(item.tmdbId);
-                if (next == null) noNext = true;
-              } catch (e) {
-                debugPrint(
-                  '[SearchProvider] markAsSeen getNextEpisode failed: $e',
-                );
-              }
-            }
-
-            if ((isLastEpisode || noNext) && discontinued) {
-              await toggleInList(mediaItem, 'watchlist');
-            }
-
-            // If a rewatch was in progress and all episodes have been seen in this cycle,
-            // clear the active rewatch cycle.
-            final rewatchStart = getSeriesRewatchStart(item.tmdbId);
-            if (rewatchStart != null) {
-              final allSeen = await repository.getSeenStatus(
-                item.tmdbId,
-                MediaType.tv,
-              );
-              final details = await repository.getMediaDetails(
-                item.tmdbId,
-                type: MediaType.tv,
-              );
-              final total = details.item.numberOfEpisodes ?? 0;
-              final inCycle = allSeen
-                  .where(
-                    (s) =>
-                        !s.seenDate.isBefore(rewatchStart) &&
-                        s.seasonNumber != null &&
-                        s.episodeNumber != null &&
-                        s.seasonNumber! > 0,
-                  )
-                  .map((s) => '${s.seasonNumber}:${s.episodeNumber}')
-                  .toSet()
-                  .length;
-              if (total > 0 && inCycle >= total) {
-                await repository.clearSeriesRewatchStart(item.tmdbId);
-              }
-            }
-          } catch (e) {
-            debugPrint(
-              '[SearchProvider] markAsSeen watchlist cleanup failed: $e',
-            );
-          }
-        }
-      }
+      await _removeFinishedFromWatchlist(item);
     } catch (e) {
       debugPrint('[SearchProvider] markAsSeen post-processing failed: $e');
+    }
+
+    // A rewatch cycle ends only once every episode has been seen again,
+    // whether or not the series is in the watchlist.
+    if (item.type == MediaType.tv) {
+      await _endRewatchCycleIfComplete(item.tmdbId);
     }
 
     await loadNotifiedItems();
@@ -1431,6 +1435,45 @@ class SearchProvider
     // Stored entries replace the optimistic ones (see [markAsSeen]); the
     // reload also refreshes Quick Add.
     await loadAllSeenStatus();
+
+    // One pass per distinct TV series in the batch: a bulk mark reaching the
+    // last episode of an ended/cancelled series removes it from the
+    // watchlist, and a completed rewatch cycle ends, exactly like the
+    // episode-by-episode path.
+    final tvIds = items
+        .where((item) => item.type == MediaType.tv)
+        .map((item) => item.tmdbId)
+        .toSet();
+    for (final tmdbId in tvIds) {
+      try {
+        // The batch item with the highest (seasonNumber, episodeNumber)
+        // drives the watchlist check: any earlier episode would leave a
+        // reaching-the-end batch wrongly in the list.
+        final episodes =
+            items
+                .where(
+                  (item) =>
+                      item.tmdbId == tmdbId &&
+                      item.seasonNumber != null &&
+                      item.episodeNumber != null,
+                )
+                .toList()
+              ..sort((a, b) {
+                final bySeason = a.seasonNumber!.compareTo(b.seasonNumber!);
+                if (bySeason != 0) return bySeason;
+                return a.episodeNumber!.compareTo(b.episodeNumber!);
+              });
+        if (episodes.isNotEmpty) {
+          await _removeFinishedFromWatchlist(episodes.last);
+        }
+        await _endRewatchCycleIfComplete(tmdbId);
+      } catch (e) {
+        debugPrint(
+          '[SearchProvider] markManyAsSeen post-processing failed: $e',
+        );
+      }
+    }
+
     await loadNotifiedItems();
     await updateSeenDbSize();
   }
@@ -2029,6 +2072,20 @@ class SearchProvider
     return counts.values.reduce(math.min);
   }
 
+  /// Number of distinct `season:episode` entries seen since [start]
+  /// (specials, season 0, excluded).
+  static int _episodesSeenSince(Iterable<SeenItem> seen, DateTime start) => seen
+      .where(
+        (s) =>
+            !s.seenDate.isBefore(start) &&
+            s.seasonNumber != null &&
+            s.episodeNumber != null &&
+            s.seasonNumber! > 0,
+      )
+      .map((s) => '${s.seasonNumber}:${s.episodeNumber}')
+      .toSet()
+      .length;
+
   /// Checks whether [item] (a TV series) has all episodes watched in the current cycle.
   Future<bool> isSeriesCompleted(MediaItem item) async {
     if (item.mediaType != MediaType.tv) return false;
@@ -2038,18 +2095,7 @@ class SearchProvider
 
     final rewatchStart = getSeriesRewatchStart(item.id);
     if (rewatchStart != null) {
-      final inCycle = seen
-          .where(
-            (s) =>
-                !s.seenDate.isBefore(rewatchStart) &&
-                s.seasonNumber != null &&
-                s.episodeNumber != null &&
-                s.seasonNumber! > 0,
-          )
-          .map((s) => '${s.seasonNumber}:${s.episodeNumber}')
-          .toSet()
-          .length;
-      return inCycle >= total;
+      return _episodesSeenSince(seen, rewatchStart) >= total;
     }
 
     final uniqueSeen = seen
