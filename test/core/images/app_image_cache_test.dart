@@ -122,6 +122,19 @@ void main() {
     });
 
     test(
+      'should return the inner response unchanged for a non-TMDB URL',
+      () async {
+        final innerResponse = _FakeResponse();
+        final response = await LongLivedFileService(
+          inner: _FakeInnerService((url, headers) => innerResponse),
+        ).get('https://covers.openlibrary.org/b/id/1-L.jpg');
+
+        expect(identical(response, innerResponse), isTrue);
+        expect(response.validTill, innerResponse.validTill);
+      },
+    );
+
+    test(
       'should delegate content, length, status, etag and extension',
       () async {
         final innerResponse = _FakeResponse();
