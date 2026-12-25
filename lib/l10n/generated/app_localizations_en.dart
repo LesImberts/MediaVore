@@ -1894,6 +1894,40 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get seriesEarlyReleaseTitle => 'Episodes available early';
+
+  @override
+  String seriesEarlyReleaseValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days early',
+      one: '1 day early',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesEarlyReleaseOff => 'Off';
+
+  @override
+  String get seriesEarlyReleaseDescription =>
+      'Episodes of this series count as available before their TMDB air date, so they show up early (handy for daily soaps).';
+
+  @override
+  String get seriesEarlyReleaseEnableLabel =>
+      'Count episodes as available early';
+
+  @override
+  String get seriesEarlyReleaseDaysLabel => 'Days before the air date';
+
+  @override
+  String get seriesEarlyReleaseFewerDays => 'Fewer days';
+
+  @override
+  String get seriesEarlyReleaseMoreDays => 'More days';
+
+  @override
   String get detailMoreActions => 'More actions';
 
   @override

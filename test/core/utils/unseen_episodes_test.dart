@@ -139,5 +139,43 @@ void main() {
       expect(result.first.seasonNumber, 1);
       expect(result.first.episodeNumber, 1);
     });
+
+    test('counts episodes within the early-release lead as available', () {
+      final allEpisodes = <CandidateEpisode>[
+        const CandidateEpisode(
+          seasonNumber: 1,
+          episodeNumber: 1,
+          airDate: '2026-11-01',
+        ),
+        // Airs within 7 days of the 16th: available early.
+        const CandidateEpisode(
+          seasonNumber: 1,
+          episodeNumber: 2,
+          airDate: '2026-11-20',
+        ),
+        // Airs after the 7-day lead window: still unavailable.
+        const CandidateEpisode(
+          seasonNumber: 1,
+          episodeNumber: 3,
+          airDate: '2026-11-25',
+        ),
+        const CandidateEpisode(
+          seasonNumber: 1,
+          episodeNumber: 4,
+          airDate: '2026-11-30',
+        ), // Target
+      ];
+
+      final result = findPreviousUnseenEpisodes(
+        targetSeason: 1,
+        targetEpisode: 4,
+        allEpisodes: allEpisodes,
+        seenEpisodeKeys: <String>{},
+        now: now,
+        leadDays: 7,
+      );
+
+      expect(result.map((e) => e.episodeNumber).toList(), [1, 2]);
+    });
   });
 }

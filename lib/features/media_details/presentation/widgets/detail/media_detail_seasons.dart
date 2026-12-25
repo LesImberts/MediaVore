@@ -8,6 +8,7 @@ import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/utils/formatters.dart';
 import 'package:mediavore/core/utils/json_maps.dart';
 import 'package:mediavore/core/utils/open_link.dart';
+import 'package:mediavore/core/utils/watch_tail.dart';
 import 'package:mediavore/core/widgets/section_header.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/seen_manager.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
@@ -86,6 +87,7 @@ class MediaDetailSeasons extends StatelessWidget {
     final colors = context.appColors;
     final provider = context.watch<SearchProvider>();
     final rewatchStart = provider.getSeriesRewatchStart(item.id);
+    final leadDays = provider.getSeriesEarlyReleaseDays(item.id);
     final effectiveSeen = rewatchStart != null
         ? seenStatus.where((s) => !s.seenDate.isBefore(rewatchStart)).toList()
         : seenStatus;
@@ -117,7 +119,12 @@ class MediaDetailSeasons extends StatelessWidget {
           ),
         ],
         for (final season in seasons)
-          _season(context, season, rewatchStart: rewatchStart),
+          _season(
+            context,
+            season,
+            rewatchStart: rewatchStart,
+            leadDays: leadDays,
+          ),
       ],
     );
   }
@@ -126,6 +133,7 @@ class MediaDetailSeasons extends StatelessWidget {
     BuildContext context,
     TVSeason season, {
     DateTime? rewatchStart,
+    int leadDays = 0,
   }) {
     final l10n = context.l10n;
     final colors = context.appColors;
@@ -269,6 +277,7 @@ class MediaDetailSeasons extends StatelessWidget {
               hideNonReleased: hideNonReleased,
               advanced: advanced,
               rewatchStart: rewatchStart,
+              leadDays: leadDays,
             ),
           ],
         ],
@@ -283,6 +292,7 @@ class MediaDetailSeasons extends StatelessWidget {
     required bool hideNonReleased,
     required bool advanced,
     DateTime? rewatchStart,
+    int leadDays = 0,
   }) {
     final l10n = context.l10n;
     final colors = context.appColors;
@@ -294,7 +304,16 @@ class MediaDetailSeasons extends StatelessWidget {
       final airDateStr = ep['air_date'] as String?;
       if (airDateStr == null || airDateStr.isEmpty) return true;
       final airDate = DateTime.tryParse(airDateStr);
-      return airDate == null || !airDate.isAfter(now);
+      if (airDate == null) return true;
+      return isAvailable(
+        EpisodeRef(
+          seasonNumber: seasonNumber,
+          episodeNumber: ep['episode_number'] as int? ?? 0,
+          airDate: airDate,
+        ),
+        now,
+        leadDays: leadDays,
+      );
     }).toList();
 
     return ListView.separated(
@@ -312,7 +331,17 @@ class MediaDetailSeasons extends StatelessWidget {
         final airDate = airDateStr != null && airDateStr.isNotEmpty
             ? DateTime.tryParse(airDateStr)
             : null;
-        final isUnreleased = airDate != null && airDate.isAfter(now);
+        final isUnreleased =
+            airDate != null &&
+            !isAvailable(
+              EpisodeRef(
+                seasonNumber: seasonNumber,
+                episodeNumber: epNum,
+                airDate: airDate,
+              ),
+              now,
+              leadDays: leadDays,
+            );
 
         final epRuntime = episode['runtime'] is num
             ? (episode['runtime'] as num).toInt()

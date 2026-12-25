@@ -28,6 +28,7 @@ import 'package:mediavore/features/media_details/presentation/pages/manual_media
 import 'package:mediavore/features/media_details/presentation/widgets/detail/media_detail_actions.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/detail/media_detail_adapted_from.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/detail/media_detail_cast.dart';
+import 'package:mediavore/features/media_details/presentation/widgets/detail/media_detail_early_release.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/detail/media_detail_header.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/detail/media_detail_infos.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/detail/media_detail_movie_viewings.dart';
@@ -674,11 +675,13 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
                           ),
                   ),
                   if (!isTv) MediaDetailMovieViewings(item: item),
-                  if (isTv)
+                  if (isTv) ...[
                     WatchNextButton(
                       item: item,
                       onSeenChanged: _fetchSeenStatus,
                     ),
+                    MediaDetailEarlyRelease(item: item),
+                  ],
                   if (item.isManual &&
                       _manualMedia?.sourceUrl != null &&
                       _manualMedia!.sourceUrl!.isNotEmpty) ...[

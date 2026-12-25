@@ -1,3 +1,5 @@
+import 'package:mediavore/core/utils/watch_tail.dart';
+
 /// Represents an episode candidate for unseen checks and batch marking.
 class CandidateEpisode {
   final int seasonNumber;
@@ -30,7 +32,9 @@ class CandidateEpisode {
 /// Rules:
 /// - Excludes Season 0 ("hors saison 0").
 /// - Excludes episodes already seen in [seenEpisodeKeys] (keys formatted as `"$season:$episode"`).
-/// - Excludes un-aired episodes based on [now] and [CandidateEpisode.airDate] ("hors épisodes non diffusés").
+/// - Excludes unavailable episodes based on [now], [CandidateEpisode.airDate] and
+///   [leadDays] (an episode airing within [leadDays] days counts as available,
+///   see [isAvailable]; 0 keeps the evergreen "has aired" rule).
 /// - Only includes episodes strictly anterior to the target:
 ///   `season < targetSeason || (season == targetSeason && episode < targetEpisode)`.
 /// - Returned list is sorted in chronological watching order (season ascending, then episode ascending).
@@ -40,6 +44,7 @@ List<CandidateEpisode> findPreviousUnseenEpisodes({
   required Iterable<CandidateEpisode> allEpisodes,
   required Set<String> seenEpisodeKeys,
   DateTime? now,
+  int leadDays = 0,
 }) {
   final effectiveNow = now ?? DateTime.now();
   final unseen = <CandidateEpisode>[];
@@ -59,7 +64,17 @@ List<CandidateEpisode> findPreviousUnseenEpisodes({
     if (ep.airDate != null && ep.airDate!.isNotEmpty) {
       try {
         final airDateTime = DateTime.parse(ep.airDate!);
-        if (airDateTime.isAfter(effectiveNow)) continue;
+        if (!isAvailable(
+          EpisodeRef(
+            seasonNumber: ep.seasonNumber,
+            episodeNumber: ep.episodeNumber,
+            airDate: airDateTime,
+          ),
+          effectiveNow,
+          leadDays: leadDays,
+        )) {
+          continue;
+        }
       } catch (_) {
         // If unparseable air date, treat as aired
       }

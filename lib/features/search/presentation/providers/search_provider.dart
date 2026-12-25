@@ -1561,6 +1561,7 @@ class SearchProvider
         targetEpisode: targetEpisode,
         allEpisodes: allCandidates,
         seenEpisodeKeys: seenKeys,
+        leadDays: getSeriesEarlyReleaseDays(tvId),
       );
     } catch (e) {
       debugPrint('[SearchProvider] getPreviousUnseenEpisodes failed: $e');
@@ -2062,6 +2063,22 @@ class SearchProvider
   /// Start timestamp of an active rewatch cycle for [tmdbId], or `null` if none.
   DateTime? getSeriesRewatchStart(int tmdbId) =>
       repository.getSeriesRewatchStart(tmdbId);
+
+  /// Days before their air date that episodes of a series count as available
+  /// ("episodes available early"), 0 when the series has no early release.
+  int getSeriesEarlyReleaseDays(int tmdbId) =>
+      repository.getSeriesEarlyReleaseDays(tmdbId);
+
+  /// Sets how many days before their air date episodes of [tmdbId] count as
+  /// available (0 turns the early release off), re-anchors that series' Quick
+  /// Add / Upcoming entry, then refreshes the Quick Add queue and the
+  /// in-progress list, which the lead affects.
+  Future<void> setSeriesEarlyReleaseDays(int tmdbId, int leadDays) async {
+    await repository.setSeriesEarlyReleaseDays(tmdbId, leadDays);
+    await repository.reanchorSeries(tmdbId);
+    await loadQuickAddItems();
+    notifyListeners();
+  }
 
   /// Calculates the number of complete viewing cycles for [item] given [seen].
   static int calculateCompletedCycles(MediaItem item, Iterable<SeenItem> seen) {

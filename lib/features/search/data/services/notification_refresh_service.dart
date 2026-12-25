@@ -31,6 +31,10 @@ class NotificationRefreshService {
   final NextEpisodeScanner scanner;
   final QuickAddService quickAdd;
 
+  /// Days before their air date that episodes of a series count as available.
+  /// Optional: absent, everything follows the evergreen "has aired" rule.
+  final int Function(int tmdbId)? earlyReleaseDays;
+
   NotificationRefreshService({
     required this.remoteDataSource,
     required this.localDataSource,
@@ -38,6 +42,7 @@ class NotificationRefreshService {
     required this.details,
     required this.scanner,
     required this.quickAdd,
+    this.earlyReleaseDays,
   });
 
   Future<void> toggleNotification(
@@ -324,12 +329,14 @@ class NotificationRefreshService {
     final now = DateTime.now();
 
     final detailsItem = await _detailsItemWithSeasons(item);
+    final leadDays = earlyReleaseDays?.call(item.id) ?? 0;
     var scan = await scanner.scan(
       detailsItem,
       tail,
       seenKeys,
       forceRemote: forceRemoteSeasons,
       now: now,
+      leadDays: leadDays,
     );
 
     // A stale season cache (an old season payload kept from before the episodes
@@ -345,6 +352,7 @@ class NotificationRefreshService {
         seenKeys,
         forceRemote: true,
         now: now,
+        leadDays: leadDays,
       );
     }
 
@@ -567,8 +575,26 @@ class NotificationRefreshService {
     }
 
     final release = notified.releaseDate;
-    if (release == null || !release.isAfter(now)) return true;
-    if (notified.type != MediaType.tv.name) return false;
+    if (release == null) return true;
+    if (notified.type != MediaType.tv.name) {
+      if (!release.isAfter(now)) return true;
+      return false;
+    }
+
+    // A TV episode airing within its series' early-release window counts as
+    // due, so the pass anchors it today instead of waiting for the air date.
+    final lead = earlyReleaseDays?.call(notified.tmdbId) ?? 0;
+    if (isAvailable(
+      EpisodeRef(
+        seasonNumber: notified.seasonNumber ?? 0,
+        episodeNumber: notified.episodeNumber ?? 0,
+        airDate: release,
+      ),
+      now,
+      leadDays: lead,
+    )) {
+      return true;
+    }
 
     return _hasAiredUnseenBacklog(notified);
   }

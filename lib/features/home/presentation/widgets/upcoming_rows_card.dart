@@ -4,6 +4,8 @@ import 'package:mediavore/core/widgets/app_card.dart';
 import 'package:mediavore/features/home/presentation/upcoming_actions.dart';
 import 'package:mediavore/features/home/presentation/widgets/upcoming_row.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
+import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
+import 'package:provider/provider.dart';
 
 /// Card of releases, one [UpcomingRow] each, wired to the actions of a
 /// release: open, mark as seen, menu.
@@ -40,6 +42,7 @@ class _UpcomingRowsCardState extends State<UpcomingRowsCard> {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final items = widget.items;
+    final provider = context.watch<SearchProvider>();
 
     return AppCard(
       child: Column(
@@ -51,6 +54,7 @@ class _UpcomingRowsCardState extends State<UpcomingRowsCard> {
               key: ValueKey('upcoming_row_${_id(items[i])}'),
               item: items[i],
               now: widget.now,
+              leadDays: provider.getSeriesEarlyReleaseDays(items[i].tmdbId),
               onOpen: () => openRelease(context, items[i]),
               onMarkSeen: _marking.contains(_id(items[i]))
                   ? null

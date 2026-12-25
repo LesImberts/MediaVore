@@ -24,12 +24,17 @@ class QuickAddService {
   final MediaDetailsService details;
   final NextEpisodeScanner scanner;
 
+  /// Days before their air date that episodes of a series count as available.
+  /// Optional: absent, everything follows the evergreen "has aired" rule.
+  final int Function(int tmdbId)? earlyReleaseDays;
+
   QuickAddService({
     required this.remoteDataSource,
     required this.localDataSource,
     required this.cache,
     required this.details,
     required this.scanner,
+    this.earlyReleaseDays,
   });
 
   /// After a TV episode is marked seen, replaces its quick-add entry with the
@@ -83,6 +88,7 @@ class QuickAddService {
       }
 
       final now = DateTime.now();
+      final leadDays = earlyReleaseDays?.call(item.tmdbId) ?? 0;
       final scan = await scanner.scan(
         detailsItem,
         WatchTail(
@@ -93,7 +99,8 @@ class QuickAddService {
         seenEpisodeKeys(seen, seenSince: item.seenDate),
         forceRemote: false,
         now: now,
-        where: (episode) => isAired(episode, now),
+        leadDays: leadDays,
+        where: (episode) => isAvailable(episode, now, leadDays: leadDays),
       );
       final next = scan.episode;
       if (next == null) return;
@@ -123,6 +130,62 @@ class QuickAddService {
     } catch (e) {
       debugPrint('[Repo] markAsSeen next-episode computation failed: $e');
     }
+  }
+
+  /// Re-anchors [tmdbId]'s Quick Add entry after its early-release lead
+  /// changed: drops any queued episode with a known air date that no longer
+  /// counts as available with the current lead, then re-queues the next
+  /// available episode after the viewing tail ([queueNextAfterSeen], which
+  /// respects opt-outs). Undated ("date TBA") anchors are kept.
+  Future<void> reanchorSeries(int tmdbId) async {
+    final now = DateTime.now();
+    final leadDays = earlyReleaseDays?.call(tmdbId) ?? 0;
+
+    // Drop queued episodes that are no longer available with the new lead
+    // (an aired anchor stays; one only reachable through early release does
+    // not, so turning the lead off removes it from the queue). Undated
+    // anchors — the "date TBA" fallback, or rows stored before an air date
+    // was known — are kept: [isAvailable] cannot judge them, and removing
+    // them would lose the anchor without [queueNextAfterSeen] re-adding it.
+    final queued = await localDataSource.getQuickAddItems();
+    for (final item in queued) {
+      final season = item.seasonNumber;
+      final episode = item.episodeNumber;
+      if (item.tmdbId != tmdbId || season == null || episode == null) continue;
+      if (item.airDate == null) continue;
+      final available = isAvailable(
+        EpisodeRef(
+          seasonNumber: season,
+          episodeNumber: episode,
+          airDate: item.airDate,
+        ),
+        now,
+        leadDays: leadDays,
+      );
+      if (!available) {
+        await localDataSource.removeQuickAddItemByTmdbSeasonEpisode(
+          tmdbId,
+          seasonNumber: season,
+          episodeNumber: episode,
+        );
+      }
+    }
+
+    // Re-queue from the viewing tail so the queue and the Upcoming anchor
+    // follow the new lead. No episode-level history means no anchor.
+    final seen = await localDataSource.getSeenStatus(tmdbId, 'tv');
+    final tail = findLatestTail(seen);
+    if (tail == null) return;
+    await queueNextAfterSeen(
+      SeenItem(
+        tmdbId: tmdbId,
+        type: MediaType.tv,
+        title: '',
+        seenDate: tail.seenDate,
+        seasonNumber: tail.seasonNumber,
+        episodeNumber: tail.episodeNumber,
+      ),
+    );
   }
 
   Future<void> optOutSeries(
@@ -261,6 +324,7 @@ class QuickAddService {
   }) async {
     final omissions = <QuickAddOmission>[];
     final seenOmissionKeys = <String>{};
+    final now = DateTime.now();
 
     try {
       final seenItems = await localDataSource.getAllSeenItems();
@@ -281,6 +345,8 @@ class QuickAddService {
       for (final tmdbId in tvIds) {
         final seen = await localDataSource.getSeenStatus(tmdbId, 'tv');
         if (seen.isEmpty) continue;
+
+        final leadDays = earlyReleaseDays?.call(tmdbId) ?? 0;
 
         MediaItem? resolved = await cache.getItem(tmdbId, MediaType.tv);
         if (resolved?.seasons == null && (allowFetch || tmdbId < 0)) {
@@ -442,7 +508,15 @@ class QuickAddService {
                 continue;
               }
 
-              if (ad.isAfter(DateTime.now())) {
+              if (!isAvailable(
+                EpisodeRef(
+                  seasonNumber: season.seasonNumber,
+                  episodeNumber: epNum,
+                  airDate: ad,
+                ),
+                now,
+                leadDays: leadDays,
+              )) {
                 if (firstFutureAirDate == null ||
                     ad.isBefore(firstFutureAirDate)) {
                   firstFutureAirDate = ad;
@@ -596,6 +670,7 @@ class QuickAddService {
   }) async {
     try {
       final seenItems = await localDataSource.getAllSeenItems();
+      final now = DateTime.now();
       var tvIds = seenItems
           .where((s) => s.type == 'tv')
           .map((s) => s.tmdbId)
@@ -615,6 +690,7 @@ class QuickAddService {
 
       for (final tmdbId in tvIds) {
         final seen = await localDataSource.getSeenStatus(tmdbId, 'tv');
+        final leadDays = earlyReleaseDays?.call(tmdbId) ?? 0;
 
         MediaItem? detailsItem = await cache.getItem(tmdbId, MediaType.tv);
         if (detailsItem == null) {
@@ -744,7 +820,15 @@ class QuickAddService {
 
                   try {
                     final ad = DateTime.parse(airDateStr);
-                    if (ad.isAfter(DateTime.now())) {
+                    if (!isAvailable(
+                      EpisodeRef(
+                        seasonNumber: season.seasonNumber,
+                        episodeNumber: epNum,
+                        airDate: ad,
+                      ),
+                      now,
+                      leadDays: leadDays,
+                    )) {
                       // skip future episodes
                       continue;
                     }
