@@ -6,6 +6,7 @@ import 'package:mediavore/core/domain/entities/media_details.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
+import 'package:mediavore/core/utils/list_share_codec.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/features/books/domain/entities/book_sources.dart';
 import 'package:mediavore/features/books/domain/entities/book_status.dart';
@@ -257,6 +258,16 @@ void main() {
       // Engine is now finished!
       expect(engine.isFinished, isTrue);
 
+      // The session holds real participants (scanned QR codes) when the vote
+      // page is reached: seed the provider like the results page does.
+      sessionProvider.addParticipant(
+        const TogetherParticipant(
+          name: 'Léa',
+          entries: [SharedMediaEntry(1, MediaType.movie)],
+        ),
+      );
+      sessionProvider.startVote();
+
       await tester.pumpWidget(
         buildSubject(
           candidates: candidates,
@@ -291,9 +302,18 @@ void main() {
       await tester.tap(find.byKey(const Key('together_watch_this_button')));
       await tester.pumpAndSettle();
 
-      // Navigates to detail page and session is reset
+      // Navigates to detail page and the session is reset
       expect(find.byType(MediaDetailPage), findsOneWidget);
       expect(sessionProvider.hasSession, isFalse);
+
+      // « Annuler » brings the whole session (participants) back, without
+      // resuming the vote.
+      await tester.tap(find.text('Annuler'));
+      await tester.pumpAndSettle();
+
+      expect(sessionProvider.hasSession, isTrue);
+      expect([for (final p in sessionProvider.participants) p.name], ['Léa']);
+      expect(sessionProvider.isVoting, isFalse);
     });
 
     testWidgets(
@@ -406,6 +426,12 @@ void main() {
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
         sessionProvider.setSessionType(TogetherSessionType.book);
+        // The session holds the scanned participants when the vote page is
+        // reached: seed the provider like the results page does.
+        sessionProvider.addParticipant(
+          const TogetherParticipant(name: 'Léa', bookWorkIds: ['OL893415W']),
+        );
+        sessionProvider.startVote();
         final book = makeBook(1, 'OL893415W', "L'Étranger");
         final candidates = [TogetherVoteCandidate.book(book: book)];
         final participants = ['Moi'];
@@ -483,6 +509,11 @@ void main() {
             updatedAt: DateTime(2026),
           ),
         ).called(1);
+
+        // … and the session participants come back with it.
+        expect(sessionProvider.hasSession, isTrue);
+        expect([for (final p in sessionProvider.participants) p.name], ['Léa']);
+        expect(sessionProvider.isVoting, isFalse);
       },
     );
   });
