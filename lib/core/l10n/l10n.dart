@@ -53,6 +53,15 @@ String paletteName(AppLocalizations l10n, AppPaletteId id) {
   }
 }
 
+/// [title] when it is non-empty, else `l10n.commonUnknown`.
+///
+/// Titles are stored as `''` when unknown (see the export/import format), so
+/// every display site falls back to a localized placeholder.
+String titleOrUnknown(String? title, AppLocalizations l10n) {
+  final trimmed = title?.trim() ?? '';
+  return trimmed.isEmpty ? l10n.commonUnknown : trimmed;
+}
+
 /// Localized TMDB `status` (TMDB always returns it in English).
 String localizedMediaStatus(AppLocalizations l10n, String status) {
   switch (status.toLowerCase()) {

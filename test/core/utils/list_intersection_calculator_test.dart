@@ -236,6 +236,102 @@ void main() {
           const SharedMediaEntry(1, MediaType.movie),
         ]);
       });
+
+      test('two participants with identical initials sharing a title are both '
+          'counted as common', () {
+        const p1 = (
+          name: 'Alice',
+          initials: 'A',
+          entries: [SharedMediaEntry(1, MediaType.movie)],
+        );
+        const p2 = (
+          name: 'Alex',
+          initials: 'A',
+          entries: [SharedMediaEntry(1, MediaType.movie)],
+        );
+
+        final result = ListIntersectionCalculator.multiIntersect(
+          lists: [p1, p2],
+        );
+
+        expect(result.commonEntries, [
+          const SharedMediaEntry(1, MediaType.movie),
+        ]);
+        expect(result.participantInitials['1:movie'], ['A', 'A']);
+      });
+
+      test('with duplicate initials, counts each participant separately '
+          '(common, almost and neither)', () {
+        const p1 = (
+          name: 'Alice',
+          initials: 'A',
+          entries: [
+            SharedMediaEntry(1, MediaType.movie), // both A's only → almost
+            SharedMediaEntry(2, MediaType.movie), // all three → common
+            SharedMediaEntry(3, MediaType.movie), // only this A → neither
+          ],
+        );
+        const p2 = (
+          name: 'Alex',
+          initials: 'A',
+          entries: [
+            SharedMediaEntry(1, MediaType.movie), // both A's only → almost
+            SharedMediaEntry(2, MediaType.movie), // all three → common
+          ],
+        );
+        const p3 = (
+          name: 'Bob',
+          initials: 'B',
+          entries: [
+            SharedMediaEntry(2, MediaType.movie), // all three → common
+          ],
+        );
+
+        final result = ListIntersectionCalculator.multiIntersect(
+          lists: [p1, p2, p3],
+        );
+
+        expect(result.commonEntries, [
+          const SharedMediaEntry(2, MediaType.movie),
+        ]);
+        expect(result.almostEntries, [
+          const SharedMediaEntry(1, MediaType.movie),
+        ]);
+        expect(result.participantInitials['1:movie'], ['A', 'A']);
+        expect(result.participantInitials['2:movie'], ['A', 'A', 'B']);
+        expect(result.participantInitials['3:movie'], ['A']);
+        // Held by a single participant: neither common nor almost.
+        expect(
+          result.commonEntries,
+          isNot(contains(const SharedMediaEntry(3, MediaType.movie))),
+        );
+        expect(
+          result.almostEntries,
+          isNot(contains(const SharedMediaEntry(3, MediaType.movie))),
+        );
+      });
+
+      test('host and a guest sharing the MOI initials still intersect', () {
+        const host = (
+          name: 'Host',
+          initials: 'MOI',
+          entries: [SharedMediaEntry(7, MediaType.movie)],
+        );
+        const guest = (
+          name: 'Guest',
+          initials: 'MOI',
+          entries: [SharedMediaEntry(7, MediaType.movie)],
+        );
+
+        final result = ListIntersectionCalculator.multiIntersect(
+          lists: [host, guest],
+        );
+
+        expect(result.commonEntries, [
+          const SharedMediaEntry(7, MediaType.movie),
+        ]);
+        expect(result.participantInitials['7:movie'], ['MOI', 'MOI']);
+      });
     });
 
     group('multiIntersectBooks', () {
@@ -385,6 +481,49 @@ void main() {
         expect(result.commonWorkIds, ['OL1W']);
         expect(result.participantInitials['OL1W'], ['HO', 'FR']);
       });
+
+      test(
+        'two participants with identical initials sharing a work id are both '
+        'counted as common',
+        () {
+          const p1 = (name: 'Alice', initials: 'A', bookWorkIds: ['OL1W']);
+          const p2 = (name: 'Alex', initials: 'A', bookWorkIds: ['OL1W']);
+
+          final result = ListIntersectionCalculator.multiIntersectBooks(
+            lists: [p1, p2],
+          );
+
+          expect(result.commonWorkIds, ['OL1W']);
+          expect(result.participantInitials['OL1W'], ['A', 'A']);
+        },
+      );
+
+      test(
+        'with duplicate initials, a work held by the two A only is almost',
+        () {
+          const p1 = (
+            name: 'Alice',
+            initials: 'A',
+            bookWorkIds: ['OL1W', 'OL2W'],
+          );
+          const p2 = (
+            name: 'Alex',
+            initials: 'A',
+            bookWorkIds: ['OL1W', 'OL2W'],
+          );
+          const p3 = (name: 'Bob', initials: 'B', bookWorkIds: ['OL2W']);
+
+          final result = ListIntersectionCalculator.multiIntersectBooks(
+            lists: [p1, p2, p3],
+          );
+
+          // In all 3: OL2W. Held by the two A's only: OL1W → almost.
+          expect(result.commonWorkIds, ['OL2W']);
+          expect(result.almostWorkIds, ['OL1W']);
+          expect(result.participantInitials['OL2W'], ['A', 'A', 'B']);
+          expect(result.participantInitials['OL1W'], ['A', 'A']);
+        },
+      );
     });
   });
 }

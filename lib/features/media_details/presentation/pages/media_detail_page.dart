@@ -14,6 +14,7 @@ import 'package:mediavore/core/navigation/app_tab.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/utils/genres.dart';
 import 'package:mediavore/core/utils/open_link.dart';
+import 'package:mediavore/core/utils/safe_file_name.dart';
 import 'package:mediavore/core/widgets/app_dialog.dart';
 import 'package:mediavore/core/widgets/offline_banner.dart';
 import 'package:mediavore/features/books/domain/entities/library_book.dart';
@@ -375,43 +376,57 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
 
     final jsonString = jsonEncode(data);
     final fileName =
-        'mediavore_${widget.item.title.replaceAll(' ', '_')}_history.json';
+        'mediavore_${safeFileNamePart(widget.item.title)}_history.json';
 
     if (mounted) {
       unawaited(
         showModalBottomSheet<void>(
           context: context,
-          builder: (context) => SafeArea(
+          builder: (sheetContext) => SafeArea(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 ListTile(
                   leading: const Icon(Icons.save_alt),
-                  title: Text(context.l10n.dataSaveToDevice),
-                  onTap: () async {
-                    Navigator.pop(context);
-                    await _saveFileToDevice(context, jsonString, fileName);
+                  title: Text(sheetContext.l10n.dataSaveToDevice),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    if (mounted) {
+                      unawaited(_saveFileToDevice(jsonString, fileName));
+                    }
                   },
                 ),
                 ListTile(
                   leading: const Icon(Icons.share),
-                  title: Text(context.l10n.dataShareViaSystem),
+                  title: Text(sheetContext.l10n.dataShareViaSystem),
                   onTap: () async {
-                    final shareText = context.l10n.detailHistoryShareText(
+                    final shareText = sheetContext.l10n.detailHistoryShareText(
                       widget.item.title,
                     );
-                    Navigator.pop(context);
-                    final tempDir = await getTemporaryDirectory();
-                    final tempFile = File('${tempDir.path}/$fileName');
-                    await tempFile.writeAsString(jsonString);
-                    await SharePlus.instance.share(
-                      ShareParams(
-                        files: [
-                          XFile(tempFile.path, mimeType: 'application/json'),
-                        ],
-                        text: shareText,
-                      ),
-                    );
+                    Navigator.pop(sheetContext);
+                    try {
+                      final tempDir = await getTemporaryDirectory();
+                      final tempFile = File('${tempDir.path}/$fileName');
+                      await tempFile.writeAsString(jsonString);
+                      await SharePlus.instance.share(
+                        ShareParams(
+                          files: [
+                            XFile(tempFile.path, mimeType: 'application/json'),
+                          ],
+                          text: shareText,
+                        ),
+                      );
+                    } catch (error) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              context.l10n.detailHistoryShareFailed('$error'),
+                            ),
+                          ),
+                        );
+                      }
+                    }
                   },
                 ),
               ],
@@ -422,11 +437,7 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
     }
   }
 
-  Future<void> _saveFileToDevice(
-    BuildContext context,
-    String jsonString,
-    String fileName,
-  ) async {
+  Future<void> _saveFileToDevice(String jsonString, String fileName) async {
     try {
       final bytes = utf8.encode(jsonString);
       final result = await FilePicker.saveFile(
@@ -436,13 +447,13 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
         bytes: bytes,
       );
 
-      if (result != null && context.mounted) {
+      if (result != null && mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(context.l10n.dataFileSaved)));
       }
     } catch (e) {
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(context.l10n.detailSaveFailed('$e'))),
         );

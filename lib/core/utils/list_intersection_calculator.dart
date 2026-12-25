@@ -63,7 +63,8 @@ class ListIntersectionCalculator {
   ///
   /// - [commonEntries]: items present in ALL N lists.
   /// - [almostEntries]: items present in N-1 lists (present only when N >= 3).
-  /// - [participantInitials]: participant initials for each item.
+  /// - [participantInitials]: initials of the participants who hold each item,
+  ///   one entry per participant, in participant order; duplicates possible.
   static MultiIntersectionResult multiIntersect({
     required List<
       ({String name, String initials, List<SharedMediaEntry> entries})
@@ -82,17 +83,16 @@ class ListIntersectionCalculator {
     }
 
     final totalParticipants = lists.length;
-    final Map<SharedMediaEntry, Set<String>> entryToInitials = {};
+    final Map<SharedMediaEntry, List<int>> entryToParticipants = {};
 
-    for (final participant in lists) {
+    for (var i = 0; i < lists.length; i++) {
+      final participant = lists[i];
       final seenForParticipant = <SharedMediaEntry>{};
       for (final entry in participant.entries) {
         if (typeFilter != null && entry.type != typeFilter) continue;
         if (hideSeen && seenKeys.contains((entry.id, entry.type))) continue;
         if (seenForParticipant.add(entry)) {
-          entryToInitials
-              .putIfAbsent(entry, () => <String>{})
-              .add(participant.initials);
+          entryToParticipants.putIfAbsent(entry, () => <int>[]).add(i);
         }
       }
     }
@@ -101,9 +101,9 @@ class ListIntersectionCalculator {
     final almost = <SharedMediaEntry>[];
     final initialsMap = <String, List<String>>{};
 
-    for (final entry in entryToInitials.entries) {
+    for (final entry in entryToParticipants.entries) {
       final key = '${entry.key.id}:${entry.key.type.name}';
-      initialsMap[key] = entry.value.toList();
+      initialsMap[key] = [for (final i in entry.value) lists[i].initials];
 
       final count = entry.value.length;
       if (count == totalParticipants) {
@@ -130,7 +130,9 @@ class ListIntersectionCalculator {
   ///
   /// - [commonWorkIds]: work ids present in ALL N lists.
   /// - [almostWorkIds]: work ids present in N-1 lists (N >= 3 only).
-  /// - [participantInitials]: initial(s) per work id, keyed by the work id.
+  /// - [participantInitials]: initials of the participants who hold each work,
+  ///   one entry per participant, in participant order; duplicates possible.
+  ///   Keyed by the work id.
   static BookMultiIntersectionResult multiIntersectBooks({
     required List<({String name, String initials, List<String> bookWorkIds})>
     lists,
@@ -144,15 +146,14 @@ class ListIntersectionCalculator {
     }
 
     final totalParticipants = lists.length;
-    final Map<String, Set<String>> workIdToInitials = {};
+    final Map<String, List<int>> workIdToParticipants = {};
 
-    for (final participant in lists) {
+    for (var i = 0; i < lists.length; i++) {
+      final participant = lists[i];
       final seenForParticipant = <String>{};
       for (final workId in participant.bookWorkIds) {
         if (seenForParticipant.add(workId)) {
-          workIdToInitials
-              .putIfAbsent(workId, () => <String>{})
-              .add(participant.initials);
+          workIdToParticipants.putIfAbsent(workId, () => <int>[]).add(i);
         }
       }
     }
@@ -161,8 +162,8 @@ class ListIntersectionCalculator {
     final almost = <String>[];
     final initialsMap = <String, List<String>>{};
 
-    for (final entry in workIdToInitials.entries) {
-      initialsMap[entry.key] = entry.value.toList();
+    for (final entry in workIdToParticipants.entries) {
+      initialsMap[entry.key] = [for (final i in entry.value) lists[i].initials];
       final count = entry.value.length;
       if (count == totalParticipants) {
         common.add(entry.key);
@@ -187,7 +188,8 @@ class MultiIntersectionResult {
   /// Titles present in N-1 lists (for N >= 3). Empty if N < 3.
   final List<SharedMediaEntry> almostEntries;
 
-  /// Initials of participants who have each title, keyed by `"$id:${type.name}"`.
+  /// Initials of participants who have each title: one entry per participant,
+  /// in participant order; duplicates possible. Keyed by `"$id:${type.name}"`.
   final Map<String, List<String>> participantInitials;
 
   const MultiIntersectionResult({
@@ -209,7 +211,8 @@ class BookMultiIntersectionResult {
   /// Work ids present in N-1 lists (N >= 3 only). Empty if N < 3.
   final List<String> almostWorkIds;
 
-  /// Initials of participants who have each work, keyed by the work id.
+  /// Initials of participants who have each work: one entry per participant,
+  /// in participant order; duplicates possible. Keyed by the work id.
   final Map<String, List<String>> participantInitials;
 
   const BookMultiIntersectionResult({

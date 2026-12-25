@@ -368,6 +368,12 @@ abstract class AppLocalizations {
   /// **'Something went wrong while loading results.'**
   String get searchErrorUnknown;
 
+  /// Shown when a shared list link cannot be decoded or carries nothing to import (no movie or series).
+  ///
+  /// In en, this message translates to:
+  /// **'This share link contains no movie or series to import.'**
+  String get shareLinkNothingToImport;
+
   /// No description provided for @settingsTitle.
   ///
   /// In en, this message translates to:
@@ -1179,6 +1185,12 @@ abstract class AppLocalizations {
   /// **'New List'**
   String get listsNewList;
 
+  /// Message of the create-list dialog: custom lists only accept movies and series, books are sorted by status in the fixed lists
+  ///
+  /// In en, this message translates to:
+  /// **'A list holds movies and series. Books go to To read, Reading and Read.'**
+  String get listsNewListMediaOnly;
+
   /// No description provided for @listsNameHint.
   ///
   /// In en, this message translates to:
@@ -1833,6 +1845,12 @@ abstract class AppLocalizations {
   /// **'Save failed: {error}'**
   String detailSaveFailed(String error);
 
+  /// No description provided for @detailHistoryShareFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not share the history: {error}'**
+  String detailHistoryShareFailed(String error);
+
   /// No description provided for @detailExportHistory.
   ///
   /// In en, this message translates to:
@@ -2235,6 +2253,24 @@ abstract class AppLocalizations {
   /// **'All levels completed'**
   String get achievementsAllLevelsCompleted;
 
+  /// No description provided for @watchTimeDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day} other{{count} days}}'**
+  String watchTimeDays(num count);
+
+  /// No description provided for @watchTimeYears.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{value} year} other{{value} years}}'**
+  String watchTimeYears(num count, String value);
+
+  /// No description provided for @achievementProgressDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{current}/{target} {target, plural, =1{day} other{days}}'**
+  String achievementProgressDays(int current, int target);
+
   /// Placeholder text shown for a hidden achievement before it is unlocked
   ///
   /// In en, this message translates to:
@@ -2456,6 +2492,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lists'**
   String get librarySectionLists;
+
+  /// Title of the custom lists block on the Library › Lists page, distinguishing it from the fixed book lists
+  ///
+  /// In en, this message translates to:
+  /// **'Movies and series'**
+  String get libraryMediaListsTitle;
 
   /// No description provided for @homeTitle.
   ///
@@ -4305,6 +4347,12 @@ abstract class AppLocalizations {
   /// **'Me (Host)'**
   String get togetherYouHost;
 
+  /// Initials shown on the host's avatar in a Together session (MOI in French, ME in English).
+  ///
+  /// In en, this message translates to:
+  /// **'ME'**
+  String get togetherHostInitials;
+
   /// Name of a scanned participant whose QR code carries none; later ones get a number (Friend 2).
   ///
   /// In en, this message translates to:
@@ -5564,6 +5612,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name}, {count, plural, =0{no book} =1{1 book} other{{count} books}}'**
   String libraryBookListRowLabel(String name, int count);
+
+  /// Help text of the book lists block: books are sorted by status in the fixed lists, custom lists only hold movies and series
+  ///
+  /// In en, this message translates to:
+  /// **'Books are sorted automatically by status. Change the status from the book\'s page. Custom lists only hold movies and series.'**
+  String get libraryBookListsHelp;
 
   /// No description provided for @historyBookFinished.
   ///

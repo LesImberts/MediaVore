@@ -280,6 +280,39 @@ void main() {
       },
     );
 
+    testWidgets('shows a localized placeholder for a series without a title', (
+      tester,
+    ) async {
+      final seenList = [
+        SeenItem(
+          tmdbId: 999,
+          type: MediaType.tv,
+          title: '',
+          seasonNumber: 1,
+          episodeNumber: 1,
+          runtime: 45,
+          seenDate: DateTime(2026, 6, 10),
+        ),
+      ];
+      when(
+        () => mockRepository.getSeenItems(),
+      ).thenAnswer((_) async => seenList);
+      searchProvider = SearchProvider(mockRepository);
+      await searchProvider.loadAllSeenStatus();
+
+      await tester.pumpWidget(createWidgetUnderTest());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(
+        find.descendant(
+          of: find.byType(SeriesProgressionSection),
+          matching: find.text('Inconnu'),
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('toggles metric from entries to runtime', (tester) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
@@ -419,5 +452,57 @@ void main() {
       expect(find.text('2'), findsWidgets); // 2 movies count
       expect(find.text('1'), findsWidgets); // 1 episode count
     });
+
+    testWidgets(
+      'month picker keeps its page controller until the sheet is gone',
+      (tester) async {
+        final now = DateTime.now();
+        final seenList = [
+          SeenItem(
+            tmdbId: 101,
+            type: MediaType.movie,
+            title: 'Inception',
+            runtime: 148,
+            seenDate: DateTime(now.year - 1, 8),
+          ),
+          SeenItem(
+            tmdbId: 102,
+            type: MediaType.movie,
+            title: 'The Matrix',
+            runtime: 136,
+            seenDate: DateTime(now.year, 5, 12),
+          ),
+        ];
+        when(
+          () => mockRepository.getSeenItems(),
+        ).thenAnswer((_) async => seenList);
+        searchProvider = SearchProvider(mockRepository);
+        await searchProvider.loadAllSeenStatus();
+
+        await tester.pumpWidget(createWidgetUnderTest());
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        // Switch to the Month scope: the period label then opens the picker.
+        await tester.tap(find.text('Mois'));
+        await tester.pumpAndSettle();
+
+        // Open the picker (its GridView lives in a PageView of the sheet).
+        await tester.tap(find.byType(TextButton));
+        await tester.pumpAndSettle();
+        expect(find.text('Choisir la période'), findsOneWidget);
+
+        // Change page once so the controller is exercised.
+        await tester.tap(find.byTooltip('Période précédente').last);
+        await tester.pumpAndSettle();
+
+        // Close the sheet and let the exit animation finish: the controller
+        // must stay alive until the sheet (and its PageView) is unmounted.
+        await tester.tapAt(const Offset(20, 20));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

@@ -169,6 +169,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Something went wrong while loading results.';
 
   @override
+  String get shareLinkNothingToImport =>
+      'This share link contains no movie or series to import.';
+
+  @override
   String get settingsTitle => 'Settings';
 
   @override
@@ -618,6 +622,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get listsNewList => 'New List';
 
   @override
+  String get listsNewListMediaOnly =>
+      'A list holds movies and series. Books go to To read, Reading and Read.';
+
+  @override
   String get listsNameHint => 'List name';
 
   @override
@@ -1036,6 +1044,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String detailHistoryShareFailed(String error) {
+    return 'Could not share the history: $error';
+  }
+
+  @override
   String get detailExportHistory => 'Export history for this item';
 
   @override
@@ -1288,6 +1301,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get achievementsAllLevelsCompleted => 'All levels completed';
 
   @override
+  String watchTimeDays(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String watchTimeYears(num count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value years',
+      one: '$value year',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String achievementProgressDays(int current, int target) {
+    String _temp0 = intl.Intl.pluralLogic(
+      target,
+      locale: localeName,
+      other: 'days',
+      one: 'day',
+    );
+    return '$current/$target $_temp0';
+  }
+
+  @override
   String get achievementsHiddenMask => '???';
 
   @override
@@ -1421,6 +1467,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get librarySectionLists => 'Lists';
+
+  @override
+  String get libraryMediaListsTitle => 'Movies and series';
 
   @override
   String get homeTitle => 'Tonight';
@@ -2840,6 +2889,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get togetherYouHost => 'Me (Host)';
 
   @override
+  String get togetherHostInitials => 'ME';
+
+  @override
   String get togetherFriendName => 'Friend';
 
   @override
@@ -3663,6 +3715,10 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$name, $_temp0';
   }
+
+  @override
+  String get libraryBookListsHelp =>
+      'Books are sorted automatically by status. Change the status from the book\'s page. Custom lists only hold movies and series.';
 
   @override
   String get historyBookFinished => 'Book finished';

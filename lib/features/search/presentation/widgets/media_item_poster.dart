@@ -33,7 +33,7 @@ MediaSeenState mediaItemSeenState(MediaItem item, int seenCount) {
 
 /// Display model of [item] for a [MediaPosterCard].
 ///
-/// [imageSize] is the TMDB poster size (`w92` for thumbnails, `w342` for
+/// [imageSize] is the TMDB poster size (`w185` for thumbnails, `w342` for
 /// grids).
 MediaPosterData mediaItemPosterData(
   BuildContext context,

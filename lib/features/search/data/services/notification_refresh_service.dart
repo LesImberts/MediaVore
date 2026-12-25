@@ -5,8 +5,8 @@ import 'package:mediavore/core/domain/entities/crew_member.dart';
 import 'package:mediavore/core/domain/entities/media_details.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
+import 'package:mediavore/core/domain/utils/main_credit.dart';
 import 'package:mediavore/core/error/exceptions.dart';
-import 'package:mediavore/core/utils/json_maps.dart';
 import 'package:mediavore/core/utils/watch_tail.dart';
 import 'package:mediavore/features/media_details/data/datasources/media_list_local_data_source.dart';
 import 'package:mediavore/features/media_details/data/models/notified_item_model.dart';
@@ -179,57 +179,33 @@ class NotificationRefreshService {
     try {
       const type = MediaType.tv;
 
-      // 1. Fetch TV details
-      final itemFuture = remoteDataSource.getMediaItem(tmdbId, type: type);
-      final creditsFuture = remoteDataSource.getMediaCredits(
+      // 1. Fetch TV details: one request for the item and its optional parts,
+      // exactly like the load path (`getMediaDetailsBundle` injects
+      // `created_by` → `Creator`, unreadable parts fall back to empty).
+      final bundle = await remoteDataSource.getMediaDetailsBundle(
         tmdbId,
         type: type,
       );
-      final similarFuture = remoteDataSource.getSimilarMedia(tmdbId, type);
-      final recommendationsFuture = remoteDataSource.getRecommendedMedia(
-        tmdbId,
-        type,
-      );
-      final watchProvidersFuture = remoteDataSource.getWatchProviders(
-        tmdbId,
-        type,
-      );
-      final videosFuture = remoteDataSource.getVideos(tmdbId, type);
-
-      final item = await itemFuture;
-
-      Map<String, dynamic> credits = {'cast': <dynamic>[], 'crew': <dynamic>[]};
-      try {
-        credits = await creditsFuture;
-      } catch (e) {
-        debugPrint('[Repo] refreshReturningSeries credits failed: $e');
-      }
+      final item = bundle.item;
+      final credits = bundle.credits;
 
       final castResults = (credits['cast'] as List<dynamic>?) ?? const [];
-      final crewResults = (credits['crew'] as List<dynamic>?) ?? const [];
       final List<CastMember> cast = castResults
           .map((c) => CastMember.fromJson(c as Map<String, dynamic>))
           .toList();
-      final directorJson = jsonObjectList(
-        crewResults,
-      ).where((c) => c['job'] == 'Director').firstOrNull;
-      final CrewMember? director = directorJson == null
-          ? null
-          : CrewMember.fromJson(directorJson);
-
-      final similar = await similarFuture;
-      final recommendations = await recommendationsFuture;
-      final watchProviders = await watchProvidersFuture;
-      final videos = await videosFuture;
+      final CrewMember? director = pickMainCredit(
+        (credits['crew'] as List<dynamic>?) ?? const [],
+        MediaType.tv,
+      );
 
       final mediaDetails = MediaDetails(
         item: item,
         cast: cast,
         director: director,
-        similar: similar,
-        recommendations: recommendations,
-        watchProviders: watchProviders,
-        videos: videos,
+        similar: bundle.similar,
+        recommendations: bundle.recommendations,
+        watchProviders: bundle.watchProviders,
+        videos: bundle.videos,
       );
 
       // Overwrite the cache

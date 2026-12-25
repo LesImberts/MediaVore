@@ -59,7 +59,7 @@ class ListMediaTile extends StatelessWidget {
                 context,
                 item,
                 seenCount: provider.getSeenCount(item),
-                imageSize: 'w92',
+                imageSize: 'w185',
               ),
             ),
           ),
@@ -68,7 +68,7 @@ class ListMediaTile extends StatelessWidget {
             children: [
               Flexible(
                 child: Text(
-                  item.title,
+                  titleOrUnknown(item.title, context.l10n),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),

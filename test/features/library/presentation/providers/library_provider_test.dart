@@ -222,7 +222,7 @@ void main() {
       });
 
       test('should add cached titles with their metadata and unknown ones as '
-          'placeholders when a shared list is imported', () async {
+          'empty titles when a shared list is imported', () async {
         await provider.init();
         var notifications = 0;
         provider.addListener(() => notifications++);
@@ -245,7 +245,7 @@ void main() {
         expect(added.first, cachedMovie);
         expect(added.last.id, 7);
         expect(added.last.mediaType, MediaType.tv);
-        expect(added.last.title, 'Unknown');
+        expect(added.last.title, '');
         verifyNever(() => mockRepository.addToList(any(), any()));
         expect(provider.listNames, contains('Shared'));
         expect(provider.getListEntriesCached('Shared'), ['101:movie', '7:tv']);
@@ -464,6 +464,130 @@ void main() {
         expect(provider.getListEntriesCached('watchlist'), ['101:movie']);
         expect(provider.getListEntriesCached('Favorites'), isEmpty);
       });
+    });
+
+    group('watchlist film/series sharing the same TMDB id', () {
+      const film7001 = MediaItem(
+        id: 7001,
+        title: 'Film 7001',
+        overview: '',
+        releaseDate: '2020-01-01',
+      );
+      const series7001 = MediaItem(
+        id: 7001,
+        title: 'Series 7001',
+        overview: '',
+        releaseDate: '2020-01-01',
+        mediaType: MediaType.tv,
+      );
+
+      void seedWatchlist(List<String> entries) {
+        when(
+          () => mockRepository.getListEntries('watchlist'),
+        ).thenAnswer((_) async => [...entries]);
+        when(
+          () => mockRepository.getWatchlistEntries(),
+        ).thenAnswer((_) async => [...entries]);
+      }
+
+      setUp(() {
+        seedWatchlist(['7001:tv']);
+        when(
+          () => mockRepository.moveItems(any(), any(), any()),
+        ).thenAnswer((_) async {});
+      });
+
+      test(
+        'isInWatchlist tells film and series with the same id apart',
+        () async {
+          await provider.init();
+
+          expect(provider.isInWatchlist(7001, MediaType.tv), isTrue);
+          expect(provider.isInWatchlist(7001, MediaType.movie), isFalse);
+          expect(provider.isWatchlist(series7001), isTrue);
+          expect(provider.isWatchlist(film7001), isFalse);
+          expect(provider.watchlistIds, ['7001']);
+        },
+      );
+
+      test('adding the film leaves the series membership untouched', () async {
+        await provider.init();
+
+        await provider.addToList(film7001, 'watchlist');
+
+        expect(provider.getListEntriesCached('watchlist'), [
+          '7001:tv',
+          '7001:movie',
+        ]);
+        expect(provider.isInWatchlist(7001, MediaType.tv), isTrue);
+        expect(provider.isInWatchlist(7001, MediaType.movie), isTrue);
+        expect(provider.watchlistIds, ['7001', '7001']);
+      });
+
+      test('removing the film leaves the series in the watchlist', () async {
+        await provider.init();
+        await provider.addToList(film7001, 'watchlist');
+
+        await provider.removeFromList(film7001, 'watchlist');
+
+        verify(
+          () =>
+              mockRepository.removeFromList(7001, MediaType.movie, 'watchlist'),
+        ).called(1);
+        expect(provider.getListEntriesCached('watchlist'), ['7001:tv']);
+        expect(provider.isInWatchlist(7001, MediaType.tv), isTrue);
+        expect(provider.isInWatchlist(7001, MediaType.movie), isFalse);
+        expect(provider.watchlistIds, ['7001']);
+      });
+
+      test('toggling the film never toggles the series', () async {
+        await provider.init();
+
+        await provider.toggleInList(film7001, 'watchlist');
+        expect(provider.getListEntriesCached('watchlist'), [
+          '7001:tv',
+          '7001:movie',
+        ]);
+
+        await provider.toggleInList(film7001, 'watchlist');
+        expect(provider.getListEntriesCached('watchlist'), ['7001:tv']);
+        expect(provider.isInWatchlist(7001, MediaType.tv), isTrue);
+        expect(provider.isInWatchlist(7001, MediaType.movie), isFalse);
+        expect(provider.watchlistIds, ['7001']);
+      });
+
+      test('moving the film out of the watchlist keeps the series', () async {
+        seedWatchlist(['7001:tv', '7001:movie']);
+        await provider.init();
+
+        await provider.moveItems([film7001], 'watchlist', 'Favorites');
+
+        expect(provider.getListEntriesCached('watchlist'), ['7001:tv']);
+        expect(provider.getListEntriesCached('Favorites'), ['7001:movie']);
+        expect(provider.isInWatchlist(7001, MediaType.tv), isTrue);
+        expect(provider.isInWatchlist(7001, MediaType.movie), isFalse);
+        expect(provider.watchlistIds, ['7001']);
+      });
+
+      test(
+        'rolls back a failed film add without touching the series',
+        () async {
+          when(
+            () => mockRepository.addToList(any(), any()),
+          ).thenThrow(Exception('DB error'));
+          await provider.init();
+
+          await expectLater(
+            () => provider.addToList(film7001, 'watchlist'),
+            throwsA(isA<Exception>()),
+          );
+
+          expect(provider.getListEntriesCached('watchlist'), ['7001:tv']);
+          expect(provider.isInWatchlist(7001, MediaType.tv), isTrue);
+          expect(provider.isInWatchlist(7001, MediaType.movie), isFalse);
+          expect(provider.watchlistIds, ['7001']);
+        },
+      );
     });
   });
 }

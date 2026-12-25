@@ -166,10 +166,7 @@ class SeenHistoryPageState extends State<SeenHistoryPage> {
       return ClipRRect(
         borderRadius: BorderRadius.circular(6),
         child: CachedNetworkImage(
-          imageUrl: TmdbImageUtils.buildUrl(
-            item.posterPath,
-            size: TmdbImageSize.w92,
-          )!,
+          imageUrl: TmdbImageUtils.buildUrl(item.posterPath)!,
           width: 44,
           height: 64,
           fit: BoxFit.cover,
@@ -399,7 +396,7 @@ class SeenHistoryPageState extends State<SeenHistoryPage> {
         children: [
           Expanded(
             child: Text(
-              item.title,
+              titleOrUnknown(item.title, l10n),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.w600),
@@ -513,7 +510,7 @@ class SeenHistoryPageState extends State<SeenHistoryPage> {
         children: [
           Expanded(
             child: Text(
-              item.title,
+              titleOrUnknown(item.title, l10n),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.w600),

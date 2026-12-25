@@ -29,14 +29,19 @@ class LibraryProvider with ChangeNotifier implements ListPreviewSource {
   List<String> _listNames = ['watchlist'];
   final Map<String, List<String>> _listEntries = {}; // listName -> ["id:type"]
   final Map<String, List<MediaItemPreview>> _listPreviews = {};
-  List<String> _watchlistIds = [];
   List<String> _likedIds = [];
   final bool _isLoading = false;
 
   @override
   List<String> get listNames => _listNames;
   Map<String, List<String>> get listEntries => Map.unmodifiable(_listEntries);
-  List<String> get watchlistIds => _watchlistIds;
+
+  /// TMDB ids of the watchlist, in list order. Id-only: a film and a series
+  /// sharing the same id both appear; use [isInWatchlist] for a typed test.
+  List<String> get watchlistIds => (_listEntries['watchlist'] ?? const [])
+      .map((e) => e.split(':').first)
+      .where((id) => id.isNotEmpty)
+      .toList();
   List<String> get likedIds => _likedIds;
   bool get isLoading => _isLoading;
 
@@ -73,12 +78,7 @@ class LibraryProvider with ChangeNotifier implements ListPreviewSource {
   }
 
   Future<void> loadWatchlist() async {
-    final entries = await repository.getWatchlistEntries();
-    _watchlistIds = entries
-        .map((e) => e.split(':').first)
-        .where((id) => id.isNotEmpty)
-        .toList();
-    _listEntries['watchlist'] = entries;
+    _listEntries['watchlist'] = await repository.getWatchlistEntries();
     _listPreviews['watchlist'] = await repository.getListPreviews('watchlist');
     notifyListeners();
   }
@@ -102,8 +102,13 @@ class LibraryProvider with ChangeNotifier implements ListPreviewSource {
     return _listEntries[listName]?.contains(entry) ?? false;
   }
 
-  bool isWatchlist(MediaItem item) =>
-      _watchlistIds.contains(item.id.toString());
+  /// Whether the entry `tmdbId:type` is in the watchlist: a film and a series
+  /// with the same TMDB id are two different entries.
+  bool isInWatchlist(int tmdbId, MediaType type) {
+    return _listEntries['watchlist']?.contains('$tmdbId:${type.name}') ?? false;
+  }
+
+  bool isWatchlist(MediaItem item) => isInWatchlist(item.id, item.mediaType);
 
   Future<void> toggleWatchlist(MediaItem item) async {
     await toggleInList(item, 'watchlist');
@@ -118,14 +123,8 @@ class LibraryProvider with ChangeNotifier implements ListPreviewSource {
     // Optimistically update memory state and notify listeners immediately.
     if (wasInList) {
       _listEntries[listName] = currentEntries.where((e) => e != entry).toList();
-      if (listName == 'watchlist') {
-        _watchlistIds.remove(item.id.toString());
-      }
     } else {
       _listEntries[listName] = [...currentEntries, entry];
-      if (listName == 'watchlist') {
-        _watchlistIds.add(item.id.toString());
-      }
     }
     notifyListeners();
 
@@ -144,16 +143,10 @@ class LibraryProvider with ChangeNotifier implements ListPreviewSource {
       // Rollback on failure
       if (wasInList) {
         _listEntries[listName] = [...currentEntries];
-        if (listName == 'watchlist') {
-          _watchlistIds.add(item.id.toString());
-        }
       } else {
         _listEntries[listName] = currentEntries
             .where((e) => e != entry)
             .toList();
-        if (listName == 'watchlist') {
-          _watchlistIds.remove(item.id.toString());
-        }
       }
       notifyListeners();
       rethrow;
@@ -167,9 +160,6 @@ class LibraryProvider with ChangeNotifier implements ListPreviewSource {
     if (!currentEntries.contains(entry)) {
       _listEntries[listName] = [...currentEntries, entry];
     }
-    if (listName == 'watchlist') {
-      _watchlistIds.add(item.id.toString());
-    }
     notifyListeners();
 
     try {
@@ -181,9 +171,6 @@ class LibraryProvider with ChangeNotifier implements ListPreviewSource {
       notifyListeners();
     } catch (e) {
       _listEntries[listName] = currentEntries.where((e) => e != entry).toList();
-      if (listName == 'watchlist') {
-        _watchlistIds.remove(item.id.toString());
-      }
       notifyListeners();
       rethrow;
     }
@@ -200,11 +187,6 @@ class LibraryProvider with ChangeNotifier implements ListPreviewSource {
       ...currentEntries,
       ...newEntries.where((e) => !currentEntries.contains(e)),
     ];
-    if (listName == 'watchlist') {
-      for (final item in items) {
-        _watchlistIds.add(item.id.toString());
-      }
-    }
     notifyListeners();
 
     try {
@@ -220,13 +202,6 @@ class LibraryProvider with ChangeNotifier implements ListPreviewSource {
       notifyListeners();
     } catch (e) {
       _listEntries[listName] = [...currentEntries];
-      if (listName == 'watchlist') {
-        for (final item in items) {
-          if (!currentEntries.contains('${item.id}:${item.mediaType.name}')) {
-            _watchlistIds.remove(item.id.toString());
-          }
-        }
-      }
       notifyListeners();
       rethrow;
     }
@@ -238,9 +213,6 @@ class LibraryProvider with ChangeNotifier implements ListPreviewSource {
         _listEntries[listName] ?? await repository.getListEntries(listName);
 
     _listEntries[listName] = currentEntries.where((e) => e != entry).toList();
-    if (listName == 'watchlist') {
-      _watchlistIds.remove(item.id.toString());
-    }
     notifyListeners();
 
     try {
@@ -249,9 +221,6 @@ class LibraryProvider with ChangeNotifier implements ListPreviewSource {
       notifyListeners();
     } catch (e) {
       _listEntries[listName] = [...currentEntries];
-      if (listName == 'watchlist') {
-        _watchlistIds.add(item.id.toString());
-      }
       notifyListeners();
       rethrow;
     }
@@ -300,25 +269,6 @@ class LibraryProvider with ChangeNotifier implements ListPreviewSource {
           .where((e) => !itemEntrySet.contains(e))
           .toList();
     }
-    if (toList == 'watchlist') {
-      for (final item in addedItems) {
-        final idStr = item.id.toString();
-        if (!_watchlistIds.contains(idStr)) {
-          _watchlistIds.add(idStr);
-        }
-      }
-    }
-    if (!keepSource && fromList == 'watchlist') {
-      for (final item in items) {
-        final idStr = item.id.toString();
-        final stillInWatchlist = _listEntries[fromList]!.any(
-          (e) => e.startsWith('$idStr:'),
-        );
-        if (!stillInWatchlist) {
-          _watchlistIds.remove(idStr);
-        }
-      }
-    }
     notifyListeners();
 
     try {
@@ -353,28 +303,6 @@ class LibraryProvider with ChangeNotifier implements ListPreviewSource {
           }
         }
         _listEntries[fromList] = restoredFrom;
-      }
-      if (toList == 'watchlist') {
-        final toEntries = _listEntries[toList] ?? const <String>[];
-        for (final item in addedItems) {
-          final idStr = item.id.toString();
-          final stillInWatchlist = toEntries.any(
-            (e) => e.startsWith('$idStr:'),
-          );
-          if (!stillInWatchlist) {
-            _watchlistIds.remove(idStr);
-          }
-        }
-      }
-      if (!keepSource && fromList == 'watchlist') {
-        final fromEntries = _listEntries[fromList] ?? const <String>[];
-        for (final item in items) {
-          final entry = '${item.id}:${item.mediaType.name}';
-          final idStr = item.id.toString();
-          if (fromEntries.contains(entry) && !_watchlistIds.contains(idStr)) {
-            _watchlistIds.add(idStr);
-          }
-        }
       }
       notifyListeners();
       rethrow;
@@ -455,7 +383,7 @@ class LibraryProvider with ChangeNotifier implements ListPreviewSource {
         cached[i] ??
             MediaItem(
               id: entries[i].id,
-              title: 'Unknown',
+              title: '',
               overview: '',
               releaseDate: '',
               mediaType: entries[i].type,

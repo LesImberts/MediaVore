@@ -66,6 +66,10 @@
   "searchErrorOffline": "You're offline. Check your connection and try again.",
   "searchErrorServer": "TMDB is unavailable right now. Please try again later.",
   "searchErrorUnknown": "Something went wrong while loading results.",
+  "shareLinkNothingToImport": "This share link contains no movie or series to import.",
+  "@shareLinkNothingToImport": {
+    "description": "Shown when a shared list link cannot be decoded or carries nothing to import (no movie or series)."
+  },
   "settingsTitle": "Settings",
   "settingsSectionAppearance": "Appearance",
   "settingsLanguage": "Language",
@@ -298,6 +302,10 @@
   "listsEmpty": "No items in this list.",
   "listsCreateNew": "Create New List",
   "listsNewList": "New List",
+  "listsNewListMediaOnly": "A list holds movies and series. Books go to To read, Reading and Read.",
+  "@listsNewListMediaOnly": {
+    "description": "Message of the create-list dialog: custom lists only accept movies and series, books are sorted by status in the fixed lists"
+  },
   "listsNameHint": "List name",
   "commonCreate": "Create",
   "listsDeleteList": "Delete List",
@@ -581,6 +589,14 @@
       }
     }
   },
+  "detailHistoryShareFailed": "Could not share the history: {error}",
+  "@detailHistoryShareFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "detailExportHistory": "Export history for this item",
   "detailProgress": "Progress: {seen} / {total} episodes seen",
   "@detailProgress": {
@@ -784,6 +800,36 @@
     }
   },
   "achievementsAllLevelsCompleted": "All levels completed",
+  "watchTimeDays": "{count, plural, =1{1 day} other{{count} days}}",
+  "@watchTimeDays": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "watchTimeYears": "{count, plural, =1{{value} year} other{{value} years}}",
+  "@watchTimeYears": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "achievementProgressDays": "{current}/{target} {target, plural, =1{day} other{days}}",
+  "@achievementProgressDays": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
   "achievementsHiddenMask": "???",
   "@achievementsHiddenMask": {
     "description": "Placeholder text shown for a hidden achievement before it is unlocked"
@@ -886,6 +932,10 @@
   "navTogether": "Together",
   "navMe": "Me",
   "librarySectionLists": "Lists",
+  "libraryMediaListsTitle": "Movies and series",
+  "@libraryMediaListsTitle": {
+    "description": "Title of the custom lists block on the Library › Lists page, distinguishing it from the fixed book lists"
+  },
   "homeTitle": "Tonight",
   "homeOfflineMessage": "releases will be refreshed when the network is back.",
   "homeResume": "Resume",
@@ -1994,6 +2044,10 @@
   "togetherScanQrButton": "Scan a friend's QR",
   "togetherParticipantsTitle": "Participants",
   "togetherYouHost": "Me (Host)",
+  "togetherHostInitials": "ME",
+  "@togetherHostInitials": {
+    "description": "Initials shown on the host's avatar in a Together session (MOI in French, ME in English)."
+  },
   "togetherFriendName": "Friend",
   "@togetherFriendName": {
     "description": "Name of a scanned participant whose QR code carries none; later ones get a number (Friend 2)."
@@ -2695,6 +2749,10 @@
         "type": "int"
       }
     }
+  },
+  "libraryBookListsHelp": "Books are sorted automatically by status. Change the status from the book's page. Custom lists only hold movies and series.",
+  "@libraryBookListsHelp": {
+    "description": "Help text of the book lists block: books are sorted by status in the fixed lists, custom lists only hold movies and series"
   },
   "historyBookFinished": "Book finished",
   "historyTimesRead": "{count, plural, =1{Read once} other{Read {count} times}}",

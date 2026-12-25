@@ -514,7 +514,7 @@ class ExportEnvelope {
         SeenItemModel(
           tmdbId: id,
           type: type,
-          title: r.optText('title') ?? 'Unknown',
+          title: r.optText('title') ?? '',
           posterPath: r.optText('posterPath'),
           seenDate: seenDate,
           seasonNumber: r.optInt('seasonNumber'),
@@ -531,11 +531,7 @@ class ExportEnvelope {
       final type = r.mediaType();
       if (id == null || type == null) continue;
       likes.add(
-        LikedItem(
-          tmdbId: id,
-          type: type,
-          title: r.optText('title') ?? 'Unknown',
-        ),
+        LikedItem(tmdbId: id, type: type, title: r.optText('title') ?? ''),
       );
     }
 
@@ -548,7 +544,7 @@ class ExportEnvelope {
         NotifiedItemModel(
           tmdbId: id,
           type: type,
-          title: r.optText('title') ?? 'Unknown',
+          title: r.optText('title') ?? '',
           posterPath: r.optText('posterPath'),
           releaseDate: r.optDate('releaseDate'),
           seasonNumber: r.optInt('seasonNumber'),
@@ -590,7 +586,7 @@ class ExportEnvelope {
             MediaListItem(
               id: id,
               type: type,
-              title: r.optText('title') ?? 'Unknown',
+              title: r.optText('title') ?? '',
               listName: listName,
               position: r.optInt('position') ?? 0,
             ),

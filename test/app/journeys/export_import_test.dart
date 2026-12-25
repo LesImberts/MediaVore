@@ -2,7 +2,6 @@
 // reinstall the app, import the file, and find the same library, history,
 // series in progress, figures and achievements; import a .mdv written by the
 // previous release.
-import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -110,21 +109,21 @@ SearchProvider _search(WidgetTester tester) =>
 
 Future<void> _seedExtras(WidgetTester tester, TestApp app) async {
   final repository = app.repository;
-  await _settle(tester, repository.toggleLike(_movie(_rewatched)));
-  await _settle(tester, repository.toggleNotification(_show(_excluded)));
-  await _settle(tester, repository.populateQuickAddFromSeenHistory());
-  await _settle(
+  await pumpUntilDone(tester, repository.toggleLike(_movie(_rewatched)));
+  await pumpUntilDone(tester, repository.toggleNotification(_show(_excluded)));
+  await pumpUntilDone(tester, repository.populateQuickAddFromSeenHistory());
+  await pumpUntilDone(
     tester,
     repository.optOutSeries(_excluded, seasonNumber: 1, episodeNumber: 2),
   );
   // A series in an active rewatch cycle, started like the app does (the
   // provider persists through the repository).
-  await _settle(
+  await pumpUntilDone(
     tester,
     repository.setSeriesRewatchStart(_inProgress, _rewatchStart),
   );
   // What a user action would have reloaded (it may fetch TMDB: fake time).
-  await _settle(tester, _search(tester).reloadSavedTitles());
+  await pumpUntilDone(tester, _search(tester).reloadSavedTitles());
   await pumpUntilSettled(tester);
 }
 
@@ -214,31 +213,6 @@ List<String> _achievements(WidgetTester tester) => [
   for (final a in _context(tester).read<AchievementProvider>().achievements)
     if (a.isUnlocked) '${a.id} ${a.unlockedAt?.toUtc()}',
 ]..sort();
-
-/// Pumps until [future] completes; rethrows its error.
-Future<void> _settle(WidgetTester tester, Future<void> future) async {
-  var done = false;
-  Object? error;
-  unawaited(future.then((_) => done = true, onError: (Object e) => error = e));
-  await _pumpUntil(tester, () => done || error != null);
-  if (error != null) throw error!;
-  expect(done, isTrue, reason: 'still running');
-}
-
-/// Pumps until [condition] holds, giving real time to Isar at each step:
-/// achievements follow the database through a watcher, on real time.
-Future<void> _pumpUntil(
-  WidgetTester tester,
-  bool Function() condition, {
-  int steps = 300,
-}) async {
-  for (var i = 0; i < steps && !condition(); i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 20)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
 
 /// Texts of the page of type [T], top to bottom.
 List<String> _texts<T extends Widget>(WidgetTester tester) => [
@@ -353,7 +327,7 @@ Future<void> _import(
   // The import ends on real I/O, then the screens reload: wait on real time
   // for the message shown once both are done.
   final done = find.text(_context(tester).l10n.dataImportedReplaced);
-  await _pumpUntil(tester, () => done.evaluate().isNotEmpty, steps: 1200);
+  await pumpUntil(tester, () => done.evaluate().isNotEmpty, steps: 1200);
   expect(done, findsOneWidget);
   await pumpUntilSettled(tester);
   await _back(tester);
@@ -399,7 +373,7 @@ void registerExportImportJourney() {
             RegExp(r'^mediavore_export_\d{4}(-\d\d){2}_\d\d(-\d\d){2}\.mdv$'),
           ),
         );
-        await _pumpUntil(
+        await pumpUntil(
           tester,
           () => _achievements(tester).any((a) => a.startsWith('archivist_1 ')),
         );
@@ -424,7 +398,7 @@ void registerExportImportJourney() {
           app.repository.getSeriesRewatchStart(_inProgress),
           _rewatchStart,
         );
-        await _pumpUntil(
+        await pumpUntil(
           tester,
           () => _achievements(tester).length == achievements.length,
         );
@@ -435,7 +409,10 @@ void registerExportImportJourney() {
         //    queue the excluded series again.
         // It may fetch TMDB: run it on fake time (the app's HTTP stack keeps
         // timers there), pumping until it ends.
-        await _settle(tester, app.repository.populateQuickAddFromSeenHistory());
+        await pumpUntilDone(
+          tester,
+          app.repository.populateQuickAddFromSeenHistory(),
+        );
         expect((await _snapshot(tester, app))['quickAdd'], before['quickAdd']);
         await _waitBanners(tester);
       },
@@ -489,7 +466,7 @@ void registerExportImportJourney() {
 
       // The screens follow: 2 viewings of one movie, 2 episodes.
       expect(_search(tester).seenItems, hasLength(4));
-      await _pumpUntil(tester, () => _achievements(tester).isNotEmpty);
+      await pumpUntil(tester, () => _achievements(tester).isNotEmpty);
       expect(_achievements(tester), contains(startsWith('movie_1 ')));
       await _waitBanners(tester);
     });

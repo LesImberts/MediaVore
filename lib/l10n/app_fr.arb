@@ -45,6 +45,10 @@
   "searchErrorOffline": "Vous êtes hors ligne. Vérifiez votre connexion et réessayez.",
   "searchErrorServer": "TMDB est indisponible pour le moment. Réessayez plus tard.",
   "searchErrorUnknown": "Une erreur est survenue lors du chargement des résultats.",
+  "shareLinkNothingToImport": "Ce lien de partage ne contient aucun film ni série à importer.",
+  "@shareLinkNothingToImport": {
+    "description": "Affiché quand un lien de liste partagée ne peut pas être décodé ou ne contient rien à importer (aucun film ni série)."
+  },
   "settingsTitle": "Paramètres",
   "settingsSectionAppearance": "Apparence",
   "settingsLanguage": "Langue",
@@ -186,6 +190,7 @@
   "listsEmpty": "Aucun élément dans cette liste.",
   "listsCreateNew": "Créer une liste",
   "listsNewList": "Nouvelle liste",
+  "listsNewListMediaOnly": "Une liste contient des films et des séries. Les livres sont rangés dans À lire, En cours et Lus.",
   "listsNameHint": "Nom de la liste",
   "commonCreate": "Créer",
   "listsDeleteList": "Supprimer la liste",
@@ -295,6 +300,7 @@
   "detailHistoryShareText": "Historique de visionnage de {title}",
   "detailSaveHistoryDialog": "Enregistrer l'historique",
   "detailSaveFailed": "Échec de l'enregistrement : {error}",
+  "detailHistoryShareFailed": "Impossible de partager l'historique : {error}",
   "detailExportHistory": "Exporter l'historique de ce titre",
   "detailProgress": "Progression : {seen} / {total} épisodes vus",
   "detailOfflineMode": "Mode hors ligne",
@@ -362,6 +368,36 @@
   "achievementsLevelTitle": "Niveau {level} · {title}",
   "achievementsNextLevel": "Suivant : {title} · {progress}",
   "achievementsAllLevelsCompleted": "Tous les niveaux terminés",
+  "watchTimeDays": "{count, plural, =1{1 jour} other{{count} jours}}",
+  "@watchTimeDays": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "watchTimeYears": "{count, plural, one{{value} an} other{{value} ans}}",
+  "@watchTimeYears": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "achievementProgressDays": "{current}/{target} {target, plural, one{jour} other{jours}}",
+  "@achievementProgressDays": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
   "achievementsHiddenMask": "???",
   "achievementLevelUnlocked": "Niveau {level} débloqué !",
   "achievementsGroupedUnlockedTitle": "{count, plural, =1{1 succès débloqué !} other{Vous avez débloqué {count} succès !}}",
@@ -399,6 +435,7 @@
   "navTogether": "Ensemble",
   "navMe": "Moi",
   "librarySectionLists": "Listes",
+  "libraryMediaListsTitle": "Films et séries",
   "homeTitle": "Ce soir",
   "homeOfflineMessage": "les sorties seront actualisées au retour du réseau.",
   "homeResume": "Reprendre",
@@ -752,6 +789,7 @@
   "togetherScanQrButton": "Scanner le QR d'un ami",
   "togetherParticipantsTitle": "Participants",
   "togetherYouHost": "Moi (Hôte)",
+  "togetherHostInitials": "MOI",
   "togetherFriendName": "Ami",
   "togetherItemsCount": "{count, plural, =0{0 titre} =1{1 titre} other{{count} titres}}",
   "manualMediaNotShared": "{count, plural, =1{1 média ajouté à la main n'est pas partagé} other{{count} médias ajoutés à la main ne sont pas partagés}}",
@@ -1020,6 +1058,7 @@
   "bookListRead": "Lus",
   "bookListSortAuthor": "Auteur",
   "libraryBookListRowLabel": "{name}, {count, plural, =0{aucun livre} =1{1 livre} other{{count} livres}}",
+  "libraryBookListsHelp": "Les livres sont rangés automatiquement selon leur statut. Changez le statut depuis la fiche du livre. Les listes personnalisées ne contiennent que des films et des séries.",
   "historyBookFinished": "Livre terminé",
   "historyTimesRead": "{count, plural, =1{Lu 1 fois} other{Lu {count} fois}}",
   "historyLastFinishedOn": "dernière fin le {date}",

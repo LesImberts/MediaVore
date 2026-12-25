@@ -1,5 +1,9 @@
 import 'package:equatable/equatable.dart';
 
+/// Unit of the numeric progress of an achievement ([progressCurrent] /
+/// [progressTarget]), so the UI can localize the progress text.
+enum AchievementProgressUnit { count, watchMinutes, days }
+
 class Achievement extends Equatable {
   final String id;
   final String title;
@@ -10,6 +14,15 @@ class Achievement extends Equatable {
   final DateTime? unlockedAt;
   final double progress; // 0.0 to 1.0
   final String? progressLabel;
+
+  /// Unit of [progressCurrent] / [progressTarget] (defaults to a raw count).
+  final AchievementProgressUnit progressUnit;
+
+  /// Current value of the progress in [progressUnit] (e.g. watched minutes).
+  final int? progressCurrent;
+
+  /// Target value of the progress in [progressUnit]; null when not applicable.
+  final int? progressTarget;
 
   /// Per-language overrides: `{languageCode: {title, description}}`.
   final Map<String, Map<String, String>> translations;
@@ -39,6 +52,9 @@ class Achievement extends Equatable {
     this.unlockedAt,
     this.progress = 0.0,
     this.progressLabel,
+    this.progressUnit = AchievementProgressUnit.count,
+    this.progressCurrent,
+    this.progressTarget,
     this.translations = const {},
     this.group,
     this.tier,
@@ -73,6 +89,9 @@ class Achievement extends Equatable {
     unlockedAt,
     progress,
     progressLabel,
+    progressUnit,
+    progressCurrent,
+    progressTarget,
     translations,
     group,
     tier,

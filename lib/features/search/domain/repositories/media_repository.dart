@@ -317,9 +317,6 @@ abstract class MediaRepository {
   /// Retrieves all recorded swipe decisions sorted latest first.
   Future<List<SwipeDecisionModel>> getSwipeDecisions();
 
-  /// Retrieves the set of TMDB IDs that have already been decided in swipe mode.
-  Future<Set<int>> getDecidedTmdbIds();
-
   /// Undoes the most recent swipe decision (or collection decisions).
   Future<SwipeDecisionModel?> undoLastSwipeDecision();
 

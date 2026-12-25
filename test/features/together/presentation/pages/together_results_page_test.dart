@@ -95,7 +95,7 @@ void main() {
     bookProvider = BookLibraryProvider(bookRepo);
   });
 
-  Widget buildSubject() {
+  Widget buildSubject({Locale locale = const Locale('fr')}) {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: searchProvider),
@@ -104,7 +104,7 @@ void main() {
       ],
       child: MaterialApp(
         theme: AppPalette.ink.toThemeData(),
-        locale: const Locale('fr'),
+        locale: locale,
         localizationsDelegates: const [
           AppLocalizations.delegate,
           GlobalMaterialLocalizations.delegate,
@@ -451,6 +451,46 @@ void main() {
             updatedAt: DateTime(2026),
           ),
         ).called(1);
+      },
+    );
+
+    testWidgets(
+      'host initials on common tiles use the locale initials: « MOI » in '
+      'French',
+      (tester) async {
+        sessionProvider.addParticipant(
+          const TogetherParticipant(
+            name: 'Alice',
+            entries: [SharedMediaEntry(101, MediaType.movie)],
+          ),
+        );
+
+        await tester.pumpWidget(buildSubject());
+        await tester.pumpAndSettle();
+
+        expect(find.text('Movie 101'), findsOneWidget);
+        expect(find.text('MOI'), findsOneWidget);
+        expect(find.text('AL'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'host initials on common tiles use the locale initials: « ME » in '
+      'English',
+      (tester) async {
+        sessionProvider.addParticipant(
+          const TogetherParticipant(
+            name: 'Alice',
+            entries: [SharedMediaEntry(101, MediaType.movie)],
+          ),
+        );
+
+        await tester.pumpWidget(buildSubject(locale: const Locale('en')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Movie 101'), findsOneWidget);
+        expect(find.text('ME'), findsOneWidget);
+        expect(find.text('AL'), findsOneWidget);
       },
     );
   });

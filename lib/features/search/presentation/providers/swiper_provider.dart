@@ -87,21 +87,36 @@ class SwiperProvider extends ChangeNotifier {
   });
 
   final List<SwipeCardCandidate> _candidates = [];
-  final List<({SwipeCardCandidate candidate, Set<int> markedSeenIds})>
+  final List<
+    ({
+      SwipeCardCandidate candidate,
+      Set<String> markedSeenKeys,
+      Set<String> addedKeys,
+    })
+  >
   _historyStack = [];
   Future<void>? _pendingMutation;
 
   bool _isLoading = false;
   bool _isFetchingMore = false;
-  bool _hasMore = true;
-  int _currentPage = 1;
+  bool _hasMoreMovies = true;
+  bool _hasMoreTv = true;
+  int _currentMoviePage = 1;
+  int _currentTvPage = 1;
 
   /// Last discover page the deck draws from.
   static const int _maxPages = 50;
 
-  /// Items of the fetched discover pages not examined yet: a page can hold
-  /// more titles than the deck needs, the rest is kept for the next load.
-  final Queue<MediaItem> _pendingItems = Queue();
+  /// Items of the fetched movie discover pages not examined yet: a page can
+  /// hold more titles than the deck needs, the rest is kept for the next load.
+  final Queue<MediaItem> _pendingMovies = Queue();
+
+  /// Items of the fetched TV discover pages not examined yet.
+  final Queue<MediaItem> _pendingTv = Queue();
+
+  /// In "All", whether the next media card comes from a series, so the deck
+  /// alternates one movie and one series.
+  bool _nextFromTv = false;
 
   /// Fetched book suggestions not shown yet.
   final Queue<Book> _pendingBooks = Queue();
@@ -118,12 +133,23 @@ class SwiperProvider extends ChangeNotifier {
   int _sessionSeenCount = 0;
   int _sessionDiscardedCount = 0;
 
-  final Set<int> _decidedTmdbIds = {};
+  /// Media decided during this deck session, keyed "id:type".
+  final Set<String> _decidedKeys = {};
   final Set<int> _seenSagaCollectionIds = {};
 
-  // External filters passed during refresh/load
-  Set<int> _existingListIds = {};
-  Set<int> _seenIds = {};
+  // External filters passed during refresh/load, keyed "id:type".
+  Set<String> _existingListKeys = {};
+  Set<String> _seenKeys = {};
+
+  /// Typed key of a media item: the same "id:type" format the library lists
+  /// and the seen status use.
+  static String _key(int id, MediaType type) => '$id:${type.name}';
+
+  /// Parses a stored media type name back to a [MediaType], falling back to
+  /// movie for unknown values. Only movies and series are swiped and legacy
+  /// rows carry no type, so movie is the safe default.
+  static MediaType _typeFromName(String? name) =>
+      MediaType.values.asNameMap()[name] ?? MediaType.movie;
 
   SearchFilters _filters = const SearchFilters();
   int _loadGeneration = 0;
@@ -144,12 +170,20 @@ class SwiperProvider extends ChangeNotifier {
     if (_filter == MediaKind.book) {
       return canOfferBooks && (_hasMoreBooks || _pendingBooks.isNotEmpty);
     }
-    return _hasMore ||
-        _pendingItems.isNotEmpty ||
+    return _hasMediaLeft ||
         (_filter == null &&
             canOfferBooks &&
             (_hasMoreBooks || _pendingBooks.isNotEmpty));
   }
+
+  /// Whether a movie or series page can still feed the deck.
+  bool get _hasMediaLeft => switch (_filter) {
+    MediaKind.movie => _hasMoreMovies || _pendingMovies.isNotEmpty,
+    MediaKind.series => _hasMoreTv || _pendingTv.isNotEmpty,
+    _ =>
+      (_hasMoreMovies || _pendingMovies.isNotEmpty) ||
+          (_hasMoreTv || _pendingTv.isNotEmpty),
+  };
 
   bool get canUndo => _historyStack.isNotEmpty;
 
@@ -159,13 +193,13 @@ class SwiperProvider extends ChangeNotifier {
 
   /// Initializes the swiper and preloads the first candidate cards.
   Future<void> init({
-    Set<int> existingListIds = const {},
-    Set<int> seenIds = const {},
+    Set<String> existingListKeys = const {},
+    Set<String> seenKeys = const {},
     SearchFilters? filters,
     MediaKind? filter,
   }) async {
-    _existingListIds = Set.from(existingListIds);
-    _seenIds = Set.from(seenIds);
+    _existingListKeys = Set.from(existingListKeys);
+    _seenKeys = Set.from(seenKeys);
     if (filters != null) {
       _filters = filters;
     }
@@ -188,9 +222,13 @@ class SwiperProvider extends ChangeNotifier {
       _sessionAddedCount = 0;
       _sessionSeenCount = 0;
       _sessionDiscardedCount = 0;
-      _currentPage = 1;
-      _hasMore = true;
-      _pendingItems.clear();
+      _currentMoviePage = 1;
+      _currentTvPage = 1;
+      _hasMoreMovies = true;
+      _hasMoreTv = true;
+      _nextFromTv = false;
+      _pendingMovies.clear();
+      _pendingTv.clear();
       _pendingBooks.clear();
       _hasMoreBooks = true;
       _mediaSinceBook = 0;
@@ -208,20 +246,22 @@ class SwiperProvider extends ChangeNotifier {
   /// newer load generation: a deck built by [setFilters] while [init] is
   /// still running must exclude them too.
   Future<void> _loadPastDecisions() async {
-    final decided = await repository.getDecidedTmdbIds();
-    _decidedTmdbIds
-      ..clear()
-      ..addAll(decided);
-
     final pastDecisions = await repository.getSwipeDecisions();
+    _decidedKeys.clear();
     _seenSagaCollectionIds.clear();
     _decidedBookKeys.clear();
     for (final d in pastDecisions) {
+      if (d.mediaType == 'book') {
+        final key = _decisionBookKey(d);
+        if (key != null) _decidedBookKeys.add(key);
+      } else {
+        // Use the stored type as-is: parsing it could throw on a value the
+        // deck never wrote, and an unknown type must not hide a title.
+        _decidedKeys.add('${d.tmdbId}:${d.mediaType}');
+      }
       if (d.collectionId != null) {
         _seenSagaCollectionIds.add(d.collectionId!);
       }
-      final key = _decisionBookKey(d);
-      if (key != null) _decidedBookKeys.add(key);
     }
 
     final library = bookLibraryRepository;
@@ -263,9 +303,13 @@ class SwiperProvider extends ChangeNotifier {
     final generation = _loadGeneration;
 
     _candidates.clear();
-    _pendingItems.clear();
-    _currentPage = 1;
-    _hasMore = true;
+    _pendingMovies.clear();
+    _pendingTv.clear();
+    _currentMoviePage = 1;
+    _currentTvPage = 1;
+    _hasMoreMovies = true;
+    _hasMoreTv = true;
+    _nextFromTv = false;
     _isFetchingMore = false;
     _isLoading = true;
     notifyListeners();
@@ -298,9 +342,13 @@ class SwiperProvider extends ChangeNotifier {
     final generation = _loadGeneration;
 
     _candidates.clear();
-    _pendingItems.clear();
-    _currentPage = 1;
-    _hasMore = true;
+    _pendingMovies.clear();
+    _pendingTv.clear();
+    _currentMoviePage = 1;
+    _currentTvPage = 1;
+    _hasMoreMovies = true;
+    _hasMoreTv = true;
+    _nextFromTv = false;
     _hasMoreBooks = true;
     _mediaSinceBook = 0;
     _isFetchingMore = false;
@@ -326,16 +374,18 @@ class SwiperProvider extends ChangeNotifier {
     }
   }
 
-  void updateFilters({Set<int>? existingListIds, Set<int>? seenIds}) {
-    if (existingListIds != null) _existingListIds = Set.from(existingListIds);
-    if (seenIds != null) _seenIds = Set.from(seenIds);
+  void updateFilters({Set<String>? existingListKeys, Set<String>? seenKeys}) {
+    if (existingListKeys != null) {
+      _existingListKeys = Set.from(existingListKeys);
+    }
+    if (seenKeys != null) _seenKeys = Set.from(seenKeys);
 
     // Prune any candidates that now match the updated filters
     _candidates.removeWhere(
       (c) =>
-          _decidedTmdbIds.contains(c.item.id) ||
-          _existingListIds.contains(c.item.id) ||
-          _seenIds.contains(c.item.id),
+          _decidedKeys.contains(_key(c.item.id, c.item.mediaType)) ||
+          _existingListKeys.contains(_key(c.item.id, c.item.mediaType)) ||
+          _seenKeys.contains(_key(c.item.id, c.item.mediaType)),
     );
     notifyListeners();
   }
@@ -358,7 +408,12 @@ class SwiperProvider extends ChangeNotifier {
     if (_candidates.isEmpty) return;
 
     final candidate = _candidates.removeAt(0);
-    _historyStack.add((candidate: candidate, markedSeenIds: const {}));
+    final addedKeys = <String>{};
+    _historyStack.add((
+      candidate: candidate,
+      markedSeenKeys: const {},
+      addedKeys: addedKeys,
+    ));
     final now = DateTime.now();
 
     if (candidate.isBook) {
@@ -403,9 +458,10 @@ class SwiperProvider extends ChangeNotifier {
     final decisions = <SwipeDecisionModel>[];
     if (candidate.isSaga) {
       for (final movie in candidate.sagaItems) {
-        if (!_existingListIds.contains(movie.id)) {
+        if (!_existingListKeys.contains(_key(movie.id, movie.mediaType))) {
           toAdd.add(movie);
-          _existingListIds.add(movie.id);
+          addedKeys.add(_key(movie.id, movie.mediaType));
+          _existingListKeys.add(_key(movie.id, movie.mediaType));
         }
         decisions.add(
           SwipeDecisionModel(
@@ -419,14 +475,14 @@ class SwiperProvider extends ChangeNotifier {
             collectionName: candidate.collectionName,
           ),
         );
-        _decidedTmdbIds.add(movie.id);
+        _decidedKeys.add(_key(movie.id, movie.mediaType));
       }
       if (candidate.collectionId != null) {
         _seenSagaCollectionIds.add(candidate.collectionId!);
       }
     } else {
-      _existingListIds.add(candidate.item.id);
-      _decidedTmdbIds.add(candidate.item.id);
+      _existingListKeys.add(_key(candidate.item.id, candidate.item.mediaType));
+      _decidedKeys.add(_key(candidate.item.id, candidate.item.mediaType));
       decisions.add(
         SwipeDecisionModel(
           tmdbId: candidate.item.id,
@@ -435,6 +491,7 @@ class SwiperProvider extends ChangeNotifier {
           decision: 'added',
           decidedAt: now,
           targetList: targetList,
+          mediaType: candidate.item.mediaType.name,
         ),
       );
     }
@@ -478,26 +535,30 @@ class SwiperProvider extends ChangeNotifier {
 
     final movies = candidate.isSaga ? candidate.sagaItems : [candidate.item];
     final seenItemsToRecord = <SeenItem>[];
-    final markedSeenIds = <int>{};
+    final markedSeenKeys = <String>{};
     final decisions = <SwipeDecisionModel>[];
 
     for (final movie in movies) {
-      if (!_seenIds.contains(movie.id)) {
+      final key = _key(movie.id, movie.mediaType);
+      if (!_seenKeys.contains(key)) {
+        // A series is marked as seen at its top level: no season, no episode.
+        // Its runtime is one episode's, so the series-level record stores none
+        // (like the detail page's series-level « Vu »); only movies keep it.
         seenItemsToRecord.add(
           SeenItem(
             tmdbId: movie.id,
-            type: MediaType.movie,
+            type: movie.mediaType,
             title: movie.title,
             posterPath: movie.posterPath,
             seenDate: effectiveSeenDate,
-            runtime: movie.runtime,
+            runtime: movie.mediaType == MediaType.movie ? movie.runtime : null,
             genres: movie.genres,
           ),
         );
-        markedSeenIds.add(movie.id);
-        _seenIds.add(movie.id);
+        markedSeenKeys.add(key);
+        _seenKeys.add(key);
       }
-      _decidedTmdbIds.add(movie.id);
+      _decidedKeys.add(key);
       decisions.add(
         SwipeDecisionModel(
           tmdbId: movie.id,
@@ -505,6 +566,7 @@ class SwiperProvider extends ChangeNotifier {
           posterPath: movie.posterPath,
           decision: 'seen',
           decidedAt: now,
+          mediaType: movie.mediaType.name,
           collectionId: candidate.isSaga ? candidate.collectionId : null,
           collectionName: candidate.isSaga ? candidate.collectionName : null,
         ),
@@ -515,7 +577,11 @@ class SwiperProvider extends ChangeNotifier {
       _seenSagaCollectionIds.add(candidate.collectionId!);
     }
 
-    _historyStack.add((candidate: candidate, markedSeenIds: markedSeenIds));
+    _historyStack.add((
+      candidate: candidate,
+      markedSeenKeys: markedSeenKeys,
+      addedKeys: const {},
+    ));
     _sessionSeenCount++;
     notifyListeners();
     _checkPrefetch();
@@ -548,7 +614,11 @@ class SwiperProvider extends ChangeNotifier {
     if (_candidates.isEmpty) return;
 
     final candidate = _candidates.removeAt(0);
-    _historyStack.add((candidate: candidate, markedSeenIds: const {}));
+    _historyStack.add((
+      candidate: candidate,
+      markedSeenKeys: const {},
+      addedKeys: const {},
+    ));
     final now = DateTime.now();
 
     if (candidate.isBook) {
@@ -581,7 +651,7 @@ class SwiperProvider extends ChangeNotifier {
     final movies = candidate.isSaga ? candidate.sagaItems : [candidate.item];
     final decisions = <SwipeDecisionModel>[];
     for (final movie in movies) {
-      _decidedTmdbIds.add(movie.id);
+      _decidedKeys.add(_key(movie.id, movie.mediaType));
       decisions.add(
         SwipeDecisionModel(
           tmdbId: movie.id,
@@ -589,6 +659,7 @@ class SwiperProvider extends ChangeNotifier {
           posterPath: movie.posterPath,
           decision: 'discarded',
           decidedAt: now,
+          mediaType: movie.mediaType.name,
           collectionId: candidate.isSaga ? candidate.collectionId : null,
           collectionName: candidate.isSaga ? candidate.collectionName : null,
         ),
@@ -649,11 +720,18 @@ class SwiperProvider extends ChangeNotifier {
           );
         }
 
+        final undoneType = _typeFromName(undone.mediaType);
+
         if (undone.decision == 'added') {
           _sessionAddedCount = max(0, _sessionAddedCount - 1);
           if (undone.targetList != null) {
             if (lastCandidate.isSaga) {
               for (final movie in lastCandidate.sagaItems) {
+                // Every saga film was decided by this swipe, but only the
+                // ones actually added (not already in the list) leave it.
+                final movieKey = _key(movie.id, movie.mediaType);
+                _decidedKeys.remove(movieKey);
+                if (!lastEntry.addedKeys.contains(movieKey)) continue;
                 if (libraryProvider != null) {
                   await libraryProvider!.removeFromList(
                     movie,
@@ -662,12 +740,11 @@ class SwiperProvider extends ChangeNotifier {
                 } else {
                   await repository.removeFromList(
                     movie.id,
-                    MediaType.movie,
+                    movie.mediaType,
                     undone.targetList!,
                   );
                 }
-                _existingListIds.remove(movie.id);
-                _decidedTmdbIds.remove(movie.id);
+                _existingListKeys.remove(movieKey);
               }
             } else {
               if (libraryProvider != null) {
@@ -678,39 +755,41 @@ class SwiperProvider extends ChangeNotifier {
               } else {
                 await repository.removeFromList(
                   undone.tmdbId,
-                  MediaType.movie,
+                  undoneType,
                   undone.targetList!,
                 );
               }
-              _existingListIds.remove(undone.tmdbId);
-              _decidedTmdbIds.remove(undone.tmdbId);
+              _existingListKeys.remove(_key(undone.tmdbId, undoneType));
+              _decidedKeys.remove(_key(undone.tmdbId, undoneType));
             }
           }
         } else if (undone.decision == 'seen') {
           _sessionSeenCount = max(0, _sessionSeenCount - 1);
           if (lastCandidate.isSaga) {
             for (final movie in lastCandidate.sagaItems) {
-              _decidedTmdbIds.remove(movie.id);
+              _decidedKeys.remove(_key(movie.id, movie.mediaType));
             }
           } else {
-            _decidedTmdbIds.remove(undone.tmdbId);
+            _decidedKeys.remove(_key(undone.tmdbId, undoneType));
           }
-          for (final seenId in lastEntry.markedSeenIds) {
+          for (final seenKey in lastEntry.markedSeenKeys) {
+            final id = int.parse(seenKey.split(':').first);
+            final type = _typeFromName(seenKey.split(':').last);
             if (searchProvider != null) {
-              await searchProvider!.removeFromSeen(seenId, MediaType.movie);
+              await searchProvider!.removeFromSeen(id, type);
             } else {
-              await repository.removeFromSeen(seenId, MediaType.movie);
+              await repository.removeFromSeen(id, type);
             }
-            _seenIds.remove(seenId);
+            _seenKeys.remove(seenKey);
           }
         } else {
           _sessionDiscardedCount = max(0, _sessionDiscardedCount - 1);
           if (lastCandidate.isSaga) {
             for (final movie in lastCandidate.sagaItems) {
-              _decidedTmdbIds.remove(movie.id);
+              _decidedKeys.remove(_key(movie.id, movie.mediaType));
             }
           } else {
-            _decidedTmdbIds.remove(undone.tmdbId);
+            _decidedKeys.remove(_key(undone.tmdbId, undoneType));
           }
         }
 
@@ -742,7 +821,6 @@ class SwiperProvider extends ChangeNotifier {
     final generation = _loadGeneration;
     final activeFilters = _filters;
     final kind = _filter;
-    final mediaType = kind?.mediaType;
 
     try {
       while (_candidates.length < targetCount) {
@@ -767,61 +845,37 @@ class SwiperProvider extends ChangeNotifier {
           }
         }
 
-        if (_pendingItems.isEmpty) {
-          if (!_hasMore) {
-            // Media is exhausted: keep filling the deck with books, if any.
-            if (kind == null) {
-              final bookCandidate = await _takeBookCandidate();
-              if (generation != _loadGeneration) return;
-              if (bookCandidate != null) {
-                _candidates.add(bookCandidate);
-                continue;
-              }
+        final item = await _takeNextMedia(activeFilters, generation);
+        if (generation != _loadGeneration) return;
+        if (item == null) {
+          // Media is exhausted: keep filling the deck with books, if any.
+          if (kind == null) {
+            final bookCandidate = await _takeBookCandidate();
+            if (generation != _loadGeneration) return;
+            if (bookCandidate != null) {
+              _candidates.add(bookCandidate);
+              continue;
             }
-            break;
           }
-          if (_currentPage > _maxPages) {
-            _hasMore = false;
-            break;
-          }
-          final pageItems = mediaType == null
-              ? activeFilters.isEmpty
-                    ? await repository.discoverMedia(page: _currentPage)
-                    : await repository.discoverMedia(
-                        page: _currentPage,
-                        filters: activeFilters,
-                        genresMatchAny: true,
-                      )
-              : activeFilters.isEmpty
-              ? await repository.discoverMedia(
-                  type: mediaType,
-                  page: _currentPage,
-                )
-              : await repository.discoverMedia(
-                  type: mediaType,
-                  page: _currentPage,
-                  filters: activeFilters,
-                  genresMatchAny: true,
-                );
-          if (generation != _loadGeneration) return;
-          _currentPage++;
-
-          if (pageItems.isEmpty) {
-            _hasMore = false;
-            break;
-          }
-          _pendingItems.addAll(pageItems);
+          break;
         }
 
-        final item = _pendingItems.removeFirst();
-        if (_decidedTmdbIds.contains(item.id)) continue;
-        if (_existingListIds.contains(item.id)) continue;
-        if (_seenIds.contains(item.id)) continue;
-        if (_candidates.any((c) => c.item.id == item.id)) continue;
+        final itemKey = _key(item.id, item.mediaType);
+        if (_decidedKeys.contains(itemKey)) continue;
+        if (_existingListKeys.contains(itemKey)) continue;
+        if (_seenKeys.contains(itemKey)) continue;
+        if (_candidates.any(
+          (c) => !c.isBook && _key(c.item.id, c.item.mediaType) == itemKey,
+        )) {
+          continue;
+        }
 
         // Enrich with details to detect collections/sagas
         try {
-          final details = await repository.getMediaDetails(item.id);
+          final details = await repository.getMediaDetails(
+            item.id,
+            type: item.mediaType,
+          );
           if (generation != _loadGeneration) return;
           final collId = details.item.collectionId;
           final collName = details.item.collectionName;
@@ -861,6 +915,92 @@ class SwiperProvider extends ChangeNotifier {
         notifyListeners();
       }
     }
+  }
+
+  /// Takes the next movie or series to examine, fetching the discover pages
+  /// of the active kind(s) as needed. In "All", the returned item alternates
+  /// between a movie and a series. Returns `null` once every media page is
+  /// exhausted, or when [generation] is no longer the active load generation:
+  /// a stale response must not feed a deck it no longer belongs to.
+  Future<MediaItem?> _takeNextMedia(
+    SearchFilters activeFilters,
+    int generation,
+  ) async {
+    if (_filter != MediaKind.series &&
+        _pendingMovies.isEmpty &&
+        _hasMoreMovies) {
+      final pageItems = await _fetchMediaPage(
+        MediaType.movie,
+        activeFilters,
+        generation,
+      );
+      if (generation != _loadGeneration) return null;
+      if (pageItems == null || pageItems.isEmpty) {
+        _hasMoreMovies = false;
+      } else {
+        _pendingMovies.addAll(pageItems);
+      }
+    }
+    if (_filter != MediaKind.movie && _pendingTv.isEmpty && _hasMoreTv) {
+      final pageItems = await _fetchMediaPage(
+        MediaType.tv,
+        activeFilters,
+        generation,
+      );
+      if (generation != _loadGeneration) return null;
+      if (pageItems == null || pageItems.isEmpty) {
+        _hasMoreTv = false;
+      } else {
+        _pendingTv.addAll(pageItems);
+      }
+    }
+    if (generation != _loadGeneration) return null;
+
+    // Alternate the queues in "All" so the deck mixes both kinds.
+    _nextFromTv = !_nextFromTv;
+    if (_nextFromTv && _pendingTv.isNotEmpty) {
+      return _pendingTv.removeFirst();
+    }
+    if (_pendingMovies.isNotEmpty) {
+      return _pendingMovies.removeFirst();
+    }
+    if (_pendingTv.isNotEmpty) {
+      return _pendingTv.removeFirst();
+    }
+    return null;
+  }
+
+  /// Fetches the next discover page of [type]. Returns `null` when the deck
+  /// reached [_maxPages], or when [generation] is no longer the active load
+  /// generation — a filter change happened while the request was in flight.
+  /// An empty page ends that type's deck.
+  ///
+  /// The page counter only advances once the request succeeded AND the load
+  /// generation is still current: a failed or stale page is proposed again on
+  /// the next load, instead of being silently skipped or polluting a newer
+  /// deck.
+  Future<List<MediaItem>?> _fetchMediaPage(
+    MediaType type,
+    SearchFilters activeFilters,
+    int generation,
+  ) async {
+    final page = type == MediaType.tv ? _currentTvPage : _currentMoviePage;
+    if (page > _maxPages) return null;
+    final items = activeFilters.isEmpty
+        ? await repository.discoverMedia(type: type, page: page)
+        : await repository.discoverMedia(
+            type: type,
+            page: page,
+            filters: activeFilters,
+            genresMatchAny: true,
+          );
+    if (generation != _loadGeneration) return null;
+    if (type == MediaType.tv) {
+      _currentTvPage++;
+    } else {
+      _currentMoviePage++;
+    }
+    return items;
   }
 
   /// Takes the next book candidate: a fetched suggestion not in the library

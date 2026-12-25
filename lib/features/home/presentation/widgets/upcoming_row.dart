@@ -82,7 +82,7 @@ class UpcomingRow extends StatelessWidget {
     final season = item.seasonNumber;
     final episode = item.episodeNumber;
     final runtime = Formatters.formatRuntime(item.runtime);
-    final posterUrl = tmdbPosterUrl(item.posterPath, size: 'w92');
+    final posterUrl = tmdbPosterUrl(item.posterPath);
     final subtitle = [
       if (item.type == MediaType.tv && season != null && episode != null)
         l10n.homeEpisodeCode(season, episode),

@@ -163,7 +163,7 @@ class MediaPosterCard extends StatelessWidget {
   String _semanticLabel(AppLocalizations l10n) {
     final rating = data.rating;
     return [
-      data.title,
+      titleOrUnknown(data.title, l10n),
       data.kind.label(l10n),
       if (data.caption != null && data.caption!.isNotEmpty) data.caption!,
       if (rating != null && rating > 0)
@@ -308,17 +308,30 @@ class _PosterFace extends StatelessWidget {
         errorBuilder: (context, error, stackTrace) => _withoutImage(context),
       );
     } else if (url != null) {
-      face = CachedNetworkImage(
-        imageUrl: url,
-        fit: BoxFit.cover,
-        fadeInDuration: Duration.zero,
-        fadeOutDuration: Duration.zero,
-        imageBuilder: (context, provider) => _withImage(
-          context,
-          Image(image: provider, fit: BoxFit.cover, excludeFromSemantics: true),
-        ),
-        placeholder: (context, url) => _withoutImage(context),
-        errorWidget: (context, url, error) => _withoutImage(context),
+      face = LayoutBuilder(
+        builder: (context, constraints) {
+          final maxWidth = constraints.maxWidth;
+          return CachedNetworkImage(
+            imageUrl: url,
+            // Decode at the display size instead of the full source size.
+            memCacheWidth: maxWidth.isFinite && maxWidth > 0
+                ? (maxWidth * MediaQuery.devicePixelRatioOf(context)).round()
+                : null,
+            fit: BoxFit.cover,
+            fadeInDuration: Duration.zero,
+            fadeOutDuration: Duration.zero,
+            imageBuilder: (context, provider) => _withImage(
+              context,
+              Image(
+                image: provider,
+                fit: BoxFit.cover,
+                excludeFromSemantics: true,
+              ),
+            ),
+            placeholder: (context, url) => _withoutImage(context),
+            errorWidget: (context, url, error) => _withoutImage(context),
+          );
+        },
       );
     } else {
       face = _withoutImage(context);
@@ -414,7 +427,7 @@ class _PosterFace extends StatelessWidget {
               children: [
                 Flexible(
                   child: Text(
-                    data.title,
+                    titleOrUnknown(data.title, context.l10n),
                     key: MediaPosterCard.titleKey,
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
@@ -657,7 +670,7 @@ class _CaptionBelow extends StatelessWidget {
         children: [
           Flexible(
             child: Text(
-              data.title,
+              titleOrUnknown(data.title, context.l10n),
               key: MediaPosterCard.titleKey,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
