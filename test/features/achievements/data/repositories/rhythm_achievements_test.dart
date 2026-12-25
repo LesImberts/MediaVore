@@ -301,7 +301,7 @@ void main() {
         _movie(3, DateTime(2026, 3, 30, 22)),
       ]);
       expect(a['streak_3']!.isUnlocked, isTrue);
-      expect(a['streak_3']!.progressLabel, '3/3 days');
+      expect(a['streak_3']!.progressLabel, '3/3');
       expect(a['streak_3']!.unlockedAt, DateTime(2026, 3, 30));
     });
 
@@ -312,7 +312,7 @@ void main() {
         _movie(3, DateTime(2026, 3, 31, 22)), // no view on 03-30
       ]);
       expect(a['streak_3']!.isUnlocked, isFalse);
-      expect(a['streak_3']!.progressLabel, '2/3 days');
+      expect(a['streak_3']!.progressLabel, '2/3');
     });
 
     test('should count two views on the same day once', () async {
@@ -323,7 +323,7 @@ void main() {
         _movie(4, DateTime(2026, 3, 30, 22)),
       ]);
       expect(a['streak_3']!.isUnlocked, isTrue);
-      expect(a['streak_3']!.progressLabel, '3/3 days');
+      expect(a['streak_3']!.progressLabel, '3/3');
     });
   });
 }
