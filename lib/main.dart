@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart';
 import 'package:isar_community/isar.dart';
+import 'package:mediavore/core/database/app_database.dart';
 import 'package:mediavore/core/di/injection.config.dart';
 import 'package:mediavore/core/di/injection.dart';
+import 'package:mediavore/core/di/startup_prefetch.dart';
 import 'package:mediavore/core/l10n/app_language.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/l10n/locale_service.dart';
@@ -16,6 +20,7 @@ import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/theme/font_licenses.dart';
 import 'package:mediavore/core/utils/app_distribution.dart';
 import 'package:mediavore/core/utils/manual_poster_store.dart';
+import 'package:mediavore/core/utils/startup_trace.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/features/achievements/presentation/providers/achievement_provider.dart';
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
@@ -51,6 +56,7 @@ Locale _resolveLocale(List<Locale>? deviceLocales, Iterable<Locale> _) =>
     resolveAppLanguage(deviceLocales ?? const []).locale;
 
 Future<void> main() async {
+  StartupTrace.start();
   debugPrint('--- App Starting ---');
   WidgetsFlutterBinding.ensureInitialized();
   registerFontLicenses();
@@ -62,9 +68,16 @@ Future<void> main() async {
 /// [tmdbHttpClientAdapter] replaces the transport of the TMDB [Dio] (its
 /// interceptors are kept): app-level tests answer TMDB with a fake server.
 /// Production leaves it null.
-Future<void> bootstrapServices({
+Future<void> bootstrapServices({HttpClientAdapter? tmdbHttpClientAdapter}) {
+  return StartupTrace.instance.span(
+    'bootstrap',
+    () => _bootstrapServices(tmdbHttpClientAdapter),
+  );
+}
+
+Future<void> _bootstrapServices(
   HttpClientAdapter? tmdbHttpClientAdapter,
-}) async {
+) async {
   // A previous attempt may have failed midway: release what it opened and
   // clear partial registrations so `init` can register everything again.
   if (locator.isRegistered<Isar>()) {
@@ -73,18 +86,62 @@ Future<void> bootstrapServices({
   }
   await locator.reset();
 
-  await init(locator);
-  await ManualPosterStore.init();
-  if (tmdbHttpClientAdapter != null) {
-    locator<Dio>().httpClientAdapter = tmdbHttpClientAdapter;
-  }
+  // Open prefs, the documents dir, Isar and the secure stores in parallel;
+  // DI then awaits the same futures in its own order, so none of them stacks
+  // on the critical path.
+  final prefetch = StartupPrefetch.start(
+    loadPrefs: loadSharedPreferences,
+    loadDocumentsDir: loadDocumentsDirectoryPath,
+    loadIsar: openAppIsar,
+    loadTmdb: loadTmdbCredentialStore,
+    loadBooks: loadGoogleBooksKeyStore,
+  );
+  StartupPrefetch.active = prefetch;
+  try {
+    await StartupTrace.instance.span('di_init', () => init(locator));
 
-  // Background sync is best-effort: a failure here must not block startup.
+    // The documents dir was already fetched by the prefetch (Isar depends on
+    // it): reuse it instead of querying the platform again.
+    final documentsPath = await prefetch.documentsDir.then<String?>(
+      (path) => path,
+      onError: (_) => null,
+    );
+    await StartupTrace.instance.span(
+      'manual_poster_store',
+      () => ManualPosterStore.init(documentsPath: documentsPath),
+    );
+    if (tmdbHttpClientAdapter != null) {
+      locator<Dio>().httpClientAdapter = tmdbHttpClientAdapter;
+    }
+  } finally {
+    StartupPrefetch.active = null;
+    if (!locator.isRegistered<Isar>()) {
+      // `init` failed before DI could take ownership of the prefetched Isar:
+      // nobody holds it, so close it and let a retry open it again.
+      final isar = await prefetch.isar.then<Isar?>(
+        (open) => open,
+        onError: (_) => null,
+      );
+      if (isar != null && isar.isOpen) await isar.close();
+      // Let the secure-store chain settle too, so a retry never touches the
+      // Keystore/Keychain while this attempt still does.
+      await prefetch.books.then<void>((_) {}, onError: (_) {});
+    }
+  }
+}
+
+/// Registers the workmanager background tasks, off the bootstrap critical
+/// path: [MediaVoreApp] fires this after the first frame renders and never
+/// awaits it, so a slow or failing platform registration cannot delay first
+/// paint. Mobile-only and best-effort: failures are caught and logged, and
+/// never reach the UI.
+Future<void> registerBackgroundTasks() async {
   final isMobile =
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS);
-  if (isMobile) {
+  if (!isMobile) return;
+  await StartupTrace.instance.span('workmanager', () async {
     try {
       await BackgroundTaskService.initialize();
       await BackgroundTaskService.registerDailySync();
@@ -92,7 +149,7 @@ Future<void> bootstrapServices({
       debugPrint('Failed to init workmanager: $e');
       debugPrint(stackTrace.toString());
     }
-  }
+  });
 }
 
 class BootstrapperApp extends StatefulWidget {
@@ -119,6 +176,7 @@ class _BootstrapperAppState extends State<BootstrapperApp> {
     super.initState();
     // Allow the first frame to paint the spinner BEFORE starting any heavy init
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      StartupTrace.instance.mark('loading_frame');
       _initializeApp();
     });
   }
@@ -128,9 +186,6 @@ class _BootstrapperAppState extends State<BootstrapperApp> {
     _isLoading = true;
     if (_error != null) setState(() => _error = null);
     try {
-      // Yield slightly time for the UI thread to push the frame
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-
       await widget.initializer();
 
       if (mounted) setState(() => _isInit = true);
@@ -246,8 +301,20 @@ class _StartupErrorScreen extends StatelessWidget {
   }
 }
 
+/// Default [MediaVoreApp.registerBackgroundTasks]: the top-level
+/// [registerBackgroundTasks]. Named because the parameter shadows the function
+/// in `MediaVoreApp`'s initializer.
+const defaultRegisterBackgroundTasks = registerBackgroundTasks;
+
 class MediaVoreApp extends StatefulWidget {
-  const MediaVoreApp({super.key});
+  const MediaVoreApp({
+    super.key,
+    this.registerBackgroundTasks = defaultRegisterBackgroundTasks,
+  });
+
+  /// Best-effort registration of the workmanager tasks, fired (and never
+  /// awaited) after the first frame. Injectable so tests can stub or fail it.
+  final Future<void> Function() registerBackgroundTasks;
 
   @override
   State<MediaVoreApp> createState() => _MediaVoreAppState();
@@ -259,6 +326,22 @@ class _MediaVoreAppState extends State<MediaVoreApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      StartupTrace.instance.mark('app_first_frame');
+      // Off the bootstrap critical path: background registration runs after
+      // first paint, best-effort, so startup never waits on it.
+      // Future.sync also turns a synchronous throw into an error, so an
+      // injected callback cannot throw out of the frame either.
+      unawaited(
+        Future<void>.sync(widget.registerBackgroundTasks).catchError((
+          Object error,
+          StackTrace stackTrace,
+        ) {
+          debugPrint('Failed to register background tasks: $error');
+          debugPrint(stackTrace.toString());
+        }),
+      );
+    });
   }
 
   @override
