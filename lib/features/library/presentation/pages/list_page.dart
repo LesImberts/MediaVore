@@ -10,6 +10,7 @@ import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/navigation/app_tab.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/utils/release_status.dart';
+import 'package:mediavore/core/utils/safe_file_name.dart';
 import 'package:mediavore/core/widgets/app_dialog.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/core/widgets/app_tap_target.dart';
@@ -532,7 +533,7 @@ class ListPageState extends State<ListPage> {
       final buffer = byteData.buffer.asUint8List();
       final tempDir = await getTemporaryDirectory();
       final file = await File(
-        '${tempDir.path}/mediavore_qr_${_selectedList.replaceAll(' ', '_')}.png',
+        '${tempDir.path}/mediavore_qr_${safeFileNamePart(_selectedList)}.png',
       ).create();
       await file.writeAsBytes(buffer);
 

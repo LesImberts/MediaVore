@@ -585,6 +585,14 @@
       }
     }
   },
+  "detailHistoryShareFailed": "Could not share the history: {error}",
+  "@detailHistoryShareFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "detailExportHistory": "Export history for this item",
   "detailProgress": "Progress: {seen} / {total} episodes seen",
   "@detailProgress": {

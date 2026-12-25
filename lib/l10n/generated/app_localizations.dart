@@ -1839,6 +1839,12 @@ abstract class AppLocalizations {
   /// **'Save failed: {error}'**
   String detailSaveFailed(String error);
 
+  /// No description provided for @detailHistoryShareFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not share the history: {error}'**
+  String detailHistoryShareFailed(String error);
+
   /// No description provided for @detailExportHistory.
   ///
   /// In en, this message translates to:
