@@ -374,7 +374,11 @@ class _TogetherResultsPageState extends State<TogetherResultsPage> {
     };
 
     final allLists = [
-      (name: l10n.togetherYouHost, initials: 'MOI', entries: hostListEntries),
+      (
+        name: l10n.togetherYouHost,
+        initials: l10n.togetherHostInitials,
+        entries: hostListEntries,
+      ),
       for (final p in session.participants)
         (name: p.name, initials: p.initials, entries: p.entries),
     ];
@@ -393,7 +397,7 @@ class _TogetherResultsPageState extends State<TogetherResultsPage> {
             lists: [
               (
                 name: l10n.togetherYouHost,
-                initials: 'MOI',
+                initials: l10n.togetherHostInitials,
                 bookWorkIds: hostBookWorkIds,
               ),
               for (final p in session.participants)

@@ -2872,6 +2872,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get togetherYouHost => 'Moi (Hôte)';
 
   @override
+  String get togetherHostInitials => 'MOI';
+
+  @override
   String get togetherFriendName => 'Ami';
 
   @override

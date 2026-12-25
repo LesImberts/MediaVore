@@ -4293,6 +4293,12 @@ abstract class AppLocalizations {
   /// **'Me (Host)'**
   String get togetherYouHost;
 
+  /// Initials shown on the host's avatar in a Together session (MOI in French, ME in English).
+  ///
+  /// In en, this message translates to:
+  /// **'ME'**
+  String get togetherHostInitials;
+
   /// Name of a scanned participant whose QR code carries none; later ones get a number (Friend 2).
   ///
   /// In en, this message translates to:

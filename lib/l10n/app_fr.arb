@@ -777,6 +777,7 @@
   "togetherScanQrButton": "Scanner le QR d'un ami",
   "togetherParticipantsTitle": "Participants",
   "togetherYouHost": "Moi (Hôte)",
+  "togetherHostInitials": "MOI",
   "togetherFriendName": "Ami",
   "togetherItemsCount": "{count, plural, =0{0 titre} =1{1 titre} other{{count} titres}}",
   "manualMediaNotShared": "{count, plural, =1{1 média ajouté à la main n'est pas partagé} other{{count} médias ajoutés à la main ne sont pas partagés}}",
