@@ -39,6 +39,28 @@ void main() {
         'today',
       );
     });
+
+    test('should say yesterday for 23:00 the day before, seen at 10:00', () {
+      // Correct in any time zone: an 11 h gap is a different calendar day.
+      final date = DateTime(2026, 11, 13, 23);
+      final now = DateTime(2026, 11, 14, 10);
+      expect(formatLastActivity(en, date, now), 'yesterday');
+      expect(formatLastActivity(fr, date, now), 'hier');
+    });
+
+    test('should say today right after midnight for 00:01 same day', () {
+      final date = DateTime(2026, 11, 14, 0, 1);
+      final now = DateTime(2026, 11, 14, 10);
+      expect(formatLastActivity(en, date, now), 'today');
+    });
+
+    // Correct in any time zone; in Europe/Paris (or any zone with DST on
+    // 2026-03-29, a 23 h day) this case discriminates the old 24 h-block code.
+    test('should count 2 d ago across spring DST', () {
+      final date = DateTime(2026, 3, 28, 22);
+      final now = DateTime(2026, 3, 30, 8);
+      expect(formatLastActivity(en, date, now), '2 d ago');
+    });
   });
 
   group('progressFilterKinds', () {

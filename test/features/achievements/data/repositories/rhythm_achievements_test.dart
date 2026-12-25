@@ -287,4 +287,43 @@ void main() {
       expect(b['calendar_date_2']!.unlockedAt, DateTime(2023, 12, 25));
     });
   });
+
+  group('streak', () {
+    final defs = [_def('streak', 3)];
+
+    // Correct in any time zone; in Europe/Paris (or any zone with DST on
+    // 2026-03-29, a 23 h day) this case discriminates the old 24 h-block code.
+    test('should count consecutive calendar days across spring DST', () async {
+      final a = await evaluate(defs, [
+        // Evening views on three consecutive days; the middle day is 23 h.
+        _movie(1, DateTime(2026, 3, 28, 22)),
+        _movie(2, DateTime(2026, 3, 29, 22)),
+        _movie(3, DateTime(2026, 3, 30, 22)),
+      ]);
+      expect(a['streak_3']!.isUnlocked, isTrue);
+      expect(a['streak_3']!.progressLabel, '3/3');
+      expect(a['streak_3']!.unlockedAt, DateTime(2026, 3, 30));
+    });
+
+    test('should restart the streak after a gap day', () async {
+      final a = await evaluate(defs, [
+        _movie(1, DateTime(2026, 3, 28, 22)),
+        _movie(2, DateTime(2026, 3, 29, 22)),
+        _movie(3, DateTime(2026, 3, 31, 22)), // no view on 03-30
+      ]);
+      expect(a['streak_3']!.isUnlocked, isFalse);
+      expect(a['streak_3']!.progressLabel, '2/3');
+    });
+
+    test('should count two views on the same day once', () async {
+      final a = await evaluate(defs, [
+        _movie(1, DateTime(2026, 3, 28, 14)),
+        _movie(2, DateTime(2026, 3, 28, 21)), // rewatch, same day
+        _movie(3, DateTime(2026, 3, 29, 22)),
+        _movie(4, DateTime(2026, 3, 30, 22)),
+      ]);
+      expect(a['streak_3']!.isUnlocked, isTrue);
+      expect(a['streak_3']!.progressLabel, '3/3');
+    });
+  });
 }

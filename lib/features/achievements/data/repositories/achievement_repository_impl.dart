@@ -6,6 +6,7 @@ import 'package:injectable/injectable.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mediavore/core/constants/storage_keys.dart';
 import 'package:mediavore/core/di/definitions_loader.dart';
+import 'package:mediavore/core/utils/calendar_days.dart';
 import 'package:mediavore/core/utils/genres.dart';
 import 'package:mediavore/features/achievements/data/datasources/achievement_media_source.dart';
 import 'package:mediavore/features/achievements/data/datasources/export_log.dart';
@@ -587,7 +588,7 @@ class AchievementRepositoryImpl implements AchievementRepository {
     DateTime? reachedAt;
 
     for (int i = 1; i < dates.length; i++) {
-      if (dates[i].difference(dates[i - 1]).inDays == 1) {
+      if (calendarDaysBetween(dates[i - 1], dates[i]) == 1) {
         currentStreak++;
         if (currentStreak >= target && reachedAt == null) {
           reachedAt = dates[i];
@@ -990,16 +991,13 @@ class AchievementRepositoryImpl implements AchievementRepository {
   }
 
   /// [seen] falls on the calendar day of [releaseDate] (`yyyy-mm-dd`) or at
-  /// most [maxDays] days later. Calendar days are compared in UTC so a DST
-  /// change does not shift the difference.
+  /// most [maxDays] days later. Calendar days are compared in the device's
+  /// local time zone (same rule as [calendarDaysBetween]), so a DST change
+  /// does not shift the difference.
   static bool _isWithinDays(String releaseDate, DateTime seen, int maxDays) {
     final release = DateTime.tryParse(releaseDate);
     if (release == null) return false;
-    final delay = DateTime.utc(
-      seen.year,
-      seen.month,
-      seen.day,
-    ).difference(DateTime.utc(release.year, release.month, release.day)).inDays;
+    final delay = calendarDaysBetween(release, seen);
     return delay >= 0 && delay <= maxDays;
   }
 

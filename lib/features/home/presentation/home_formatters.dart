@@ -1,11 +1,13 @@
 import 'package:intl/intl.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
+import 'package:mediavore/core/utils/calendar_days.dart';
 import 'package:mediavore/core/widgets/media_kind.dart';
 
 /// Short, relative date of a last activity: "today", "yesterday", "5 d ago",
-/// "3 wk ago", "2 mo ago".
+/// "3 wk ago", "2 mo ago". The thresholds count calendar days in the device's
+/// local time zone, not elapsed 24 h blocks.
 String formatLastActivity(AppLocalizations l10n, DateTime date, DateTime now) {
-  final days = now.difference(date).inDays;
+  final days = calendarDaysBetween(date, now);
   if (days <= 0) return l10n.homeAgoToday;
   if (days == 1) return l10n.homeAgoYesterday;
   if (days < 14) return l10n.homeAgoDays(days);
