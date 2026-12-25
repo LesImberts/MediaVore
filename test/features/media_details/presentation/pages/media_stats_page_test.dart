@@ -280,6 +280,39 @@ void main() {
       },
     );
 
+    testWidgets('shows a localized placeholder for a series without a title', (
+      tester,
+    ) async {
+      final seenList = [
+        SeenItem(
+          tmdbId: 999,
+          type: MediaType.tv,
+          title: '',
+          seasonNumber: 1,
+          episodeNumber: 1,
+          runtime: 45,
+          seenDate: DateTime(2026, 6, 10),
+        ),
+      ];
+      when(
+        () => mockRepository.getSeenItems(),
+      ).thenAnswer((_) async => seenList);
+      searchProvider = SearchProvider(mockRepository);
+      await searchProvider.loadAllSeenStatus();
+
+      await tester.pumpWidget(createWidgetUnderTest());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(
+        find.descendant(
+          of: find.byType(SeriesProgressionSection),
+          matching: find.text('Inconnu'),
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('toggles metric from entries to runtime', (tester) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;

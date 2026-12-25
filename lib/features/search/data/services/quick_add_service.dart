@@ -304,7 +304,7 @@ class QuickAddService {
 
         final seasons = resolved?.seasons;
         final title =
-            resolved?.title ?? (seen.isNotEmpty ? seen.first.title : 'Unknown');
+            resolved?.title ?? (seen.isNotEmpty ? seen.first.title : '');
         final posterPath = resolved?.posterPath;
 
         if (seasons == null) {

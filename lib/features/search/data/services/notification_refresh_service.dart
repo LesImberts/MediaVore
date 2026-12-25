@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:mediavore/core/cache/media_cache.dart';
 import 'package:mediavore/core/domain/entities/cast_member.dart';
@@ -7,8 +5,8 @@ import 'package:mediavore/core/domain/entities/crew_member.dart';
 import 'package:mediavore/core/domain/entities/media_details.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
+import 'package:mediavore/core/domain/utils/main_credit.dart';
 import 'package:mediavore/core/error/exceptions.dart';
-import 'package:mediavore/core/utils/json_maps.dart';
 import 'package:mediavore/core/utils/watch_tail.dart';
 import 'package:mediavore/features/media_details/data/datasources/media_list_local_data_source.dart';
 import 'package:mediavore/features/media_details/data/models/notified_item_model.dart';
@@ -176,62 +174,33 @@ class NotificationRefreshService {
     try {
       const type = MediaType.tv;
 
-      // 1. Fetch TV details, all in parallel; every future is awaited by the
-      // record wait below, so none is left with an unhandled error.
-      final itemFuture = remoteDataSource.getMediaItem(tmdbId, type: type);
-      final creditsFuture = remoteDataSource
-          .getMediaCredits(tmdbId, type: type)
-          .catchError((Object e) {
-            debugPrint('[Repo] refreshReturningSeries credits failed: $e');
-            return <String, dynamic>{'cast': <dynamic>[], 'crew': <dynamic>[]};
-          });
-      final similarFuture = remoteDataSource.getSimilarMedia(tmdbId, type);
-      final recommendationsFuture = remoteDataSource.getRecommendedMedia(
+      // 1. Fetch TV details: one request for the item and its optional parts,
+      // exactly like the load path (`getMediaDetailsBundle` injects
+      // `created_by` → `Creator`, unreadable parts fall back to empty).
+      final bundle = await remoteDataSource.getMediaDetailsBundle(
         tmdbId,
-        type,
+        type: type,
       );
-      final watchProvidersFuture = remoteDataSource.getWatchProviders(
-        tmdbId,
-        type,
-      );
-      final videosFuture = remoteDataSource.getVideos(tmdbId, type);
-
-      final (
-        item,
-        credits,
-        similar,
-        recommendations,
-        watchProviders,
-        videos,
-      ) = await (
-        itemFuture,
-        creditsFuture,
-        similarFuture,
-        recommendationsFuture,
-        watchProvidersFuture,
-        videosFuture,
-      ).wait;
+      final item = bundle.item;
+      final credits = bundle.credits;
 
       final castResults = (credits['cast'] as List<dynamic>?) ?? const [];
-      final crewResults = (credits['crew'] as List<dynamic>?) ?? const [];
       final List<CastMember> cast = castResults
           .map((c) => CastMember.fromJson(c as Map<String, dynamic>))
           .toList();
-      final directorJson = jsonObjectList(
-        crewResults,
-      ).where((c) => c['job'] == 'Director').firstOrNull;
-      final CrewMember? director = directorJson == null
-          ? null
-          : CrewMember.fromJson(directorJson);
+      final CrewMember? director = pickMainCredit(
+        (credits['crew'] as List<dynamic>?) ?? const [],
+        MediaType.tv,
+      );
 
       final mediaDetails = MediaDetails(
         item: item,
         cast: cast,
         director: director,
-        similar: similar,
-        recommendations: recommendations,
-        watchProviders: watchProviders,
-        videos: videos,
+        similar: bundle.similar,
+        recommendations: bundle.recommendations,
+        watchProviders: bundle.watchProviders,
+        videos: bundle.videos,
       );
 
       // Overwrite the cache
@@ -258,34 +227,6 @@ class NotificationRefreshService {
         MediaType.tv.name,
         DateTime.now(),
       );
-    } on ParallelWaitError<
-      (
-        MediaItem?,
-        Map<String, dynamic>?,
-        List<MediaItem>?,
-        List<MediaItem>?,
-        Map<String, dynamic>?,
-        List<Map<String, dynamic>>?,
-      ),
-      (
-        AsyncError?,
-        AsyncError?,
-        AsyncError?,
-        AsyncError?,
-        AsyncError?,
-        AsyncError?,
-      )
-    > catch (e) {
-      // Log the first failed request's own error, as when the futures were
-      // awaited one by one; a failed refresh is never rethrown.
-      final first =
-          e.errors.$1 ??
-          e.errors.$2 ??
-          e.errors.$3 ??
-          e.errors.$4 ??
-          e.errors.$5 ??
-          e.errors.$6;
-      debugPrint('Failed to refresh returning series $tmdbId: ${first?.error}');
     } catch (e) {
       debugPrint('Failed to refresh returning series $tmdbId: $e');
     }

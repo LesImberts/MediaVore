@@ -80,6 +80,7 @@ Future<String?> showCreateListDialog(BuildContext context) async {
   final name = await _promptText(
     context: context,
     title: l10n.listsNewList,
+    message: l10n.listsNewListMediaOnly,
     hint: l10n.listsNameHint,
     confirmLabel: l10n.commonCreate,
   );

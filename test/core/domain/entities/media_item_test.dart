@@ -184,6 +184,186 @@ void main() {
     });
   });
 
+  group('MediaItem.hasFullDetails', () {
+    test('should be true when status is set (a details payload)', () {
+      const item = MediaItem(
+        id: 1,
+        title: 'Show',
+        overview: '',
+        releaseDate: '2020-01-01',
+        mediaType: MediaType.tv,
+        status: 'Ended',
+      );
+
+      expect(item.hasFullDetails, isTrue);
+    });
+
+    test('should be false without status, even when isComplete is true', () {
+      // A real TMDB list row (/similar, /search, /trending) carries these
+      // fields yet has no seasons: it must not count as "full".
+      const row = MediaItem(
+        id: 1,
+        title: 'Show',
+        overview: '',
+        releaseDate: '2020-01-01',
+        mediaType: MediaType.tv,
+        originCountries: ['US'],
+        voteCount: 100,
+        originalLanguage: 'en',
+      );
+
+      expect(row.hasFullDetails, isFalse);
+      expect(row.isComplete, isTrue);
+    });
+
+    test('should be false when status is null', () {
+      const item = MediaItem(
+        id: 1,
+        title: 'Film',
+        overview: '',
+        releaseDate: '',
+      );
+
+      expect(item.hasFullDetails, isFalse);
+    });
+  });
+
+  group('MediaItem.withMissingFieldsFrom', () {
+    const full = MediaItem(
+      id: 1,
+      title: 'Show',
+      originalTitle: 'Original',
+      posterPath: '/p.jpg',
+      overview: 'Full synopsis.',
+      releaseDate: '2020-01-01',
+      mediaType: MediaType.tv,
+      numberOfSeasons: 2,
+      numberOfEpisodes: 20,
+      status: 'Ended',
+      genres: ['Drama'],
+      genreIds: [18],
+      voteAverage: 8.1,
+      voteCount: 800,
+      originCountries: ['US'],
+      originalLanguage: 'en',
+      runtime: 45,
+      seasons: [TVSeason(id: 1, seasonNumber: 1, episodeCount: 10)],
+      nextEpisodeAirDate: '2026-01-01',
+      nextEpisodeNumber: 1,
+      nextSeasonNumber: 3,
+      lastEpisodeAirDate: '2025-12-01',
+      lastEpisodeNumber: 10,
+      lastSeasonNumber: 2,
+      collectionId: 5,
+      collectionName: 'Saga',
+    );
+
+    const partialLeft = MediaItem(
+      id: 1,
+      title: 'Show',
+      overview: '',
+      releaseDate: '',
+      mediaType: MediaType.tv,
+      voteAverage: 8.5,
+    );
+
+    test('should fill every missing field from the older item', () {
+      final merged = partialLeft.withMissingFieldsFrom(full);
+
+      expect(merged.originalTitle, 'Original');
+      expect(merged.posterPath, '/p.jpg');
+      expect(merged.overview, 'Full synopsis.');
+      expect(merged.releaseDate, '2020-01-01');
+      expect(merged.numberOfSeasons, 2);
+      expect(merged.numberOfEpisodes, 20);
+      expect(merged.status, 'Ended');
+      expect(merged.genres, ['Drama']);
+      expect(merged.genreIds, [18]);
+      expect(merged.voteCount, 800);
+      expect(merged.originCountries, ['US']);
+      expect(merged.originalLanguage, 'en');
+      expect(merged.runtime, 45);
+      expect(merged.seasons, [
+        const TVSeason(id: 1, seasonNumber: 1, episodeCount: 10),
+      ]);
+      expect(merged.nextEpisodeAirDate, '2026-01-01');
+      expect(merged.nextEpisodeNumber, 1);
+      expect(merged.nextSeasonNumber, 3);
+      expect(merged.lastEpisodeAirDate, '2025-12-01');
+      expect(merged.lastEpisodeNumber, 10);
+      expect(merged.lastSeasonNumber, 2);
+      expect(merged.collectionId, 5);
+      expect(merged.collectionName, 'Saga');
+      // The caller's own non-null fields win.
+      expect(merged.voteAverage, 8.5);
+      expect(merged.id, 1);
+      expect(merged.title, 'Show');
+      expect(merged.mediaType, MediaType.tv);
+    });
+
+    test('should keep non-null fields of this over the older item', () {
+      const newer = MediaItem(
+        id: 1,
+        title: 'Show',
+        overview: 'Newer synopsis.',
+        releaseDate: '2021-01-01',
+        mediaType: MediaType.tv,
+        status: 'Returning Series',
+        numberOfEpisodes: 22,
+        seasons: [TVSeason(id: 2, seasonNumber: 2, episodeCount: 12)],
+      );
+
+      final merged = newer.withMissingFieldsFrom(full);
+
+      expect(merged.overview, 'Newer synopsis.');
+      expect(merged.releaseDate, '2021-01-01');
+      expect(merged.status, 'Returning Series');
+      expect(merged.numberOfEpisodes, 22);
+      expect(merged.seasons, [
+        const TVSeason(id: 2, seasonNumber: 2, episodeCount: 12),
+      ]);
+      // Fields the newer item leaves null still come from the older one.
+      expect(merged.originalTitle, 'Original');
+      expect(merged.numberOfSeasons, 2);
+      expect(merged.collectionId, 5);
+    });
+
+    test('should require the same id and media type', () {
+      const base = MediaItem(
+        id: 1,
+        title: 'Show',
+        overview: '',
+        releaseDate: '',
+        mediaType: MediaType.tv,
+      );
+
+      expect(
+        () => base.withMissingFieldsFrom(
+          const MediaItem(
+            id: 2,
+            title: 'Show',
+            overview: '',
+            releaseDate: '',
+            mediaType: MediaType.tv,
+          ),
+        ),
+        throwsAssertionError,
+      );
+      expect(
+        () => base.withMissingFieldsFrom(
+          const MediaItem(
+            id: 1,
+            title: 'Show',
+            overview: '',
+            releaseDate: '',
+            // Defaults to MediaType.movie, unlike [base]'s tv.
+          ),
+        ),
+        throwsAssertionError,
+      );
+    });
+  });
+
   group('originalTitle', () {
     test('should read original_title for a movie', () {
       final item = MediaItem.fromJson({

@@ -6,6 +6,7 @@ import 'package:mediavore/core/domain/entities/cast_member.dart';
 import 'package:mediavore/core/domain/entities/crew_member.dart';
 import 'package:mediavore/core/domain/entities/media_details.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
+import 'package:mediavore/core/domain/utils/main_credit.dart';
 import 'package:mediavore/core/error/exceptions.dart';
 import 'package:mediavore/core/utils/bounded_concurrency.dart';
 import 'package:mediavore/core/utils/json_maps.dart';
@@ -82,7 +83,8 @@ class MediaDetailsService {
     }
     final cachedDetails = await cache.getDetails(id, type);
     if (cachedDetails != null && !forceRefresh) {
-      if (cachedDetails.item.isComplete) {
+      final directorIsValid = isValidMainCredit(cachedDetails.director, type);
+      if (cachedDetails.item.isComplete && directorIsValid) {
         return cachedDetails;
       }
       try {
@@ -91,12 +93,30 @@ class MediaDetailsService {
         debugPrint(
           '[MediaDetailsService] Failed to refresh incomplete metadata for $id: $e',
         );
+        // A stale cached credit (an executive producer shown as the director,
+        // or the legacy 'N/A' placeholder) must not be surfaced: hide the row
+        // instead of showing the wrong name.
+        if (!directorIsValid) {
+          return _withoutDirector(cachedDetails);
+        }
         return cachedDetails;
       }
     }
 
     return _fetchMediaDetailsWithFlight(id, type);
   }
+
+  /// A copy of [details] with the director dropped, keeping every other
+  /// field.
+  MediaDetails _withoutDirector(MediaDetails details) => MediaDetails(
+    item: details.item,
+    cast: details.cast,
+    similar: details.similar,
+    recommendations: details.recommendations,
+    collection: details.collection,
+    watchProviders: details.watchProviders,
+    videos: details.videos,
+  );
 
   Future<MediaDetails> _fetchMediaDetailsWithFlight(
     int id,
@@ -130,16 +150,11 @@ class MediaDetailsService {
         .map((c) => CastMember.fromJson(c as Map<String, dynamic>))
         .toList();
 
-    final CrewMember director = crewResults
-        .whereType<Map<dynamic, dynamic>>()
-        .map((c) => CrewMember.fromJson(Map<String, dynamic>.from(c)))
-        .firstWhere(
-          (member) =>
-              member.job == 'Director' ||
-              member.job == 'Creator' ||
-              member.job == 'Executive Producer',
-          orElse: () => const CrewMember(name: 'N/A', job: 'Director'),
-        );
+    // The crew member behind the director (movie) / creator (series) row:
+    // first `Director` for a movie, `Creator` else first `Executive Producer`
+    // for a series. Never an executive producer shown as a movie's director;
+    // null when nothing qualifies (see main_credit.dart).
+    final CrewMember? director = pickMainCredit(crewResults, type);
 
     // If this item belongs to a collection, fetch collection parts (saga)
     List<MediaItem>? collectionParts;
@@ -332,8 +347,9 @@ class MediaDetailsService {
   }
 
   /// Fills a missing [runtime] / [genres] from TMDB details (episode runtime
-  /// for TV episodes, movie runtime for movies). Lookup failures are ignored and
-  /// the given values are returned unchanged.
+  /// for TV episodes, movie runtime for movies). A known [runtime] is never
+  /// changed: only a null one is filled, and the season is not looked up then.
+  /// Lookup failures are ignored and the given values are returned unchanged.
   ///
   /// [fetchDetails] / [fetchSeason] replace the default lookups (e.g. to share
   /// one lookup per show/season across an import); a `null` result counts as
@@ -357,17 +373,19 @@ class MediaDetailsService {
           : await getMediaDetails(tmdbId, type: type);
       if (details == null) return (runtime: runtime, genres: genres);
       genres ??= details.item.genres;
-      if (type == MediaType.movie) {
-        runtime = details.item.runtime;
-      } else if (seasonNumber != null && episodeNumber != null) {
-        final seasonDetails = fetchSeason != null
-            ? await fetchSeason(tmdbId, seasonNumber)
-            : await getSeasonDetails(tmdbId, seasonNumber);
-        final episode = jsonObjectList(
-          seasonDetails?['episodes'],
-        ).where((e) => e['episode_number'] == episodeNumber).firstOrNull;
-        if (episode != null) {
-          runtime = episode['runtime'] as int?;
+      if (runtime == null) {
+        if (type == MediaType.movie) {
+          runtime = details.item.runtime;
+        } else if (seasonNumber != null && episodeNumber != null) {
+          final seasonDetails = fetchSeason != null
+              ? await fetchSeason(tmdbId, seasonNumber)
+              : await getSeasonDetails(tmdbId, seasonNumber);
+          final episode = jsonObjectList(
+            seasonDetails?['episodes'],
+          ).where((e) => e['episode_number'] == episodeNumber).firstOrNull;
+          if (episode != null) {
+            runtime = episode['runtime'] as int?;
+          }
         }
       }
     } catch (e) {
