@@ -39,6 +39,11 @@ void main() {
     when(
       () => mockRepository.getWatchlistEntries(),
     ).thenAnswer((_) async => ['101:movie']);
+    // `init` reads the watchlist twice in parallel (as a list and through
+    // `getWatchlistEntries`): both reads must agree, whichever lands last.
+    when(
+      () => mockRepository.getListEntries('watchlist'),
+    ).thenAnswer((_) async => ['101:movie']);
     when(
       () => mockRepository.getLikedEntries(),
     ).thenAnswer((_) async => ['101:movie']);
