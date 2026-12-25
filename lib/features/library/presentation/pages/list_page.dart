@@ -154,6 +154,11 @@ class ListPageState extends State<ListPage> {
       limit: 1000,
     );
 
+    // Read after the awaits: list page mounts during initState, where
+    // depending on inherited widgets is forbidden.
+    if (!mounted) return const [];
+    final l10n = context.l10n;
+
     List<MediaItem> items;
     if (provider.isOffline) {
       items = entries.map((entry) {
@@ -164,8 +169,11 @@ class ListPageState extends State<ListPage> {
 
         final local = localItems.firstWhere(
           (l) => l.id == id && l.type == type.name,
-          orElse: () =>
-              MediaItemPreview(id: id, title: 'Unknown', type: typeStr),
+          orElse: () => MediaItemPreview(
+            id: id,
+            title: l10n.commonUnknown,
+            type: typeStr,
+          ),
         );
 
         return MediaItem(
@@ -191,8 +199,11 @@ class ListPageState extends State<ListPage> {
           } catch (_) {
             final local = localItems.firstWhere(
               (l) => l.id == id && l.type == typeStr,
-              orElse: () =>
-                  MediaItemPreview(id: id, title: 'Unknown', type: typeStr),
+              orElse: () => MediaItemPreview(
+                id: id,
+                title: l10n.commonUnknown,
+                type: typeStr,
+              ),
             );
             return MediaItem(
               id: local.id,

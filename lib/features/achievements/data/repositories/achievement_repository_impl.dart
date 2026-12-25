@@ -6,7 +6,6 @@ import 'package:injectable/injectable.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mediavore/core/constants/storage_keys.dart';
 import 'package:mediavore/core/di/definitions_loader.dart';
-import 'package:mediavore/core/utils/formatters.dart';
 import 'package:mediavore/core/utils/genres.dart';
 import 'package:mediavore/features/achievements/data/datasources/achievement_media_source.dart';
 import 'package:mediavore/features/achievements/data/datasources/export_log.dart';
@@ -130,6 +129,9 @@ class AchievementRepositoryImpl implements AchievementRepository {
         unlockedAt: persistedUnlockDate ?? calculatedUnlockDate,
         progress: isUnlocked ? 1.0 : progressData.progress,
         progressLabel: progressData.label,
+        progressUnit: progressData.progressUnit,
+        progressCurrent: progressData.progressCurrent,
+        progressTarget: progressData.progressTarget,
         translations: _parseTranslations(def['translations']),
         group: def['group'] as String?,
         tier: def['tier'] as int?,
@@ -504,9 +506,11 @@ class AchievementRepositoryImpl implements AchievementRepository {
     }
     return _ProgressData(
       (total / targetMinutes).clamp(0.0, 1.0),
-      '${Formatters.formatWatchTime(total)} / '
-      '${Formatters.formatWatchTime(targetMinutes)}',
+      '$total/$targetMinutes',
       milestoneReachedAt: reachedAt,
+      progressUnit: AchievementProgressUnit.watchMinutes,
+      progressCurrent: total,
+      progressTarget: targetMinutes,
     );
   }
 
@@ -558,7 +562,15 @@ class AchievementRepositoryImpl implements AchievementRepository {
   }
 
   _ProgressData _streakMilestone(List<SeenItemModel> items, int target) {
-    if (items.isEmpty) return const _ProgressData(0.0, '0/0');
+    if (items.isEmpty) {
+      return _ProgressData(
+        0.0,
+        '0/$target',
+        progressUnit: AchievementProgressUnit.days,
+        progressCurrent: 0,
+        progressTarget: target,
+      );
+    }
 
     final dates =
         items
@@ -588,8 +600,11 @@ class AchievementRepositoryImpl implements AchievementRepository {
 
     return _ProgressData(
       (maxStreak / target).clamp(0.0, 1.0),
-      '$maxStreak/$target days',
+      '$maxStreak/$target',
       milestoneReachedAt: reachedAt,
+      progressUnit: AchievementProgressUnit.days,
+      progressCurrent: maxStreak,
+      progressTarget: target,
     );
   }
 
@@ -1109,5 +1124,18 @@ class _ProgressData {
   final double progress;
   final String label;
   final DateTime? milestoneReachedAt;
-  const _ProgressData(this.progress, this.label, {this.milestoneReachedAt});
+
+  /// Unit and numeric values of the progress, for localized progress text.
+  final AchievementProgressUnit progressUnit;
+  final int? progressCurrent;
+  final int? progressTarget;
+
+  const _ProgressData(
+    this.progress,
+    this.label, {
+    this.milestoneReachedAt,
+    this.progressUnit = AchievementProgressUnit.count,
+    this.progressCurrent,
+    this.progressTarget,
+  });
 }

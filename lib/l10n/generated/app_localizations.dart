@@ -2241,6 +2241,24 @@ abstract class AppLocalizations {
   /// **'All levels completed'**
   String get achievementsAllLevelsCompleted;
 
+  /// No description provided for @watchTimeDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day} other{{count} days}}'**
+  String watchTimeDays(num count);
+
+  /// No description provided for @watchTimeYears.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{value} year} other{{value} years}}'**
+  String watchTimeYears(num count, String value);
+
+  /// No description provided for @achievementProgressDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{current}/{target} {target, plural, =1{day} other{days}}'**
+  String achievementProgressDays(int current, int target);
+
   /// Placeholder text shown for a hidden achievement before it is unlocked
   ///
   /// In en, this message translates to:

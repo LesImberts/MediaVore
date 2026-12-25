@@ -1292,6 +1292,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get achievementsAllLevelsCompleted => 'All levels completed';
 
   @override
+  String watchTimeDays(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String watchTimeYears(num count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value years',
+      one: '$value year',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String achievementProgressDays(int current, int target) {
+    String _temp0 = intl.Intl.pluralLogic(
+      target,
+      locale: localeName,
+      other: 'days',
+      one: 'day',
+    );
+    return '$current/$target $_temp0';
+  }
+
+  @override
   String get achievementsHiddenMask => '???';
 
   @override
