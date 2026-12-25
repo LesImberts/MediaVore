@@ -321,3 +321,28 @@ another author spelling), a sequel, and a homonym by another author. It is
 written by hand after the documented response shape (the API was not
 reachable from the environment that wrote it); ids are illustrative. Replace
 it with a recorded answer when one is available.
+
+## `release_notes/v1.5.1.md`
+
+The real Markdown body of the GitHub release **v1.5.1**, as shown by the in-app
+update dialog after `cleanReleaseNotes`
+(`lib/features/settings/presentation/widgets/release_notes.dart`). It is a
+release-please body, so it exercises every
+stripping rule at once: a version heading linking to the tag compare, one
+commit-hash link per bullet, PR/issue links, and the Android SHA-256 block
+wrapped in the `<!-- mediavore-android-sha256 -->` marker.
+
+Used by `test/features/settings/presentation/widgets/release_notes_test.dart`
+(unit) and `app_update_dialog_test.dart` (widget).
+
+| | |
+| --- | --- |
+| Fetched from | `gh release view v1.5.1 -R Zimberts/MediaVore --json body --jq .body` |
+
+### When to regenerate
+
+Only when the changelog Markdown format (how release-please writes sections or
+how `.github/workflows/release.yml` composes the body) changes: fetch the body
+of the latest release again with the command above. The tests assert the
+cleaning rules on this body (`#593` link kept, `ab780d9` commit link and
+checksum block removed), so update their expectations with the fixture.
