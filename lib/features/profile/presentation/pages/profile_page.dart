@@ -6,6 +6,7 @@ import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/security/google_books_key_store.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/features/achievements/domain/entities/achievement.dart';
+import 'package:mediavore/features/achievements/presentation/achievement_progress_text.dart';
 import 'package:mediavore/features/achievements/presentation/pages/achievements_page.dart';
 import 'package:mediavore/features/achievements/presentation/providers/achievement_provider.dart';
 import 'package:mediavore/features/books/domain/services/reading_stats.dart';
@@ -567,8 +568,9 @@ class _PreviewAchievementCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        achievement.progressLabel ??
-                            '${(achievement.progress * 100).toInt()}%',
+                        achievement.progressLabel != null
+                            ? achievementProgressText(achievement, context.l10n)
+                            : '${(achievement.progress * 100).toInt()}%',
                         style: theme.textTheme.bodySmall?.copyWith(
                           fontSize: 10,
                           color: colors.text2,

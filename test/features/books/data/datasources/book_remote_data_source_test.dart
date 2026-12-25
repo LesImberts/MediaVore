@@ -66,6 +66,50 @@ void main() {
       expect(BookRemoteDataSource.subjectSlug('  Sci-Fi  '), 'sci-fi');
       expect(BookRemoteDataSource.subjectSlug('   '), '');
     });
+
+    test(
+      'withNoDefaultCover should ask Open Library covers for a 404 on miss',
+      () {
+        expect(
+          BookRemoteDataSource.withNoDefaultCover(
+            'https://covers.openlibrary.org/b/id/1-L.jpg',
+          ),
+          'https://covers.openlibrary.org/b/id/1-L.jpg?default=false',
+        );
+        // Existing query parameters are kept.
+        expect(
+          BookRemoteDataSource.withNoDefaultCover(
+            'https://covers.openlibrary.org/b/isbn/123-L.jpg?foo=bar',
+          ),
+          'https://covers.openlibrary.org/b/isbn/123-L.jpg?foo=bar&default=false',
+        );
+      },
+    );
+
+    test('withNoDefaultCover should be idempotent', () {
+      const url = 'https://covers.openlibrary.org/b/id/1-L.jpg';
+      expect(
+        BookRemoteDataSource.withNoDefaultCover(
+          BookRemoteDataSource.withNoDefaultCover(url),
+        ),
+        BookRemoteDataSource.withNoDefaultCover(url),
+      );
+      // A URL that already sets `default` is left untouched.
+      const withDefault =
+          'https://covers.openlibrary.org/b/id/1-L.jpg?default=orange';
+      expect(BookRemoteDataSource.withNoDefaultCover(withDefault), withDefault);
+    });
+
+    test('withNoDefaultCover should leave non-Open-Library URLs unchanged', () {
+      const google = 'https://books.google.com/thumb.jpg';
+      expect(BookRemoteDataSource.withNoDefaultCover(google), google);
+      expect(BookRemoteDataSource.withNoDefaultCover(null), isNull);
+      expect(BookRemoteDataSource.withNoDefaultCover(''), isEmpty);
+      expect(
+        BookRemoteDataSource.withNoDefaultCover('https://openlibrary.org/b/1'),
+        'https://openlibrary.org/b/1',
+      );
+    });
   });
 
   group('fetchBookByIsbn', () {
@@ -156,7 +200,10 @@ void main() {
         expect(book.title, 'Fantastic Mr. Fox');
         expect(book.authors, ['Roald Dahl']);
         expect(book.authorKeys, ['/authors/OL34184A']);
-        expect(book.coverUrl, 'https://covers.openlibrary.org/b/id/1-L.jpg');
+        expect(
+          book.coverUrl,
+          'https://covers.openlibrary.org/b/id/1-L.jpg?default=false',
+        );
         expect(book.publisher, 'Puffin Books');
         expect(book.publishYear, 1988);
         expect(book.pageCount, 96);
@@ -208,7 +255,10 @@ void main() {
         expect(book!.title, 'Dune');
         expect(book.authors, ['Frank Herbert']);
         expect(book.authorKeys, ['/authors/OL79034A']);
-        expect(book.coverUrl, 'https://covers.openlibrary.org/b/id/42-L.jpg');
+        expect(
+          book.coverUrl,
+          'https://covers.openlibrary.org/b/id/42-L.jpg?default=false',
+        );
         expect(book.publisher, 'Chilton Books');
         expect(book.publishYear, 1965);
         expect(book.pageCount, 412);
@@ -334,7 +384,10 @@ void main() {
       expect(book.title, 'Fantastic Mr. Fox');
       expect(book.authors, ['Roald Dahl']);
       expect(book.authorKeys, ['/authors/OL34184A']);
-      expect(book.coverUrl, 'https://covers.openlibrary.org/b/id/555-L.jpg');
+      expect(
+        book.coverUrl,
+        'https://covers.openlibrary.org/b/id/555-L.jpg?default=false',
+      );
       expect(book.publishYear, 1970);
       expect(book.description, 'A clever fox story.');
       expect(book.subjects, ['Foxes', 'Children']);
@@ -421,7 +474,7 @@ void main() {
         expect(results[0].authorKeys, ['/authors/OL79034A']);
         expect(
           results[0].coverUrl,
-          'https://covers.openlibrary.org/b/id/12345-L.jpg',
+          'https://covers.openlibrary.org/b/id/12345-L.jpg?default=false',
         );
         expect(results[0].publisher, 'Ace Books');
         expect(results[0].publishYear, 1965);
@@ -432,7 +485,7 @@ void main() {
         expect(results[1].isbn, '1234567890');
         expect(
           results[1].coverUrl,
-          'https://covers.openlibrary.org/b/isbn/1234567890-L.jpg',
+          'https://covers.openlibrary.org/b/isbn/1234567890-L.jpg?default=false',
         );
       },
     );
@@ -506,14 +559,14 @@ void main() {
       expect(results[0].openLibraryKey, '/works/OL1W');
       expect(
         results[0].coverUrl,
-        'https://covers.openlibrary.org/b/id/2-L.jpg',
+        'https://covers.openlibrary.org/b/id/2-L.jpg?default=false',
       );
       expect(results[0].isbn, '9782070360024');
       expect(results[0].language, 'fre');
       expect(results[1].title, 'Dune');
       expect(
         results[1].coverUrl,
-        'https://covers.openlibrary.org/b/id/3-L.jpg',
+        'https://covers.openlibrary.org/b/id/3-L.jpg?default=false',
       );
       expect(results[2].title, 'Malformed');
     });
@@ -598,7 +651,7 @@ void main() {
       expect(author.bio, 'Author of Dune.');
       expect(
         author.photoUrl,
-        'https://covers.openlibrary.org/a/id/12345-L.jpg',
+        'https://covers.openlibrary.org/a/id/12345-L.jpg?default=false',
       );
       expect(author.birthDate, '8 October 1920');
       expect(author.deathDate, '11 February 1986');
@@ -789,9 +842,15 @@ void main() {
       expect(works[0].openLibraryKey, '/works/OL893415W');
       expect(works[0].title, 'Dune');
       expect(works[0].publishYear, 1965);
-      expect(works[0].coverUrl, 'https://covers.openlibrary.org/b/id/42-L.jpg');
+      expect(
+        works[0].coverUrl,
+        'https://covers.openlibrary.org/b/id/42-L.jpg?default=false',
+      );
       expect(works[1].publishYear, 1969);
-      expect(works[1].coverUrl, 'https://covers.openlibrary.org/b/id/43-L.jpg');
+      expect(
+        works[1].coverUrl,
+        'https://covers.openlibrary.org/b/id/43-L.jpg?default=false',
+      );
     });
 
     test('should send the requested limit', () async {

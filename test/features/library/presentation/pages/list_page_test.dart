@@ -109,6 +109,34 @@ void main() {
       },
     );
 
+    testWidgets('shows a localized placeholder when a title is unknown', (
+      tester,
+    ) async {
+      when(
+        () => mockRepo.getListEntries('watchlist'),
+      ).thenAnswer((_) async => ['1:movie', '2:movie']);
+      // An empty stored title (e.g. imported without one) and a fetch that
+      // fails with no local copy both fall back to the localized text.
+      when(() => mockRepo.getMediaDetails(1)).thenAnswer(
+        (_) async => MediaDetails(
+          item: const MediaItem(
+            id: 1,
+            title: '',
+            overview: '',
+            releaseDate: '2020',
+          ),
+          cast: [],
+        ),
+      );
+      when(() => mockRepo.getMediaDetails(2)).thenThrow(Exception('offline'));
+
+      await tester.pumpWidget(buildTestWidget());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Inconnu'), findsNWidgets(2));
+      expect(find.textContaining('Unknown'), findsNothing);
+    });
+
     testWidgets(
       'sort sheet opens and allows toggling sort method and reverse switch',
       (tester) async {
