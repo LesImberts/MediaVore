@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +10,7 @@ import 'package:mediavore/core/widgets/app_tap_target.dart';
 import 'package:mediavore/core/widgets/media_kind.dart';
 import 'package:mediavore/core/widgets/media_poster_card.dart';
 
+import '../../helpers/fake_image_cache.dart';
 import '../../helpers/pump_app.dart';
 import '../theme/contrast.dart';
 
@@ -28,10 +31,12 @@ void main() {
     MediaKind kind = MediaKind.movie,
     MediaSeenState seen = MediaSeenState.none,
     double? rating = 7.8,
+    String? imageUrl,
   }) => MediaPosterData(
     title: title,
     kind: kind,
     image: withImage ? TestImageProvider(white) : null,
+    imageUrl: imageUrl,
     caption: caption,
     seen: seen,
     rating: rating,
@@ -463,5 +468,54 @@ void main() {
       expect(delegate.crossAxisCount, 3);
       expect(delegate.mainAxisExtent, closeTo(100 * 1.5, 0.001));
     });
+  });
+
+  group('network posters', () {
+    testWidgets(
+      'should decode at the display size (width × device pixel ratio)',
+      (tester) async {
+        // A real cache manager would open sqflite/path_provider: install the
+        // fake used by the app-level harness instead (posters resolve to a
+        // 1×1 PNG without platform channels).
+        final scratch = Directory.systemTemp.createTempSync(
+          'poster_cache_test',
+        );
+        addTearDown(() => scratch.deleteSync(recursive: true));
+        CachedNetworkImageProvider.defaultCacheManager = fakeImageCacheManager(
+          FakeImageService(),
+          scratch,
+        );
+        addTearDown(() {
+          CachedNetworkImageProvider.defaultCacheManager =
+              fakeImageCacheManager(FakeImageService(), scratch);
+        });
+
+        tester.view.physicalSize = const Size(220, 440);
+        tester.view.devicePixelRatio = 2;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          card(
+            data(
+              withImage: false,
+              imageUrl: 'https://image.tmdb.org/t/p/w185/dune.jpg',
+            ),
+          ),
+        );
+
+        final network = tester.widget<CachedNetworkImage>(
+          find.byType(CachedNetworkImage),
+        );
+        // 110 logical pixels wide, devicePixelRatio 2: decode 220 wide.
+        expect(network.memCacheWidth, 220);
+        expect(network.memCacheHeight, isNull);
+        expect(tester.takeException(), isNull);
+
+        // The fake cache schedules a one-shot cleanup run 10 s after a file
+        // is stored: fire it so the test ends with no pending timer.
+        await tester.pump(const Duration(seconds: 11));
+        await tester.pump();
+      },
+    );
   });
 }

@@ -48,25 +48,35 @@ void main() {
   });
 
   test(
-    'recordSwipeDecision persists decision and getDecidedTmdbIds returns it',
+    'recordSwipeDecision persists a movie and a series decision with its type',
     () async {
-      final decision = SwipeDecisionModel(
+      final movie = SwipeDecisionModel(
         tmdbId: 101,
         title: 'Inception',
         decision: 'added',
         decidedAt: DateTime.now(),
         targetList: 'watchlist',
       );
+      final series = SwipeDecisionModel(
+        tmdbId: 102,
+        title: 'Severance',
+        mediaType: 'tv',
+        decision: 'added',
+        decidedAt: DateTime.now(),
+        targetList: 'watchlist',
+      );
 
-      await dataSource.recordSwipeDecision(decision);
-
-      final decidedIds = await dataSource.getDecidedTmdbIds();
-      expect(decidedIds, contains(101));
+      await dataSource.recordSwipeDecision(movie);
+      await dataSource.recordSwipeDecision(series);
 
       final decisions = await dataSource.getSwipeDecisions();
-      expect(decisions.length, 1);
-      expect(decisions.first.title, 'Inception');
-      expect(decisions.first.decision, 'added');
+      expect(decisions.map((d) => d.tmdbId), containsAll([101, 102]));
+      final movieDecision = decisions.singleWhere((d) => d.tmdbId == 101);
+      final seriesDecision = decisions.singleWhere((d) => d.tmdbId == 102);
+      expect(movieDecision.mediaType, 'movie');
+      expect(seriesDecision.mediaType, 'tv');
+      expect(movieDecision.title, 'Inception');
+      expect(movieDecision.decision, 'added');
     },
   );
 
@@ -95,16 +105,16 @@ void main() {
 
       await dataSource.recordSwipeDecisions([d1, d2]);
 
-      var decidedIds = await dataSource.getDecidedTmdbIds();
-      expect(decidedIds, {201, 202});
+      var decisions = await dataSource.getSwipeDecisions();
+      expect(decisions.map((d) => d.tmdbId).toSet(), {201, 202});
 
       // Undo saga
       final undone = await dataSource.undoLastSwipeDecision();
       expect(undone, isNotNull);
       expect(undone!.collectionId, 999);
 
-      decidedIds = await dataSource.getDecidedTmdbIds();
-      expect(decidedIds.isEmpty, true);
+      decisions = await dataSource.getSwipeDecisions();
+      expect(decisions, isEmpty);
     },
   );
 
@@ -118,10 +128,10 @@ void main() {
       ),
     );
 
-    expect((await dataSource.getDecidedTmdbIds()).isNotEmpty, true);
+    expect((await dataSource.getSwipeDecisions()).isNotEmpty, true);
 
     await dataSource.clearAllSwipeDecisions();
-    expect((await dataSource.getDecidedTmdbIds()).isEmpty, true);
+    expect((await dataSource.getSwipeDecisions()).isEmpty, true);
   });
 
   group('hasUserData', () {

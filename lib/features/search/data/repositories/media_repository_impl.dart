@@ -812,12 +812,6 @@ class MediaRepositoryImpl implements MediaRepository {
   }
 
   @override
-  Future<Set<int>> getDecidedTmdbIds() async {
-    await _ensureInitialized();
-    return localDataSource.getDecidedTmdbIds();
-  }
-
-  @override
   Future<SwipeDecisionModel?> undoLastSwipeDecision() async {
     await _ensureInitialized();
     return localDataSource.undoLastSwipeDecision();

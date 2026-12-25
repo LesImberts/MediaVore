@@ -348,6 +348,11 @@ class SearchProvider
   Future<void> loadWatchlist() => _libraryProvider.loadWatchlist();
   Future<void> loadLikedStatus() => _libraryProvider.loadLikedStatus();
 
+  /// Whether the entry `tmdbId:type` is in the watchlist: a film and a series
+  /// with the same TMDB id are told apart.
+  bool isInWatchlist(int tmdbId, MediaType type) =>
+      _libraryProvider.isInWatchlist(tmdbId, type);
+
   Future<void> loadAllSeenStatus() async {
     final stored = await repository.getSeenItems();
     // A pending viewing already stored (its write ended just before this
@@ -573,6 +578,15 @@ class SearchProvider
 
   Future<void> removeFromList(MediaItem item, String listName) async {
     await _libraryProvider.removeFromList(item, listName);
+    if (listName == tonightListName) {
+      await _loadTonightListItems(notify: false);
+    }
+  }
+
+  /// Adds [item] to [listName], refreshing the Tonight list when it is the
+  /// one.
+  Future<void> addToList(MediaItem item, String listName) async {
+    await _libraryProvider.addToList(item, listName);
     if (listName == tonightListName) {
       await _loadTonightListItems(notify: false);
     }
@@ -1310,17 +1324,22 @@ class SearchProvider
   /// finished, so that all entry points (SeenManager, Notification center,
   /// WatchNext) exhibit the same behaviour.
   Future<void> _removeFinishedFromWatchlist(SeenItem item) async {
-    if (!watchlistIds.contains(item.tmdbId.toString())) return;
-
-    if (item.type == MediaType.movie) {
+    // The membership tests are typed: a film and a series with the same TMDB
+    // id are two distinct watchlist entries.
+    if (item.type == MediaType.movie &&
+        isInWatchlist(item.tmdbId, MediaType.movie)) {
+      // Never toggle: a film already in the watchlist is removed, a series
+      // sharing its id is left alone and a film outside is untouched.
+      // The shell is a film: `MediaItem.mediaType` defaults to movie.
       final mediaShell = MediaItem(
         id: item.tmdbId,
         title: item.title,
         overview: '',
         releaseDate: '',
       );
-      await toggleInList(mediaShell, 'watchlist');
-    } else if (item.type == MediaType.tv) {
+      await removeFromList(mediaShell, 'watchlist');
+    } else if (item.type == MediaType.tv &&
+        isInWatchlist(item.tmdbId, MediaType.tv)) {
       // Fetch details to determine status/last episode info
       try {
         final details = await repository.getMediaDetails(
@@ -1352,7 +1371,7 @@ class SearchProvider
           if (cacheDate == null ||
               DateTime.now().difference(cacheDate).inDays >= 2) {
             try {
-              BackgroundTaskService.dispatchOneOffRefresh(item.tmdbId);
+              await BackgroundTaskService.dispatchOneOffRefresh(item.tmdbId);
             } catch (e) {
               debugPrint('Failed to dispatch background task: $e');
             }
@@ -1370,7 +1389,7 @@ class SearchProvider
         }
 
         if ((isLastEpisode || noNext) && discontinued) {
-          await toggleInList(mediaItem, 'watchlist');
+          await removeFromList(mediaItem, 'watchlist');
         }
       } catch (e) {
         debugPrint('[SearchProvider] markAsSeen watchlist cleanup failed: $e');
@@ -1575,7 +1594,7 @@ class SearchProvider
   ) async {
     final next = item.next;
     final seenDate = DateTime.now();
-    final wasInWatchlist = watchlistIds.contains('${next.tmdbId}');
+    final wasInWatchlist = isInWatchlist(next.tmdbId, next.type);
 
     await markAsSeen(
       SeenItem(
@@ -1614,13 +1633,13 @@ class SearchProvider
       }
       await repository.addQuickAddItem(next);
 
-      if (wasInWatchlist && !watchlistIds.contains('${next.tmdbId}')) {
+      if (wasInWatchlist && !isInWatchlist(next.tmdbId, next.type)) {
         try {
           final details = await repository.getMediaDetails(
             next.tmdbId,
             type: next.type,
           );
-          await toggleInList(details.item, 'watchlist');
+          await addToList(details.item, 'watchlist');
         } catch (e) {
           debugPrint('[SearchProvider] undo watchlist restore failed: $e');
         }
@@ -1637,7 +1656,7 @@ class SearchProvider
   /// and the title returns to the watchlist if marking it had removed it.
   Future<Future<void> Function()> markItemSeen(SeenItem item) async {
     final seenDate = item.seenDate;
-    final wasInWatchlist = watchlistIds.contains('${item.tmdbId}');
+    final wasInWatchlist = isInWatchlist(item.tmdbId, item.type);
     final isEpisode = item.type == MediaType.tv;
 
     await markAsSeen(item);
@@ -1666,13 +1685,13 @@ class SearchProvider
         await repository.populateQuickAddFromSeenHistory(tmdbId: item.tmdbId);
       }
 
-      if (wasInWatchlist && !watchlistIds.contains('${item.tmdbId}')) {
+      if (wasInWatchlist && !isInWatchlist(item.tmdbId, item.type)) {
         try {
           final details = await repository.getMediaDetails(
             item.tmdbId,
             type: item.type,
           );
-          await toggleInList(details.item, 'watchlist');
+          await addToList(details.item, 'watchlist');
         } catch (_) {
           final fallback = MediaItem(
             id: item.tmdbId,
@@ -1681,7 +1700,7 @@ class SearchProvider
             releaseDate: '',
             mediaType: item.type,
           );
-          await toggleInList(fallback, 'watchlist');
+          await addToList(fallback, 'watchlist');
         }
       }
 
@@ -1698,9 +1717,7 @@ class SearchProvider
   /// title returns to the watchlist if marking it had removed it.
   Future<Future<void> Function()> markReleaseSeen(NotifiedItem item) async {
     final seenDate = DateTime.now();
-    final wasInWatchlist = _libraryProvider.watchlistIds.contains(
-      '${item.tmdbId}',
-    );
+    final wasInWatchlist = isInWatchlist(item.tmdbId, item.type);
     final isEpisode = item.type == MediaType.tv;
 
     await markAsSeen(
@@ -1747,14 +1764,13 @@ class SearchProvider
         await repository.populateQuickAddFromSeenHistory(tmdbId: item.tmdbId);
       }
 
-      if (wasInWatchlist &&
-          !_libraryProvider.watchlistIds.contains('${item.tmdbId}')) {
+      if (wasInWatchlist && !isInWatchlist(item.tmdbId, item.type)) {
         try {
           final details = await repository.getMediaDetails(
             item.tmdbId,
             type: item.type,
           );
-          await toggleInList(details.item, 'watchlist');
+          await addToList(details.item, 'watchlist');
         } catch (e) {
           debugPrint('[SearchProvider] undo watchlist restore failed: $e');
         }

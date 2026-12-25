@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mediavore/core/domain/entities/actor_details.dart';
 import 'package:mediavore/core/domain/entities/cast_member.dart';
 import 'package:mediavore/core/domain/entities/crew_member.dart';
 import 'package:mediavore/core/domain/entities/manual_media.dart';
@@ -920,5 +921,83 @@ void main() {
         expect(result.genres, ['Comedy']);
       },
     );
+  });
+
+  group('getActorDetails', () {
+    test('should return the cached value without an uncaught error when both '
+        'remote calls throw', () async {
+      const cached = ActorDetails(id: 42, name: 'Leo', items: [movie]);
+      when(() => cache.getActorDetails(42)).thenAnswer((_) async => cached);
+      when(
+        () => remote.getActorDetails(42),
+      ).thenAnswer((_) async => throw Exception('details boom'));
+      when(
+        () => remote.getPersonCredits(42),
+      ).thenAnswer((_) async => throw Exception('credits boom'));
+
+      final uncaught = <Object>[];
+      final result = await runZonedGuarded(
+        () => service.getActorDetails(42),
+        (Object error, StackTrace stackTrace) => uncaught.add(error),
+      );
+      await pumpEventQueue();
+
+      expect(result, same(cached));
+      expect(uncaught, isEmpty);
+    });
+
+    test('should rethrow the original remote error when both remote calls '
+        'throw and nothing is cached', () async {
+      when(() => cache.getActorDetails(42)).thenAnswer((_) async => null);
+      when(
+        () => remote.getActorDetails(42),
+      ).thenAnswer((_) async => throw const FormatException('details boom'));
+      when(
+        () => remote.getPersonCredits(42),
+      ).thenAnswer((_) async => throw Exception('credits boom'));
+
+      await expectLater(
+        service.getActorDetails(42),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            'details boom',
+          ),
+        ),
+      );
+    });
+
+    test('should keep the stack trace when a remote call throws '
+        'synchronously', () async {
+      when(() => cache.getActorDetails(42)).thenAnswer((_) async => null);
+
+      // A synchronous throw (before any Future is returned) reaches the
+      // generic catch of getActorDetails: the rethrown error must carry the
+      // throw site's stack trace, not the one captured at the catch site.
+      Never throwingDetails() {
+        // ignore: only_throw_errors
+        throw const FormatException('details boom');
+      }
+
+      when(
+        () => remote.getActorDetails(42),
+      ).thenAnswer((_) => throwingDetails());
+      when(
+        () => remote.getPersonCredits(42),
+      ).thenAnswer((_) async => throw Exception('credits boom'));
+
+      try {
+        await service.getActorDetails(42);
+        fail('getActorDetails should have rethrown');
+      } catch (e, st) {
+        expect(e, isA<FormatException>());
+        expect(
+          st.toString(),
+          contains('throwingDetails'),
+          reason: 'the error must keep its original stack trace',
+        );
+      }
+    });
   });
 }

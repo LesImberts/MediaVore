@@ -1171,11 +1171,6 @@ class MediaListLocalDataSource {
         .findAll();
   }
 
-  Future<Set<int>> getDecidedTmdbIds() async {
-    final decisions = await _isar.swipeDecisionModels.where().findAll();
-    return decisions.map((d) => d.tmdbId).toSet();
-  }
-
   Future<SwipeDecisionModel?> undoLastSwipeDecision() async {
     return await _isar.writeTxn(() async {
       final latest = await _isar.swipeDecisionModels

@@ -104,7 +104,6 @@ void main() {
       () => repo.watchNotifiedItems(),
     ).thenAnswer((_) => const Stream.empty());
 
-    when(() => repo.getDecidedTmdbIds()).thenAnswer((_) async => <int>{});
     when(
       () => repo.getSwipeDecisions(),
     ).thenAnswer((_) async => <SwipeDecisionModel>[]);

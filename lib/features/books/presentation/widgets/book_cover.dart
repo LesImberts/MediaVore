@@ -50,13 +50,25 @@ class BookCover extends StatelessWidget {
                 if (url == null)
                   placeholder
                 else
-                  CachedNetworkImage(
-                    imageUrl: url,
-                    fit: BoxFit.cover,
-                    fadeInDuration: Duration.zero,
-                    fadeOutDuration: Duration.zero,
-                    placeholder: (_, _) => placeholder,
-                    errorWidget: (_, _, _) => placeholder,
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final maxWidth = constraints.maxWidth;
+                      return CachedNetworkImage(
+                        imageUrl: url,
+                        // Decode at the display size instead of the full
+                        // source size.
+                        memCacheWidth: maxWidth.isFinite && maxWidth > 0
+                            ? (maxWidth *
+                                      MediaQuery.devicePixelRatioOf(context))
+                                  .round()
+                            : null,
+                        fit: BoxFit.cover,
+                        fadeInDuration: Duration.zero,
+                        fadeOutDuration: Duration.zero,
+                        placeholder: (_, _) => placeholder,
+                        errorWidget: (_, _, _) => placeholder,
+                      );
+                    },
                   ),
                 const Positioned(
                   left: 0,

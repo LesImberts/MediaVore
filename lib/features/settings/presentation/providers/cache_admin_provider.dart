@@ -85,46 +85,64 @@ class CacheAdminProvider with ChangeNotifier implements CacheAdminActions {
   );
 
   Future<void> init() async {
-    await updateCacheSize();
-    await updateSeenDbSize();
+    try {
+      await updateCacheSize();
+      await updateSeenDbSize();
+    } catch (e) {
+      // The constructor fires init() unawaited: an error here must not become
+      // an uncaught async error.
+      debugPrint('[CacheAdminProvider] init failed: $e');
+    }
   }
 
   @override
   Future<void> updateCacheSize() async {
     _isCacheLoading = true;
     notifyListeners();
-    _cacheSize = await repository.getCacheSize();
-    _isCacheLoading = false;
-    notifyListeners();
+    try {
+      _cacheSize = await repository.getCacheSize();
+    } finally {
+      _isCacheLoading = false;
+      notifyListeners();
+    }
   }
 
   @override
   Future<void> updateSeenDbSize() async {
     _isDbSizeLoading = true;
     notifyListeners();
-    _seenDbSize = await repository.getSeenDbSize();
-    _isDbSizeLoading = false;
-    notifyListeners();
+    try {
+      _seenDbSize = await repository.getSeenDbSize();
+    } finally {
+      _isDbSizeLoading = false;
+      notifyListeners();
+    }
   }
 
   @override
   Future<void> clearCache({required bool complete}) async {
     _isCacheLoading = true;
     notifyListeners();
-    await repository.clearCache(complete: complete);
-    await updateCacheSize();
-    _isCacheLoading = false;
-    notifyListeners();
+    try {
+      await repository.clearCache(complete: complete);
+      _cacheSize = await repository.getCacheSize();
+    } finally {
+      _isCacheLoading = false;
+      notifyListeners();
+    }
   }
 
   @override
   Future<void> fillCache() async {
     _isCacheLoading = true;
     notifyListeners();
-    await repository.fillCache();
-    await updateCacheSize();
-    _isCacheLoading = false;
-    notifyListeners();
+    try {
+      await repository.fillCache();
+      _cacheSize = await repository.getCacheSize();
+    } finally {
+      _isCacheLoading = false;
+      notifyListeners();
+    }
   }
 
   @override
