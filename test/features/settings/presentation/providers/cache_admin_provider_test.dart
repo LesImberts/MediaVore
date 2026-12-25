@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mediavore/core/domain/entities/media_details.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
@@ -68,11 +70,113 @@ void main() {
       verify(() => mockRepository.clearCache(complete: true)).called(1);
     });
 
+    test('clearCache drops the loading flag exactly once on success', () async {
+      await provider.init();
+      when(() => mockRepository.getCacheSize()).thenAnswer((_) async => 0);
+
+      final loadingStates = <bool>[];
+      provider.addListener(() => loadingStates.add(provider.isCacheLoading));
+
+      await provider.clearCache(complete: true);
+
+      expect(loadingStates, [true, false]);
+      expect(provider.isCacheLoading, isFalse);
+      expect(provider.cacheSize, 0);
+    });
+
+    test('fillCache drops the loading flag exactly once on success', () async {
+      await provider.init();
+      when(() => mockRepository.getCacheSize()).thenAnswer((_) async => 4096);
+
+      final loadingStates = <bool>[];
+      provider.addListener(() => loadingStates.add(provider.isCacheLoading));
+
+      await provider.fillCache();
+
+      expect(loadingStates, [true, false]);
+      expect(provider.isCacheLoading, isFalse);
+      expect(provider.cacheSize, 4096);
+    });
+
     test('exportAllData delegates to repository', () async {
       final data = await provider.exportAllData();
       expect(data, [1, 2, 3]);
       verify(() => mockRepository.exportAllData()).called(1);
     });
+  });
+
+  group('CacheAdminProvider loading flags on error', () {
+    test(
+      'should not leak an uncaught error when the constructor init fails',
+      () async {
+        when(
+          () => mockRepository.getCacheSize(),
+        ).thenAnswer((_) async => throw Exception('size boom'));
+
+        final uncaught = <Object>[];
+        late CacheAdminProvider failing;
+        await runZonedGuarded(() async {
+          failing = CacheAdminProvider(mockRepository);
+          await pumpEventQueue();
+        }, (e, _) => uncaught.add(e));
+
+        expect(uncaught, isEmpty);
+        expect(failing.isCacheLoading, isFalse);
+        failing.dispose();
+      },
+    );
+
+    test(
+      'updateCacheSize should reset the loading flag when the repository throws',
+      () async {
+        when(
+          () => mockRepository.getCacheSize(),
+        ).thenThrow(Exception('size boom'));
+
+        await expectLater(provider.updateCacheSize(), throwsException);
+
+        expect(provider.isCacheLoading, isFalse);
+      },
+    );
+
+    test(
+      'updateSeenDbSize should reset the loading flag when the repository throws',
+      () async {
+        when(
+          () => mockRepository.getSeenDbSize(),
+        ).thenThrow(Exception('db boom'));
+
+        await expectLater(provider.updateSeenDbSize(), throwsException);
+
+        expect(provider.isDbSizeLoading, isFalse);
+      },
+    );
+
+    test(
+      'clearCache should reset the loading flag when the repository throws',
+      () async {
+        when(
+          () => mockRepository.clearCache(complete: any(named: 'complete')),
+        ).thenThrow(Exception('clear boom'));
+
+        await expectLater(provider.clearCache(complete: true), throwsException);
+
+        expect(provider.isCacheLoading, isFalse);
+      },
+    );
+
+    test(
+      'fillCache should reset the loading flag when the repository throws',
+      () async {
+        when(
+          () => mockRepository.fillCache(),
+        ).thenThrow(Exception('fill boom'));
+
+        await expectLater(provider.fillCache(), throwsException);
+
+        expect(provider.isCacheLoading, isFalse);
+      },
+    );
   });
 
   group('CacheAdminProvider import results', () {

@@ -151,8 +151,8 @@ class BackgroundTaskService {
     );
   }
 
-  static void dispatchOneOffRefresh(int tmdbId) {
-    Workmanager().registerOneOffTask(
+  static Future<void> dispatchOneOffRefresh(int tmdbId) {
+    return Workmanager().registerOneOffTask(
       'refresh_${tmdbId}_${DateTime.now().millisecondsSinceEpoch}', // Unique ID
       refreshReturningSeriesTask,
       inputData: {'tmdbId': tmdbId},

@@ -399,8 +399,10 @@ class MediaDetailsService {
       final actorDetailsFuture = remoteDataSource.getActorDetails(actorId);
       final personCreditsFuture = remoteDataSource.getPersonCredits(actorId);
 
-      final actorDetails = await actorDetailsFuture;
-      final credits = await personCreditsFuture;
+      final (actorDetails, credits) = await (
+        actorDetailsFuture,
+        personCreditsFuture,
+      ).wait;
 
       final fullDetails = ActorDetails(
         id: actorDetails.id,
@@ -415,11 +417,29 @@ class MediaDetailsService {
 
       await cache.cacheActorDetails(fullDetails);
       return fullDetails;
-    } catch (e) {
-      final cached = await cache.getActorDetails(actorId);
-      if (cached != null) return cached;
-      rethrow;
+    } on ParallelWaitError<
+      (ActorDetails?, ({List<MediaItem> cast, List<MediaItem> crew})?),
+      (AsyncError?, AsyncError?)
+    > catch (e) {
+      // Same exception as when the futures were awaited one by one: the
+      // first failed request's own error, not the ParallelWaitError wrapper.
+      final first = (e.errors.$1 ?? e.errors.$2)!;
+      return _cachedActorDetailsOrThrow(actorId, first.error, first.stackTrace);
+    } catch (e, st) {
+      return _cachedActorDetailsOrThrow(actorId, e, st);
     }
+  }
+
+  /// The cached [ActorDetails] when present, otherwise rethrows [error] with
+  /// [stackTrace], shared by both error paths of [getActorDetails].
+  Future<ActorDetails> _cachedActorDetailsOrThrow(
+    int actorId,
+    Object error,
+    StackTrace stackTrace,
+  ) async {
+    final cached = await cache.getActorDetails(actorId);
+    if (cached != null) return cached;
+    Error.throwWithStackTrace(error, stackTrace);
   }
 
   Future<List<MediaItem>> getSimilarMedia(int id, MediaType type) async {
