@@ -168,6 +168,151 @@ void main() {
     );
   });
 
+  group('MediaListLocalDataSource - removing series viewings', () {
+    final s1e1 = SeenItemModel(
+      tmdbId: 7001,
+      type: 'tv',
+      title: 'Series',
+      seenDate: DateTime.utc(2026, 10),
+      seasonNumber: 1,
+      episodeNumber: 1,
+    );
+    SeenItemModel s1e2(DateTime date) => SeenItemModel(
+      tmdbId: 7001,
+      type: 'tv',
+      title: 'Series',
+      seenDate: date,
+      seasonNumber: 1,
+      episodeNumber: 2,
+    );
+    final s2e1 = SeenItemModel(
+      tmdbId: 7001,
+      type: 'tv',
+      title: 'Series',
+      seenDate: DateTime.utc(2026, 10, 3),
+      seasonNumber: 2,
+      episodeNumber: 1,
+    );
+    final sameIdMovie = SeenItemModel(
+      tmdbId: 7001,
+      type: 'movie',
+      title: 'Movie',
+      seenDate: DateTime.utc(2026, 10, 4),
+    );
+    final otherSeries = SeenItemModel(
+      tmdbId: 7002,
+      type: 'tv',
+      title: 'Other',
+      seenDate: DateTime.utc(2026, 10, 5),
+      seasonNumber: 1,
+      episodeNumber: 1,
+    );
+
+    Future<void> seed() async {
+      await dataSource.markAsSeen(s1e1);
+      await dataSource.markAsSeen(s1e2(DateTime.utc(2026, 10, 2)));
+      await dataSource.markAsSeen(s1e2(DateTime.utc(2026, 10, 2, 12)));
+      await dataSource.markAsSeen(s2e1);
+      await dataSource.markAsSeen(sameIdMovie);
+      await dataSource.markAsSeen(otherSeries);
+    }
+
+    String seenKey(SeenItemModel e) =>
+        '${e.type}:${e.tmdbId}:${e.seasonNumber ?? ''}:${e.episodeNumber ?? ''}';
+
+    test('should remove every viewing of a series, keeping the movie with the '
+        'same id and other series', () async {
+      await seed();
+
+      await dataSource.removeFromSeen(7001, 'tv');
+
+      final remaining = await dataSource.getAllSeenItems();
+      expect(remaining, hasLength(2));
+      expect(
+        remaining.map(seenKey),
+        containsAll(['movie:7001::', 'tv:7002:1:1']),
+      );
+    });
+
+    test('should remove both viewings of one episode only when a season and '
+        'episode are given', () async {
+      await seed();
+
+      await dataSource.removeFromSeen(
+        7001,
+        'tv',
+        seasonNumber: 1,
+        episodeNumber: 2,
+      );
+
+      final remaining = await dataSource.getAllSeenItems();
+      expect(remaining, hasLength(4));
+      expect(
+        remaining.map(seenKey),
+        containsAll([
+          'tv:7001:1:1',
+          'tv:7001:2:1',
+          'movie:7001::',
+          'tv:7002:1:1',
+        ]),
+      );
+    });
+
+    test('should remove only the viewings of the given season', () async {
+      await seed();
+
+      await dataSource.removeFromSeen(7001, 'tv', seasonNumber: 1);
+
+      final remaining = await dataSource.getAllSeenItems();
+      expect(remaining, hasLength(3));
+      expect(
+        remaining.map(seenKey),
+        containsAll(['tv:7001:2:1', 'movie:7001::', 'tv:7002:1:1']),
+      );
+    });
+
+    test('should remove the Quick Add entries of one series only, keeping a '
+        'movie with the same id and other series', () async {
+      await dataSource.addQuickAddItem(
+        QuickAddItemModel(
+          tmdbId: 7001,
+          type: 'tv',
+          seasonNumber: 2,
+          episodeNumber: 1,
+          insertedAt: DateTime.utc(2026, 10, 3),
+        ),
+      );
+      await dataSource.addQuickAddItem(
+        QuickAddItemModel(
+          tmdbId: 7001,
+          type: 'movie',
+          insertedAt: DateTime.utc(2026, 10, 4),
+        ),
+      );
+      await dataSource.addQuickAddItem(
+        QuickAddItemModel(
+          tmdbId: 7002,
+          type: 'tv',
+          seasonNumber: 1,
+          episodeNumber: 2,
+          insertedAt: DateTime.utc(2026, 10, 5),
+        ),
+      );
+
+      await dataSource.removeQuickAddItemsByTmdb(7001, 'tv');
+
+      final remaining = await isar.quickAddItemModels.where().findAll();
+      expect(
+        remaining.map((e) => '${e.type}:${e.tmdbId}'),
+        containsAll(['movie:7001', 'tv:7002']),
+      );
+      expect(
+        remaining.where((e) => e.tmdbId == 7001 && e.type == 'tv'),
+        isEmpty,
+      );
+    });
+  });
+
   group('MediaListLocalDataSource - Lists', () {
     test('should create, list and delete user lists', () async {
       await dataSource.createList('Custom List');

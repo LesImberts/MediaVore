@@ -634,6 +634,8 @@ void main() {
         find.byKey(const ValueKey('library_book_list_toRead')),
         findsNothing,
       );
+      expect(find.byKey(const Key('library_media_lists_header')), findsNothing);
+      expect(find.byKey(const Key('library_book_lists_help')), findsNothing);
     });
 
     testWidgets('should show the three book lists and count books in All', (
@@ -655,6 +657,21 @@ void main() {
             .label,
         'Read, 1 book',
       );
+      // Both blocks are shown: the custom lists get their header and the
+      // book lists their help text.
+      expect(
+        find.byKey(const Key('library_media_lists_header')),
+        findsOneWidget,
+      );
+      expect(find.text('Movies and series'), findsOneWidget);
+      expect(find.byKey(const Key('library_book_lists_help')), findsOneWidget);
+      expect(
+        find.text(
+          'Books are sorted automatically by status. Change the status from '
+          "the book's page. Custom lists only hold movies and series.",
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('should keep only book lists under the Books chip and open '
@@ -665,12 +682,36 @@ void main() {
       await tester.pumpAndSettle();
       expect(row('watchlist'), findsNothing);
       expect(find.byKey(const Key('library_new_list')), findsNothing);
+      // The shared header and the custom lists are hidden, the help text
+      // stays.
+      expect(find.byKey(const Key('library_media_lists_header')), findsNothing);
+      expect(find.byKey(const Key('library_book_lists_help')), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('library_book_list_read')));
       await tester.pumpAndSettle();
       expect(find.byType(BookListPage), findsOneWidget);
       expect(find.text('Read · 1'), findsOneWidget);
       expect(find.byKey(const ValueKey('book_list_1')), findsOneWidget);
+    });
+
+    testWidgets('should translate the lists header and the book lists help', (
+      tester,
+    ) async {
+      await pumpLibrary(
+        tester,
+        locale: const Locale('fr'),
+        books: library(shelf),
+      );
+
+      expect(find.text('Films et séries'), findsOneWidget);
+      expect(
+        find.text(
+          'Les livres sont rangés automatiquement selon leur statut. Changez '
+          'le statut depuis la fiche du livre. Les listes personnalisées ne '
+          'contiennent que des films et des séries.',
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('should list finished books in the history without minutes', (
