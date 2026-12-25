@@ -829,5 +829,96 @@ void main() {
       );
       verifyNever(() => cache.getSeason(any(), any()));
     });
+
+    test('should keep a known movie runtime while filling genres', () async {
+      // The movie details report 120 min; the given 95 min must win.
+      when(
+        () => remote.getMediaDetailsBundle(1),
+      ).thenAnswer((_) async => bundleOf(movie));
+
+      final result = await service.resolveRuntimeAndGenres(
+        tmdbId: 1,
+        type: MediaType.movie,
+        runtime: 95,
+      );
+
+      expect(result.runtime, 95);
+      expect(result.genres, ['Drama']);
+      expect(
+        result.runtime,
+        isNot(movie.runtime),
+        reason: 'The known runtime must not be overwritten by the details',
+      );
+    });
+
+    test(
+      'should keep a known episode runtime without fetching the season',
+      () async {
+        // Details are still fetched: genres are missing.
+        when(
+          () => remote.getMediaDetailsBundle(2, type: MediaType.tv),
+        ).thenAnswer((_) async => bundleOf(show));
+
+        final result = await service.resolveRuntimeAndGenres(
+          tmdbId: 2,
+          type: MediaType.tv,
+          seasonNumber: 1,
+          episodeNumber: 2,
+          runtime: 33,
+        );
+
+        expect(result.runtime, 33);
+        expect(result.genres, ['Comedy']);
+        verifyNever(() => cache.getSeason(any(), any()));
+        verifyNever(() => remote.getSeasonDetails(any(), any()));
+      },
+    );
+
+    test(
+      'should not call an injected fetchSeason for a known episode runtime',
+      () async {
+        final result = await service.resolveRuntimeAndGenres(
+          tmdbId: 2,
+          type: MediaType.tv,
+          seasonNumber: 1,
+          episodeNumber: 2,
+          runtime: 33,
+          fetchDetails: (_, _) async =>
+              MediaDetails(item: show, cast: const []),
+          fetchSeason: (_, _) async {
+            fail('fetchSeason must not be called for a known runtime');
+          },
+        );
+
+        expect(result.runtime, 33);
+        expect(result.genres, ['Comedy']);
+      },
+    );
+
+    test(
+      'should keep the runtime null when the episode is missing from the season',
+      () async {
+        when(
+          () => remote.getMediaDetailsBundle(2, type: MediaType.tv),
+        ).thenAnswer((_) async => bundleOf(show));
+        when(() => cache.getSeason(2, 1)).thenAnswer(
+          (_) async => {
+            'episodes': <dynamic>[
+              {'episode_number': 7, 'runtime': 25},
+            ],
+          },
+        );
+
+        final result = await service.resolveRuntimeAndGenres(
+          tmdbId: 2,
+          type: MediaType.tv,
+          seasonNumber: 1,
+          episodeNumber: 2,
+        );
+
+        expect(result.runtime, isNull);
+        expect(result.genres, ['Comedy']);
+      },
+    );
   });
 }

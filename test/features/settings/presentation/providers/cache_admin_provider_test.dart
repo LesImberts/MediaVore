@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mediavore/core/domain/entities/media_details.dart';
+import 'package:mediavore/core/domain/entities/media_item.dart';
+import 'package:mediavore/core/domain/entities/seen_item.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 import 'package:mediavore/features/settings/presentation/providers/cache_admin_provider.dart';
@@ -7,7 +10,18 @@ import 'package:mocktail/mocktail.dart';
 import '../../../../helpers/mocks.dart';
 
 void main() {
-  setUpAll(() => registerFallbackValue(ImportMode.append));
+  setUpAll(() {
+    registerFallbackValue(ImportMode.append);
+    registerFallbackValue(MediaType.movie);
+    registerFallbackValue(
+      SeenItem(
+        tmdbId: 1,
+        type: MediaType.movie,
+        title: 'T',
+        seenDate: DateTime.now(),
+      ),
+    );
+  });
 
   late MockMediaRepository mockRepository;
   late CacheAdminProvider provider;
@@ -154,6 +168,308 @@ void main() {
       expect(provider.lastOperationError, contains('db boom'));
       expect(provider.importStatus, contains('db boom'));
       expect(provider.isImporting, isFalse);
+    });
+
+    test(
+      'should refetch an episode runtime from its season, not the show',
+      () async {
+        final episode = SeenItem(
+          id: 1,
+          tmdbId: 2,
+          type: MediaType.tv,
+          title: 'Show S1E1',
+          seenDate: DateTime.utc(2026),
+          seasonNumber: 1,
+          episodeNumber: 1,
+        );
+        when(
+          () => mockRepository.getSeenItems(),
+        ).thenAnswer((_) async => [episode]);
+        when(() => mockRepository.getSeasonDetails(2, 1)).thenAnswer(
+          (_) async => {
+            'episodes': <dynamic>[
+              {'episode_number': 1, 'runtime': 25},
+            ],
+          },
+        );
+        // The show reports 60 min; the episode's 25 min must win.
+        when(
+          () => mockRepository.getMediaDetails(2, type: MediaType.tv),
+        ).thenAnswer(
+          (_) async => MediaDetails(
+            item: const MediaItem(
+              id: 2,
+              title: 'Show',
+              overview: '',
+              releaseDate: '2020-01-01',
+              mediaType: MediaType.tv,
+              runtime: 60,
+            ),
+            cast: const [],
+          ),
+        );
+
+        await provider.refetchMissingData();
+
+        expect(provider.lastOperationResult, StorageOperationResult.success);
+        final updated =
+            verify(
+                  () => mockRepository.updateSeenEntry(captureAny()),
+                ).captured.single
+                as SeenItem;
+        expect(updated.runtime, 25);
+        expect(updated.seasonNumber, 1);
+        expect(updated.episodeNumber, 1);
+        verify(() => mockRepository.getSeasonDetails(2, 1)).called(1);
+        verifyNever(
+          () => mockRepository.getMediaDetails(any(), type: any(named: 'type')),
+        );
+      },
+    );
+
+    test(
+      'should fall back to the show runtime when the episode has no runtime',
+      () async {
+        final episode = SeenItem(
+          id: 2,
+          tmdbId: 2,
+          type: MediaType.tv,
+          title: 'Show S1E2',
+          seenDate: DateTime.utc(2026, 1, 2),
+          seasonNumber: 1,
+          episodeNumber: 2,
+        );
+        when(
+          () => mockRepository.getSeenItems(),
+        ).thenAnswer((_) async => [episode]);
+        // Episode 2 is absent from the season: no episode runtime to use.
+        when(() => mockRepository.getSeasonDetails(2, 1)).thenAnswer(
+          (_) async => {
+            'episodes': <dynamic>[
+              {'episode_number': 1, 'runtime': 25},
+            ],
+          },
+        );
+        when(
+          () => mockRepository.getMediaDetails(2, type: MediaType.tv),
+        ).thenAnswer(
+          (_) async => MediaDetails(
+            item: const MediaItem(
+              id: 2,
+              title: 'Show',
+              overview: '',
+              releaseDate: '2020-01-01',
+              mediaType: MediaType.tv,
+              runtime: 60,
+            ),
+            cast: const [],
+          ),
+        );
+
+        await provider.refetchMissingData();
+
+        final updated =
+            verify(
+                  () => mockRepository.updateSeenEntry(captureAny()),
+                ).captured.single
+                as SeenItem;
+        expect(updated.runtime, 60);
+      },
+    );
+
+    test(
+      'should fall back to the show runtime when the season lookup fails',
+      () async {
+        final episode = SeenItem(
+          id: 4,
+          tmdbId: 2,
+          type: MediaType.tv,
+          title: 'Show S1E3',
+          seenDate: DateTime.utc(2026, 1, 4),
+          seasonNumber: 1,
+          episodeNumber: 3,
+        );
+        when(
+          () => mockRepository.getSeenItems(),
+        ).thenAnswer((_) async => [episode]);
+        when(
+          () => mockRepository.getSeasonDetails(2, 1),
+        ).thenThrow(Exception('season offline'));
+        when(
+          () => mockRepository.getMediaDetails(2, type: MediaType.tv),
+        ).thenAnswer(
+          (_) async => MediaDetails(
+            item: const MediaItem(
+              id: 2,
+              title: 'Show',
+              overview: '',
+              releaseDate: '2020-01-01',
+              mediaType: MediaType.tv,
+              runtime: 60,
+            ),
+            cast: const [],
+          ),
+        );
+
+        await provider.refetchMissingData();
+
+        expect(provider.lastOperationResult, StorageOperationResult.success);
+        final updated =
+            verify(
+                  () => mockRepository.updateSeenEntry(captureAny()),
+                ).captured.single
+                as SeenItem;
+        expect(updated.runtime, 60);
+      },
+    );
+
+    test('should refetch a movie runtime from the movie details', () async {
+      final movie = SeenItem(
+        id: 3,
+        tmdbId: 1,
+        type: MediaType.movie,
+        title: 'Movie',
+        seenDate: DateTime.utc(2026, 1, 3),
+      );
+      when(
+        () => mockRepository.getSeenItems(),
+      ).thenAnswer((_) async => [movie]);
+      when(() => mockRepository.getMediaDetails(1)).thenAnswer(
+        (_) async => MediaDetails(
+          item: const MediaItem(
+            id: 1,
+            title: 'Movie',
+            overview: '',
+            releaseDate: '2020-01-01',
+            runtime: 120,
+          ),
+          cast: const [],
+        ),
+      );
+
+      await provider.refetchMissingData();
+
+      final updated =
+          verify(
+                () => mockRepository.updateSeenEntry(captureAny()),
+              ).captured.single
+              as SeenItem;
+      expect(updated.runtime, 120);
+      verify(() => mockRepository.getMediaDetails(1)).called(1);
+    });
+
+    test(
+      'should fetch a season once for two episodes of the same season',
+      () async {
+        final first = SeenItem(
+          id: 4,
+          tmdbId: 2,
+          type: MediaType.tv,
+          title: 'Show S1E1',
+          seenDate: DateTime.utc(2026),
+          seasonNumber: 1,
+          episodeNumber: 1,
+        );
+        final second = SeenItem(
+          id: 5,
+          tmdbId: 2,
+          type: MediaType.tv,
+          title: 'Show S1E2',
+          seenDate: DateTime.utc(2026, 1, 2),
+          seasonNumber: 1,
+          episodeNumber: 2,
+        );
+        when(
+          () => mockRepository.getSeenItems(),
+        ).thenAnswer((_) async => [first, second]);
+        when(() => mockRepository.getSeasonDetails(2, 1)).thenAnswer(
+          (_) async => {
+            'episodes': <dynamic>[
+              {'episode_number': 1, 'runtime': 25},
+              {'episode_number': 2, 'runtime': 31},
+            ],
+          },
+        );
+
+        await provider.refetchMissingData();
+
+        verify(() => mockRepository.getSeasonDetails(2, 1)).called(1);
+        verify(() => mockRepository.updateSeenEntry(any())).called(2);
+        verifyNever(
+          () => mockRepository.getMediaDetails(any(), type: any(named: 'type')),
+        );
+      },
+    );
+
+    test(
+      'should not share the details of a movie and a show with the same id',
+      () async {
+        final movie = SeenItem(
+          id: 7,
+          tmdbId: 9,
+          type: MediaType.movie,
+          title: 'Movie',
+          seenDate: DateTime.utc(2026),
+        );
+        final show = SeenItem(
+          id: 8,
+          tmdbId: 9,
+          type: MediaType.tv,
+          title: 'Show',
+          seenDate: DateTime.utc(2026, 1, 2),
+        );
+        when(
+          () => mockRepository.getSeenItems(),
+        ).thenAnswer((_) async => [movie, show]);
+        MediaDetails detailsWith(int runtime) => MediaDetails(
+          item: MediaItem(
+            id: 9,
+            title: 'T',
+            overview: '',
+            releaseDate: '2020-01-01',
+            runtime: runtime,
+          ),
+          cast: const [],
+        );
+        when(
+          () => mockRepository.getMediaDetails(9),
+        ).thenAnswer((_) async => detailsWith(120));
+        when(
+          () => mockRepository.getMediaDetails(9, type: MediaType.tv),
+        ).thenAnswer((_) async => detailsWith(42));
+
+        await provider.refetchMissingData();
+
+        final updated = verify(
+          () => mockRepository.updateSeenEntry(captureAny()),
+        ).captured.cast<SeenItem>();
+        expect({for (final i in updated) i.id: i.runtime}, {7: 120, 8: 42});
+      },
+    );
+
+    test('should not touch items that already have a runtime', () async {
+      final known = SeenItem(
+        id: 6,
+        tmdbId: 2,
+        type: MediaType.tv,
+        title: 'Show S1E1',
+        seenDate: DateTime.utc(2026),
+        seasonNumber: 1,
+        episodeNumber: 1,
+        runtime: 45,
+      );
+      when(
+        () => mockRepository.getSeenItems(),
+      ).thenAnswer((_) async => [known]);
+
+      await provider.refetchMissingData();
+
+      expect(provider.lastOperationResult, StorageOperationResult.success);
+      verifyNever(() => mockRepository.updateSeenEntry(any()));
+      verifyNever(() => mockRepository.getSeasonDetails(any(), any()));
+      verifyNever(
+        () => mockRepository.getMediaDetails(any(), type: any(named: 'type')),
+      );
     });
   });
 }

@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:mediavore/core/domain/entities/media_details.dart';
+import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/l10n/app_language.dart';
 import 'package:mediavore/core/l10n/locale_service.dart';
+import 'package:mediavore/core/utils/json_maps.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 import 'package:mediavore/l10n/generated/app_localizations.dart';
 
@@ -200,6 +203,25 @@ class CacheAdminProvider with ChangeNotifier implements CacheAdminActions {
           .where((i) => i.id != null && (i.runtime == null || i.runtime == 0))
           .toList();
 
+      // One lookup per show/season and per show, not per seen entry: several
+      // watched episodes of the same season share one season fetch, and the
+      // show details (whole-series items and the episode fallback) one fetch
+      // per (tmdbId, type), since a movie and a show can share a TMDB id. A
+      // failing future stays cached: each following item of the same key
+      // rethrows it and is handled by its own catch below.
+      final seasons = <(int, int), Future<Map<String, dynamic>>>{};
+      final mediaDetails = <(int, MediaType), Future<MediaDetails>>{};
+      Future<Map<String, dynamic>> seasonOf(int tmdbId, int seasonNumber) =>
+          seasons.putIfAbsent((
+            tmdbId,
+            seasonNumber,
+          ), () => repository.getSeasonDetails(tmdbId, seasonNumber));
+      Future<MediaDetails> detailsOf(int tmdbId, MediaType type) =>
+          mediaDetails.putIfAbsent((
+            tmdbId,
+            type,
+          ), () => repository.getMediaDetails(tmdbId, type: type));
+
       int processed = 0;
       for (final item in itemsToUpdate) {
         _importProgress = processed / itemsToUpdate.length;
@@ -207,11 +229,33 @@ class CacheAdminProvider with ChangeNotifier implements CacheAdminActions {
         notifyListeners();
 
         try {
-          final details = await repository.getMediaDetails(
-            item.tmdbId,
-            type: item.type,
-          );
-          final runtime = details.item.runtime;
+          int? runtime;
+          if (item.type == MediaType.tv &&
+              item.seasonNumber != null &&
+              item.episodeNumber != null) {
+            try {
+              final season = await seasonOf(item.tmdbId, item.seasonNumber!);
+              final episode = jsonObjectList(season['episodes'])
+                  .where((e) => e['episode_number'] == item.episodeNumber)
+                  .firstOrNull;
+              if (episode != null) {
+                runtime = episode['runtime'] as int?;
+              }
+            } catch (e) {
+              // The show runtime below stays a better estimate than nothing.
+              debugPrint(
+                '[CacheAdminProvider] season lookup for ${item.title} '
+                'failed: $e',
+              );
+            }
+            if (runtime == null || runtime <= 0) {
+              final details = await detailsOf(item.tmdbId, item.type);
+              runtime = details.item.runtime;
+            }
+          } else {
+            final details = await detailsOf(item.tmdbId, item.type);
+            runtime = details.item.runtime;
+          }
           if (runtime != null && runtime > 0) {
             final updated = item.copyWith(runtime: runtime);
             await repository.updateSeenEntry(updated);
