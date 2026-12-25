@@ -625,5 +625,70 @@ void main() {
         expect(find.text('Adapted from'), findsNothing);
       });
     });
+
+    testWidgets(
+      'should clear a series history from the "more" menu, removing every '
+      'viewing of the series',
+      (WidgetTester tester) async {
+        const tSeriesItem = MediaItem(
+          id: 2,
+          title: 'Breaking Bad',
+          mediaType: MediaType.tv,
+          overview: '...',
+          releaseDate: '2008-01-20',
+        );
+        final tSeriesDetails = MediaDetails(
+          item: tSeriesItem,
+          cast: const [],
+          director: const CrewMember(name: 'Vince Gilligan', job: 'Director'),
+        );
+        when(
+          () =>
+              mockMediaRepository.getMediaDetails(2, type: any(named: 'type')),
+        ).thenAnswer((_) async => tSeriesDetails);
+        when(
+          () => mockMediaRepository.getSeenStatus(2, MediaType.tv),
+        ).thenAnswer(
+          (_) async => [
+            SeenItem(
+              id: 1,
+              tmdbId: 2,
+              type: MediaType.tv,
+              title: 'Breaking Bad',
+              seenDate: DateTime(2023),
+              seasonNumber: 1,
+              episodeNumber: 1,
+            ),
+          ],
+        );
+        when(
+          () => mockMediaRepository.removeFromSeen(
+            any(),
+            any(),
+            seasonNumber: any(named: 'seasonNumber'),
+            episodeNumber: any(named: 'episodeNumber'),
+          ),
+        ).thenAnswer((_) async => {});
+
+        await tester.pumpWidget(createWidgetUnderTest(item: tSeriesItem));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('media_detail_more')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Clear History'), findsOneWidget);
+        await tester.tap(find.text('Clear History'));
+        await tester.pumpAndSettle();
+
+        // Confirmation dialog, then the destructive action.
+        expect(find.text('Clear All'), findsOneWidget);
+        await tester.tap(find.text('Clear All'));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => mockMediaRepository.removeFromSeen(2, MediaType.tv),
+        ).called(1);
+      },
+    );
   });
 }

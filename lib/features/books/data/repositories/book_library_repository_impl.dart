@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:injectable/injectable.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
+import 'package:mediavore/features/books/data/datasources/book_remote_data_source.dart';
 import 'package:mediavore/features/books/data/models/book_model.dart';
 import 'package:mediavore/features/books/data/models/book_read_model.dart';
 import 'package:mediavore/features/books/domain/entities/book.dart';
@@ -456,7 +457,7 @@ class BookLibraryRepositoryImpl implements BookLibraryRepository {
       title: model.title,
       authors: List.unmodifiable(model.authors),
       authorIds: List.unmodifiable(model.authorIds),
-      coverUrl: model.coverUrl,
+      coverUrl: BookRemoteDataSource.withNoDefaultCover(model.coverUrl),
       firstPublishYear: model.firstPublishYear,
       pageCount: model.pageCount,
       pageCountIsManual: model.pageCountIsManual,

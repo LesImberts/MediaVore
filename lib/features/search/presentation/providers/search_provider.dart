@@ -87,6 +87,11 @@ class SearchProvider
   int _currentPage = 1;
   String _currentQuery = '';
   bool _hasMore = true;
+
+  /// Bumped by every [searchMedia] and [clearSearch]: a response started under
+  /// an older generation must not write results, pagination, errors or loading
+  /// state, so the latest query always wins.
+  int _searchGeneration = 0;
   AppTab _selectedTab = AppTab.initial;
   final StreamController<AppTab> _tabReselectedController =
       StreamController<AppTab>.broadcast();
@@ -706,6 +711,7 @@ class SearchProvider
   }
 
   Future<void> searchMedia(String query) async {
+    final generation = ++_searchGeneration;
     final normalizedQuery = query.trim();
     _currentQuery = normalizedQuery;
     if (normalizedQuery.isEmpty && !_isDiscoverMode) {
@@ -716,8 +722,13 @@ class SearchProvider
 
     _isLoading = true;
     _clearSearchError();
-    _currentPage = 1;
-    _hasMore = true;
+    // Locals mirror the pagination state: only this search may write it back,
+    // so a slower older response can never move the cursor or the results of
+    // a newer one (see [clearSearch] / a newer [searchMedia]).
+    var page = 1;
+    var hasMore = true;
+    _currentPage = page;
+    _hasMore = hasMore;
     notifyListeners();
 
     try {
@@ -725,20 +736,22 @@ class SearchProvider
         _peopleResults = [];
         // Copy: [fetchNextPage] appends to [_searchResults], so it must not
         // alias a list the repository may return fixed-length.
-        _searchResults = List<MediaItem>.of(
-          await repository.getTrendingMedia(page: _currentPage),
+        final results = List<MediaItem>.of(
+          await repository.getTrendingMedia(page: page),
         );
-      } else if (_isDiscoverMode && _currentQuery.isEmpty) {
+        if (generation != _searchGeneration) return;
+        _searchResults = results;
+      } else if (_isDiscoverMode && normalizedQuery.isEmpty) {
         _peopleResults = [];
         final List<MediaItem> rawResults;
         if (_filters.type == null) {
           final movies = _filters.isEmpty
               ? await repository.discoverMedia(
-                  page: _currentPage,
+                  page: page,
                   originalLanguage: _originalLanguage,
                 )
               : await repository.discoverMedia(
-                  page: _currentPage,
+                  page: page,
                   filters: _filters,
                   genreIds: _filters.genreIds.isEmpty
                       ? null
@@ -747,14 +760,15 @@ class SearchProvider
                   minRating: _filters.minRating,
                   originalLanguage: _originalLanguage,
                 );
+          if (generation != _searchGeneration) return;
           final tv = _filters.isEmpty
               ? await repository.discoverMedia(
-                  page: _currentPage,
+                  page: page,
                   originalLanguage: _originalLanguage,
                   type: MediaType.tv,
                 )
               : await repository.discoverMedia(
-                  page: _currentPage,
+                  page: page,
                   filters: _filters,
                   genreIds: _filters.genreIds.isEmpty
                       ? null
@@ -764,16 +778,17 @@ class SearchProvider
                   originalLanguage: _originalLanguage,
                   type: MediaType.tv,
                 );
+          if (generation != _searchGeneration) return;
           rawResults = [...movies, ...tv];
         } else {
           rawResults = _filters.isEmpty
               ? await repository.discoverMedia(
-                  page: _currentPage,
+                  page: page,
                   originalLanguage: _originalLanguage,
                   type: _filters.type!,
                 )
               : await repository.discoverMedia(
-                  page: _currentPage,
+                  page: page,
                   filters: _filters,
                   genreIds: _filters.genreIds.isEmpty
                       ? null
@@ -783,6 +798,7 @@ class SearchProvider
                   originalLanguage: _originalLanguage,
                   type: _filters.type!,
                 );
+          if (generation != _searchGeneration) return;
         }
 
         // Copy before sorting in place: [fetchNextPage] appends to
@@ -791,15 +807,15 @@ class SearchProvider
             ? rawResults.where((item) => getSeenCount(item) == 0).toList()
             : List<MediaItem>.of(rawResults);
 
-        sortMediaItems(results, _filters.sort, query: _currentQuery);
+        sortMediaItems(results, _filters.sort, query: normalizedQuery);
         _searchResults = results;
-        if (rawResults.isEmpty) _hasMore = false;
+        if (rawResults.isEmpty) hasMore = false;
       } else {
         final peopleFuture =
             (!_filters.hasActiveFilters &&
-                _currentQuery.isNotEmpty &&
+                normalizedQuery.isNotEmpty &&
                 _filters.type == null)
-            ? repository.searchPeople(_currentQuery).catchError((Object e) {
+            ? repository.searchPeople(normalizedQuery).catchError((Object e) {
                 debugPrint('[SearchProvider] searchPeople error: $e');
                 return <PersonSummary>[];
               })
@@ -808,13 +824,13 @@ class SearchProvider
         final collected = <MediaItem>[];
         var pagesFetched = 0;
 
-        while (pagesFetched < maxSearchPagesBatch && _hasMore) {
-          final pageToFetch = _currentPage;
+        while (pagesFetched < maxSearchPagesBatch && hasMore) {
+          final pageToFetch = page;
           final List<MediaItem> pageResults;
 
           if (_filters.type == null) {
             final movies = await repository.searchMedia(
-              _currentQuery,
+              normalizedQuery,
               page: pageToFetch,
               genreIds: _filters.genreIds.isEmpty
                   ? null
@@ -824,8 +840,9 @@ class SearchProvider
               originalLanguage: _originalLanguage,
               type: MediaType.movie,
             );
+            if (generation != _searchGeneration) return;
             final tv = await repository.searchMedia(
-              _currentQuery,
+              normalizedQuery,
               page: pageToFetch,
               genreIds: _filters.genreIds.isEmpty
                   ? null
@@ -835,13 +852,14 @@ class SearchProvider
               originalLanguage: _originalLanguage,
               type: MediaType.tv,
             );
+            if (generation != _searchGeneration) return;
             pageResults = [...movies, ...tv];
             if (movies.isEmpty && tv.isEmpty) {
-              _hasMore = false;
+              hasMore = false;
             }
           } else {
             pageResults = await repository.searchMedia(
-              _currentQuery,
+              normalizedQuery,
               page: pageToFetch,
               genreIds: _filters.genreIds.isEmpty
                   ? null
@@ -851,8 +869,9 @@ class SearchProvider
               originalLanguage: _originalLanguage,
               type: _filters.type,
             );
+            if (generation != _searchGeneration) return;
             if (pageResults.isEmpty) {
-              _hasMore = false;
+              hasMore = false;
             }
           }
 
@@ -870,31 +889,40 @@ class SearchProvider
 
           collected.addAll(filtered);
 
-          if (!_hasMore) break;
+          if (!hasMore) break;
           if (!_filters.hasClientFilters) break;
           if (collected.length >= targetItemsPerBatch) break;
-          _currentPage++;
+          page++;
         }
 
         if (peopleFuture != null) {
-          _peopleResults = await peopleFuture;
+          final people = await peopleFuture;
+          if (generation != _searchGeneration) return;
+          _peopleResults = people;
         } else {
           _peopleResults = [];
         }
 
-        sortMediaItems(collected, _filters.sort, query: _currentQuery);
+        sortMediaItems(collected, _filters.sort, query: normalizedQuery);
         _searchResults = collected;
       }
+      _currentPage = page;
+      _hasMore = hasMore;
       _isOffline = false;
     } catch (e) {
+      if (generation != _searchGeneration) return;
       _searchResults = [];
       _peopleResults = [];
       _setSearchError(e, 'searchMedia');
-    } finally {
-      _isLoading = false;
-      await updateCacheSize();
-      notifyListeners();
     }
+
+    // A newer search or a [clearSearch] started during the awaits above:
+    // it owns the loading state, so neither the result nor the spinner may
+    // be touched by this stale request (it always lands on an early return).
+    if (generation != _searchGeneration) return;
+    _isLoading = false;
+    await updateCacheSize();
+    notifyListeners();
   }
 
   Future<void> fetchNextPage() async {
@@ -902,29 +930,38 @@ class SearchProvider
     // the user retries explicitly via [retryNextPage] or a refresh.
     if (_isLoading || !_hasMore || _errorType != null) return;
 
+    // A search started since we were called owns the state (its generation is
+    // newer): if it wins before these awaits return, drop this stale result
+    // without touching results, pagination, error or loading state.
+    final generation = _searchGeneration;
+    // First page this batch pulls is the one after the last committed one;
+    // restored on failure so a retry re-fetches the whole batch without gaps.
+    final startPage = _currentPage;
     _isLoading = true;
     notifyListeners();
 
     try {
       if (isTrending) {
-        _currentPage++;
-        final results = await repository.getTrendingMedia(page: _currentPage);
+        final page = startPage + 1;
+        final results = await repository.getTrendingMedia(page: page);
+        if (generation != _searchGeneration) return;
         if (results.isEmpty) {
           _hasMore = false;
         } else {
           _searchResults.addAll(results);
         }
+        _currentPage = page;
       } else if (_isDiscoverMode && _currentQuery.isEmpty) {
-        _currentPage++;
+        final page = startPage + 1;
         final List<MediaItem> rawResults;
         if (_filters.type == null) {
           final movies = _filters.isEmpty
               ? await repository.discoverMedia(
-                  page: _currentPage,
+                  page: page,
                   originalLanguage: _originalLanguage,
                 )
               : await repository.discoverMedia(
-                  page: _currentPage,
+                  page: page,
                   filters: _filters,
                   genreIds: _filters.genreIds.isEmpty
                       ? null
@@ -933,14 +970,15 @@ class SearchProvider
                   minRating: _filters.minRating,
                   originalLanguage: _originalLanguage,
                 );
+          if (generation != _searchGeneration) return;
           final tv = _filters.isEmpty
               ? await repository.discoverMedia(
-                  page: _currentPage,
+                  page: page,
                   originalLanguage: _originalLanguage,
                   type: MediaType.tv,
                 )
               : await repository.discoverMedia(
-                  page: _currentPage,
+                  page: page,
                   filters: _filters,
                   genreIds: _filters.genreIds.isEmpty
                       ? null
@@ -950,16 +988,17 @@ class SearchProvider
                   originalLanguage: _originalLanguage,
                   type: MediaType.tv,
                 );
+          if (generation != _searchGeneration) return;
           rawResults = [...movies, ...tv];
         } else {
           rawResults = _filters.isEmpty
               ? await repository.discoverMedia(
-                  page: _currentPage,
+                  page: page,
                   originalLanguage: _originalLanguage,
                   type: _filters.type!,
                 )
               : await repository.discoverMedia(
-                  page: _currentPage,
+                  page: page,
                   filters: _filters,
                   genreIds: _filters.genreIds.isEmpty
                       ? null
@@ -969,6 +1008,7 @@ class SearchProvider
                   originalLanguage: _originalLanguage,
                   type: _filters.type!,
                 );
+          if (generation != _searchGeneration) return;
         }
 
         // Copy before sorting in place, so the repository's list is never
@@ -984,13 +1024,15 @@ class SearchProvider
         } else {
           _searchResults.addAll(filtered);
         }
+        _currentPage = page;
       } else {
-        _currentPage++;
+        var page = startPage + 1;
+        var hasMore = _hasMore;
         final collected = <MediaItem>[];
         var pagesFetched = 0;
 
-        while (pagesFetched < maxSearchPagesBatch && _hasMore) {
-          final pageToFetch = _currentPage;
+        while (pagesFetched < maxSearchPagesBatch && hasMore) {
+          final pageToFetch = page;
           final List<MediaItem> pageResults;
 
           if (_filters.type == null) {
@@ -1005,6 +1047,7 @@ class SearchProvider
               originalLanguage: _originalLanguage,
               type: MediaType.movie,
             );
+            if (generation != _searchGeneration) return;
             final tv = await repository.searchMedia(
               _currentQuery,
               page: pageToFetch,
@@ -1016,9 +1059,10 @@ class SearchProvider
               originalLanguage: _originalLanguage,
               type: MediaType.tv,
             );
+            if (generation != _searchGeneration) return;
             pageResults = [...movies, ...tv];
             if (movies.isEmpty && tv.isEmpty) {
-              _hasMore = false;
+              hasMore = false;
             }
           } else {
             pageResults = await repository.searchMedia(
@@ -1032,8 +1076,9 @@ class SearchProvider
               originalLanguage: _originalLanguage,
               type: _filters.type,
             );
+            if (generation != _searchGeneration) return;
             if (pageResults.isEmpty) {
-              _hasMore = false;
+              hasMore = false;
             }
           }
 
@@ -1051,23 +1096,32 @@ class SearchProvider
 
           collected.addAll(filtered);
 
-          if (!_hasMore) break;
+          if (!hasMore) break;
           if (!_filters.hasClientFilters) break;
           if (collected.length >= targetItemsPerBatch) break;
-          _currentPage++;
+          page++;
         }
 
         sortMediaItems(collected, _filters.sort, query: _currentQuery);
+        _currentPage = page;
+        _hasMore = hasMore;
         _searchResults.addAll(collected);
       }
       _isOffline = false;
     } catch (e) {
+      if (generation != _searchGeneration) return;
       _setSearchError(e, 'fetchNextPage');
-      _currentPage--;
-    } finally {
-      _isLoading = false;
-      notifyListeners();
+      // Rewind to the page the batch started from: a retry re-fetches the
+      // whole batch, so an error on a later page cannot skip the earlier
+      // pages of this batch.
+      _currentPage = startPage;
     }
+
+    // A search or [clearSearch] started during the awaits above owns the
+    // loading state: a stale request must not flip it off for the winner.
+    if (generation != _searchGeneration) return;
+    _isLoading = false;
+    notifyListeners();
   }
 
   /// Retries the page load that failed in [fetchNextPage].
@@ -1089,11 +1143,15 @@ class SearchProvider
   }
 
   void clearSearch() {
+    // Supersede any in-flight search so its late response cannot repopulate
+    // the (now empty) results, move the cursor or flip loading back on.
+    _searchGeneration++;
     _searchResults = [];
     _peopleResults = [];
     _currentQuery = '';
     _currentPage = 1;
     _hasMore = true;
+    _isLoading = false;
     _clearSearchError();
     _isDiscoverMode = false;
     notifyListeners();
@@ -1251,116 +1309,123 @@ class SearchProvider
     await _postMarkAsSeen(item);
   }
 
+  /// After marking as seen, removes the title from the watchlist when it is
+  /// finished, so that all entry points (SeenManager, Notification center,
+  /// WatchNext) exhibit the same behaviour.
+  Future<void> _removeFinishedFromWatchlist(SeenItem item) async {
+    // The membership tests are typed: a film and a series with the same TMDB
+    // id are two distinct watchlist entries.
+    if (item.type == MediaType.movie &&
+        isInWatchlist(item.tmdbId, MediaType.movie)) {
+      // Never toggle: a film already in the watchlist is removed, a series
+      // sharing its id is left alone and a film outside is untouched.
+      // The shell is a film: `MediaItem.mediaType` defaults to movie.
+      final mediaShell = MediaItem(
+        id: item.tmdbId,
+        title: item.title,
+        overview: '',
+        releaseDate: '',
+      );
+      await removeFromList(mediaShell, 'watchlist');
+    } else if (item.type == MediaType.tv &&
+        isInWatchlist(item.tmdbId, MediaType.tv)) {
+      // Fetch details to determine status/last episode info
+      try {
+        final details = await repository.getMediaDetails(
+          item.tmdbId,
+          type: MediaType.tv,
+        );
+        final mediaItem = details.item;
+        final discontinued =
+            mediaItem.status != null &&
+            {'ended', 'canceled'}.contains(mediaItem.status!.toLowerCase());
+
+        final isLastEpisode =
+            item.seasonNumber != null &&
+            item.episodeNumber != null &&
+            mediaItem.lastSeasonNumber != null &&
+            mediaItem.lastEpisodeNumber != null &&
+            mediaItem.lastSeasonNumber == item.seasonNumber &&
+            mediaItem.lastEpisodeNumber == item.episodeNumber;
+
+        // Trigger background sync if they just watched the last episode of a
+        // returning series and the cache is older than 2 days.
+        if (isLastEpisode &&
+            mediaItem.status != null &&
+            mediaItem.status!.toLowerCase() == 'returning series') {
+          final cacheDate = await repository.getCacheUpdateDate(
+            item.tmdbId,
+            MediaType.tv,
+          );
+          if (cacheDate == null ||
+              DateTime.now().difference(cacheDate).inDays >= 2) {
+            try {
+              BackgroundTaskService.dispatchOneOffRefresh(item.tmdbId);
+            } catch (e) {
+              debugPrint('Failed to dispatch background task: $e');
+            }
+          }
+        }
+
+        bool noNext = false;
+        if (discontinued && !isLastEpisode) {
+          try {
+            final next = await getNextEpisode(item.tmdbId);
+            if (next == null) noNext = true;
+          } catch (e) {
+            debugPrint('[SearchProvider] markAsSeen getNextEpisode failed: $e');
+          }
+        }
+
+        if ((isLastEpisode || noNext) && discontinued) {
+          await removeFromList(mediaItem, 'watchlist');
+        }
+      } catch (e) {
+        debugPrint('[SearchProvider] markAsSeen watchlist cleanup failed: $e');
+      }
+    }
+  }
+
+  /// If a rewatch cycle is active for the series [tmdbId] and all its
+  /// episodes have been seen again in this cycle, ends it. Runs whether or
+  /// not the series is in the watchlist, and never throws.
+  Future<void> _endRewatchCycleIfComplete(int tmdbId) async {
+    try {
+      final rewatchStart = getSeriesRewatchStart(tmdbId);
+      if (rewatchStart == null) return;
+
+      final allSeen = await repository.getSeenStatus(tmdbId, MediaType.tv);
+      final details = await repository.getMediaDetails(
+        tmdbId,
+        type: MediaType.tv,
+      );
+      final total = details.item.numberOfEpisodes ?? 0;
+      final inCycle = _episodesSeenSince(allSeen, rewatchStart);
+      if (total > 0 && inCycle >= total) {
+        await repository.clearSeriesRewatchStart(tmdbId);
+        // Nothing else notifies on a cleared cycle: refresh the series page
+        // and Home's "In progress" readers.
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('[SearchProvider] rewatch cycle end failed: $e');
+    }
+  }
+
   Future<void> _postMarkAsSeen(SeenItem item) async {
     // After marking as seen, remove from watchlist when appropriate so
     // that all entry points (SeenManager, Notification center, WatchNext)
-    // exhibit the same behaviour. The membership tests are typed: a film and
-    // a series with the same TMDB id are two distinct watchlist entries.
+    // exhibit the same behaviour.
     try {
-      if (item.type == MediaType.movie &&
-          isInWatchlist(item.tmdbId, MediaType.movie)) {
-        // Never toggle: a film already in the watchlist is removed, a series
-        // sharing its id is left alone and a film outside is untouched.
-        // The shell is a film: `MediaItem.mediaType` defaults to movie.
-        final mediaShell = MediaItem(
-          id: item.tmdbId,
-          title: item.title,
-          overview: '',
-          releaseDate: '',
-        );
-        await removeFromList(mediaShell, 'watchlist');
-      } else if (item.type == MediaType.tv &&
-          isInWatchlist(item.tmdbId, MediaType.tv)) {
-        // Fetch details to determine status/last episode info
-        try {
-          final details = await repository.getMediaDetails(
-            item.tmdbId,
-            type: MediaType.tv,
-          );
-          final mediaItem = details.item;
-          final discontinued =
-              mediaItem.status != null &&
-              {'ended', 'canceled'}.contains(mediaItem.status!.toLowerCase());
-
-          final isLastEpisode =
-              item.seasonNumber != null &&
-              item.episodeNumber != null &&
-              mediaItem.lastSeasonNumber != null &&
-              mediaItem.lastEpisodeNumber != null &&
-              mediaItem.lastSeasonNumber == item.seasonNumber &&
-              mediaItem.lastEpisodeNumber == item.episodeNumber;
-
-          // Trigger background sync if they just watched the last episode of a returning series
-          // and the cache is older than 2 days.
-          if (isLastEpisode &&
-              mediaItem.status != null &&
-              mediaItem.status!.toLowerCase() == 'returning series') {
-            final cacheDate = await repository.getCacheUpdateDate(
-              item.tmdbId,
-              MediaType.tv,
-            );
-            if (cacheDate == null ||
-                DateTime.now().difference(cacheDate).inDays >= 2) {
-              try {
-                BackgroundTaskService.dispatchOneOffRefresh(item.tmdbId);
-              } catch (e) {
-                debugPrint('Failed to dispatch background task: $e');
-              }
-            }
-          }
-
-          bool noNext = false;
-          if (discontinued && !isLastEpisode) {
-            try {
-              final next = await getNextEpisode(item.tmdbId);
-              if (next == null) noNext = true;
-            } catch (e) {
-              debugPrint(
-                '[SearchProvider] markAsSeen getNextEpisode failed: $e',
-              );
-            }
-          }
-
-          if ((isLastEpisode || noNext) && discontinued) {
-            await removeFromList(mediaItem, 'watchlist');
-          }
-
-          // If a rewatch was in progress and all episodes have been seen in this cycle,
-          // clear the active rewatch cycle.
-          final rewatchStart = getSeriesRewatchStart(item.tmdbId);
-          if (rewatchStart != null) {
-            final allSeen = await repository.getSeenStatus(
-              item.tmdbId,
-              MediaType.tv,
-            );
-            final details = await repository.getMediaDetails(
-              item.tmdbId,
-              type: MediaType.tv,
-            );
-            final total = details.item.numberOfEpisodes ?? 0;
-            final inCycle = allSeen
-                .where(
-                  (s) =>
-                      !s.seenDate.isBefore(rewatchStart) &&
-                      s.seasonNumber != null &&
-                      s.episodeNumber != null &&
-                      s.seasonNumber! > 0,
-                )
-                .map((s) => '${s.seasonNumber}:${s.episodeNumber}')
-                .toSet()
-                .length;
-            if (total > 0 && inCycle >= total) {
-              await repository.clearSeriesRewatchStart(item.tmdbId);
-            }
-          }
-        } catch (e) {
-          debugPrint(
-            '[SearchProvider] markAsSeen watchlist cleanup failed: $e',
-          );
-        }
-      }
+      await _removeFinishedFromWatchlist(item);
     } catch (e) {
       debugPrint('[SearchProvider] markAsSeen post-processing failed: $e');
+    }
+
+    // A rewatch cycle ends only once every episode has been seen again,
+    // whether or not the series is in the watchlist.
+    if (item.type == MediaType.tv) {
+      await _endRewatchCycleIfComplete(item.tmdbId);
     }
 
     await loadNotifiedItems();
@@ -1389,6 +1454,45 @@ class SearchProvider
     // Stored entries replace the optimistic ones (see [markAsSeen]); the
     // reload also refreshes Quick Add.
     await loadAllSeenStatus();
+
+    // One pass per distinct TV series in the batch: a bulk mark reaching the
+    // last episode of an ended/cancelled series removes it from the
+    // watchlist, and a completed rewatch cycle ends, exactly like the
+    // episode-by-episode path.
+    final tvIds = items
+        .where((item) => item.type == MediaType.tv)
+        .map((item) => item.tmdbId)
+        .toSet();
+    for (final tmdbId in tvIds) {
+      try {
+        // The batch item with the highest (seasonNumber, episodeNumber)
+        // drives the watchlist check: any earlier episode would leave a
+        // reaching-the-end batch wrongly in the list.
+        final episodes =
+            items
+                .where(
+                  (item) =>
+                      item.tmdbId == tmdbId &&
+                      item.seasonNumber != null &&
+                      item.episodeNumber != null,
+                )
+                .toList()
+              ..sort((a, b) {
+                final bySeason = a.seasonNumber!.compareTo(b.seasonNumber!);
+                if (bySeason != 0) return bySeason;
+                return a.episodeNumber!.compareTo(b.episodeNumber!);
+              });
+        if (episodes.isNotEmpty) {
+          await _removeFinishedFromWatchlist(episodes.last);
+        }
+        await _endRewatchCycleIfComplete(tmdbId);
+      } catch (e) {
+        debugPrint(
+          '[SearchProvider] markManyAsSeen post-processing failed: $e',
+        );
+      }
+    }
+
     await loadNotifiedItems();
     await updateSeenDbSize();
   }
@@ -1984,6 +2088,20 @@ class SearchProvider
     return counts.values.reduce(math.min);
   }
 
+  /// Number of distinct `season:episode` entries seen since [start]
+  /// (specials, season 0, excluded).
+  static int _episodesSeenSince(Iterable<SeenItem> seen, DateTime start) => seen
+      .where(
+        (s) =>
+            !s.seenDate.isBefore(start) &&
+            s.seasonNumber != null &&
+            s.episodeNumber != null &&
+            s.seasonNumber! > 0,
+      )
+      .map((s) => '${s.seasonNumber}:${s.episodeNumber}')
+      .toSet()
+      .length;
+
   /// Checks whether [item] (a TV series) has all episodes watched in the current cycle.
   Future<bool> isSeriesCompleted(MediaItem item) async {
     if (item.mediaType != MediaType.tv) return false;
@@ -1993,18 +2111,7 @@ class SearchProvider
 
     final rewatchStart = getSeriesRewatchStart(item.id);
     if (rewatchStart != null) {
-      final inCycle = seen
-          .where(
-            (s) =>
-                !s.seenDate.isBefore(rewatchStart) &&
-                s.seasonNumber != null &&
-                s.episodeNumber != null &&
-                s.seasonNumber! > 0,
-          )
-          .map((s) => '${s.seasonNumber}:${s.episodeNumber}')
-          .toSet()
-          .length;
-      return inCycle >= total;
+      return _episodesSeenSince(seen, rewatchStart) >= total;
     }
 
     final uniqueSeen = seen

@@ -30,10 +30,19 @@ class BookListsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = context.appColors;
+    final textTheme = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHeader(title: l10n.discoverTypeBooks),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            l10n.libraryBookListsHelp,
+            key: const Key('library_book_lists_help'),
+            style: textTheme.bodySmall?.copyWith(color: colors.text2),
+          ),
+        ),
         AppCard(
           padding: EdgeInsets.zero,
           child: Column(

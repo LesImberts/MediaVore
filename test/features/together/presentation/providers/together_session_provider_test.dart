@@ -310,5 +310,59 @@ void main() {
       expect(session.participants, hasLength(1));
       expect(session.participants.single.bookWorkIds, ['OL893415W']);
     });
+
+    test('should snapshot and restore the whole session except votes', () {
+      session.addParticipantChunk(
+        name: 'Lea',
+        part: 1,
+        totalParts: 2,
+        entries: const [],
+        bookWorkIds: const ['OL893415W'],
+      );
+      session.addParticipantChunk(
+        name: 'Lea',
+        part: 2,
+        totalParts: 2,
+        entries: const [],
+        bookWorkIds: const ['OL45804W'],
+      );
+      session.setSessionType(TogetherSessionType.book);
+      session.setSelectedListName('favorites');
+      session.setHideSeen(true);
+      session.startVote();
+      session.castVote('Lea', 'OL893415W');
+
+      final snap = session.snapshot();
+      session.reset();
+      expect(session.hasSession, isFalse);
+
+      session.restore(snap);
+
+      final p = session.participants.single;
+      expect(p.name, 'Lea');
+      expect(p.bookWorkIds, ['OL893415W', 'OL45804W']);
+      expect(p.totalParts, 2);
+      expect(p.scannedParts, {1, 2});
+      expect(p.isComplete, isTrue);
+      expect(session.sessionType, TogetherSessionType.book);
+      expect(session.selectedListName, 'favorites');
+      expect(session.hideSeen, isTrue);
+      // Votes never come back: a restored session is not in a vote.
+      expect(session.isVoting, isFalse);
+      expect(session.votes, isEmpty);
+    });
+
+    test('should not restore when new participants joined since snapshot', () {
+      session.addParticipant(const TogetherParticipant(name: 'Lea'));
+      final snap = session.snapshot();
+      session.reset();
+      session.addParticipant(const TogetherParticipant(name: 'Tom'));
+
+      session.restore(snap);
+
+      // The live session wins: the snapshot never clobbers it.
+      expect(session.participants, hasLength(1));
+      expect(session.participants.single.name, 'Tom');
+    });
   });
 }
