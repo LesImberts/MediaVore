@@ -80,10 +80,7 @@ class InProgressRow extends StatelessWidget {
                               data: MediaPosterData(
                                 title: title,
                                 kind: MediaKind.series,
-                                imageUrl: tmdbPosterUrl(
-                                  item.posterPath,
-                                  size: 'w92',
-                                ),
+                                imageUrl: tmdbPosterUrl(item.posterPath),
                               ),
                             ),
                           ),

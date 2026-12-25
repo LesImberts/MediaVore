@@ -59,7 +59,7 @@ class ListMediaTile extends StatelessWidget {
                 context,
                 item,
                 seenCount: provider.getSeenCount(item),
-                imageSize: 'w92',
+                imageSize: 'w185',
               ),
             ),
           ),

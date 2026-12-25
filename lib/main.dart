@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mediavore/core/di/injection.config.dart';
 import 'package:mediavore/core/di/injection.dart';
+import 'package:mediavore/core/images/app_image_cache.dart';
 import 'package:mediavore/core/l10n/app_language.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/l10n/locale_service.dart';
@@ -53,6 +54,11 @@ Locale _resolveLocale(List<Locale>? deviceLocales, Iterable<Locale> _) =>
 Future<void> main() async {
   debugPrint('--- App Starting ---');
   WidgetsFlutterBinding.ensureInitialized();
+  // Replaces the DefaultCacheManager (200 files, stale after 30 days) with
+  // the app-wide image cache before any image is requested. Not in
+  // bootstrapServices: app tests install a fake cache manager first and boot
+  // through bootstrapServices.
+  configureImageCache();
   registerFontLicenses();
   runApp(const BootstrapperApp());
 }
