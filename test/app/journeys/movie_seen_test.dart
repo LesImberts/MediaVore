@@ -132,6 +132,10 @@ Future<bool> _watchlistShowsMovie(WidgetTester tester) async {
   await goToTab(tester, AppTab.library);
   _search(tester).setLibrarySection(LibrarySection.lists);
   await pumpUntilSettled(tester);
+  // A calendar achievement (Christmas, Halloween, New Year's Eve) unlocked
+  // by a viewing stamped today shows a banner over the top of the Library,
+  // which would swallow the tap on the watchlist.
+  await waitForAchievementBanners(tester);
   final watchlist = find.byKey(const ValueKey('library_list_watchlist'));
   await centreForTap(tester, watchlist);
   await tester.tap(watchlist);

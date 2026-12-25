@@ -448,7 +448,7 @@ class StatsCalculator {
       results.add(
         SeriesProgressionItem(
           tmdbId: id,
-          title: cached?.title ?? info?.$1 ?? 'Unknown Series',
+          title: cached?.title ?? info?.$1 ?? '',
           posterPath: cached?.posterPath ?? info?.$2,
           watchedEpisodes: count,
           totalEpisodes: cached?.numberOfEpisodes,

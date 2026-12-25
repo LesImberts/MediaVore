@@ -23,15 +23,33 @@ class BookRemoteDataSource {
 
   /// Builds a cover image URL from an ISBN.
   static String coverUrlFromIsbn(String isbn) =>
-      '$_coversBaseUrl/b/isbn/$isbn-L.jpg';
+      '$_coversBaseUrl/b/isbn/$isbn-L.jpg?default=false';
 
   /// Builds a cover image URL from an Open Library cover ID.
   static String coverUrlFromId(int coverId) =>
-      '$_coversBaseUrl/b/id/$coverId-L.jpg';
+      '$_coversBaseUrl/b/id/$coverId-L.jpg?default=false';
 
   /// Builds a photo URL from an Open Library author photo ID.
   static String authorPhotoUrlFromId(int photoId) =>
-      '$_coversBaseUrl/a/id/$photoId-L.jpg';
+      '$_coversBaseUrl/a/id/$photoId-L.jpg?default=false';
+
+  /// Requests an Open Library cover without the default placeholder.
+  ///
+  /// Open Library serves a transparent 1×1 GIF when a cover is missing, so the
+  /// app would paint an empty box; `default=false` makes the request return
+  /// HTTP 404 instead, letting the widgets fall back to their title
+  /// placeholder. Idempotent: an URL that already has a `default` parameter, or
+  /// that is not hosted on `covers.openlibrary.org`, is returned unchanged.
+  static String? withNoDefaultCover(String? url) {
+    if (url == null || url.isEmpty) return url;
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.host != 'covers.openlibrary.org') return url;
+    if (uri.queryParameters.containsKey('default')) return url;
+    final query = uri.query.isEmpty
+        ? 'default=false'
+        : '${uri.query}&default=false';
+    return uri.replace(query: query).toString();
+  }
 
   /// Extracts the first four-digit year from a date string, if any.
   static int? parseYear(String? dateStr) {
@@ -105,7 +123,7 @@ class BookRemoteDataSource {
       if (cover != null) {
         final candidate = cover['large'] ?? cover['medium'] ?? cover['small'];
         if (candidate is String && candidate.isNotEmpty) {
-          coverUrl = candidate;
+          coverUrl = withNoDefaultCover(candidate);
         }
       }
       coverUrl ??= coverUrlFromIsbn(normalized);

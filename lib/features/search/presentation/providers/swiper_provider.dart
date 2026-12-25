@@ -87,7 +87,9 @@ class SwiperProvider extends ChangeNotifier {
   });
 
   final List<SwipeCardCandidate> _candidates = [];
-  final List<({SwipeCardCandidate candidate, Set<int> markedSeenIds})>
+  final List<
+    ({SwipeCardCandidate candidate, Set<int> markedSeenIds, Set<int> addedIds})
+  >
   _historyStack = [];
   Future<void>? _pendingMutation;
 
@@ -358,7 +360,12 @@ class SwiperProvider extends ChangeNotifier {
     if (_candidates.isEmpty) return;
 
     final candidate = _candidates.removeAt(0);
-    _historyStack.add((candidate: candidate, markedSeenIds: const {}));
+    final addedIds = <int>{};
+    _historyStack.add((
+      candidate: candidate,
+      markedSeenIds: const {},
+      addedIds: addedIds,
+    ));
     final now = DateTime.now();
 
     if (candidate.isBook) {
@@ -405,6 +412,7 @@ class SwiperProvider extends ChangeNotifier {
       for (final movie in candidate.sagaItems) {
         if (!_existingListIds.contains(movie.id)) {
           toAdd.add(movie);
+          addedIds.add(movie.id);
           _existingListIds.add(movie.id);
         }
         decisions.add(
@@ -515,7 +523,11 @@ class SwiperProvider extends ChangeNotifier {
       _seenSagaCollectionIds.add(candidate.collectionId!);
     }
 
-    _historyStack.add((candidate: candidate, markedSeenIds: markedSeenIds));
+    _historyStack.add((
+      candidate: candidate,
+      markedSeenIds: markedSeenIds,
+      addedIds: const {},
+    ));
     _sessionSeenCount++;
     notifyListeners();
     _checkPrefetch();
@@ -548,7 +560,11 @@ class SwiperProvider extends ChangeNotifier {
     if (_candidates.isEmpty) return;
 
     final candidate = _candidates.removeAt(0);
-    _historyStack.add((candidate: candidate, markedSeenIds: const {}));
+    _historyStack.add((
+      candidate: candidate,
+      markedSeenIds: const {},
+      addedIds: const {},
+    ));
     final now = DateTime.now();
 
     if (candidate.isBook) {
@@ -654,6 +670,10 @@ class SwiperProvider extends ChangeNotifier {
           if (undone.targetList != null) {
             if (lastCandidate.isSaga) {
               for (final movie in lastCandidate.sagaItems) {
+                // Every saga film was decided by this swipe, but only the
+                // ones actually added (not already in the list) leave it.
+                _decidedTmdbIds.remove(movie.id);
+                if (!lastEntry.addedIds.contains(movie.id)) continue;
                 if (libraryProvider != null) {
                   await libraryProvider!.removeFromList(
                     movie,
@@ -667,7 +687,6 @@ class SwiperProvider extends ChangeNotifier {
                   );
                 }
                 _existingListIds.remove(movie.id);
-                _decidedTmdbIds.remove(movie.id);
               }
             } else {
               if (libraryProvider != null) {

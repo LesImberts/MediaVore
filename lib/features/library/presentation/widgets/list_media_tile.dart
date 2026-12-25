@@ -68,7 +68,7 @@ class ListMediaTile extends StatelessWidget {
             children: [
               Flexible(
                 child: Text(
-                  item.title,
+                  titleOrUnknown(item.title, context.l10n),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),

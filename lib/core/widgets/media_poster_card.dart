@@ -163,7 +163,7 @@ class MediaPosterCard extends StatelessWidget {
   String _semanticLabel(AppLocalizations l10n) {
     final rating = data.rating;
     return [
-      data.title,
+      titleOrUnknown(data.title, l10n),
       data.kind.label(l10n),
       if (data.caption != null && data.caption!.isNotEmpty) data.caption!,
       if (rating != null && rating > 0)
@@ -427,7 +427,7 @@ class _PosterFace extends StatelessWidget {
               children: [
                 Flexible(
                   child: Text(
-                    data.title,
+                    titleOrUnknown(data.title, context.l10n),
                     key: MediaPosterCard.titleKey,
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
@@ -670,7 +670,7 @@ class _CaptionBelow extends StatelessWidget {
         children: [
           Flexible(
             child: Text(
-              data.title,
+              titleOrUnknown(data.title, context.l10n),
               key: MediaPosterCard.titleKey,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
