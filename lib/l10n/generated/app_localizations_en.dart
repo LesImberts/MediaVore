@@ -618,6 +618,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get listsNewList => 'New List';
 
   @override
+  String get listsNewListMediaOnly =>
+      'A list holds movies and series. Books go to To read, Reading and Read.';
+
+  @override
   String get listsNameHint => 'List name';
 
   @override
@@ -1421,6 +1425,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get librarySectionLists => 'Lists';
+
+  @override
+  String get libraryMediaListsTitle => 'Movies and series';
 
   @override
   String get homeTitle => 'Tonight';
@@ -3629,6 +3636,10 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$name, $_temp0';
   }
+
+  @override
+  String get libraryBookListsHelp =>
+      'Books are sorted automatically by status. Change the status from the book\'s page. Custom lists only hold movies and series.';
 
   @override
   String get historyBookFinished => 'Book finished';

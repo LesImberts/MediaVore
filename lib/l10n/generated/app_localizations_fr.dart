@@ -632,6 +632,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get listsNewList => 'Nouvelle liste';
 
   @override
+  String get listsNewListMediaOnly =>
+      'Une liste contient des films et des séries. Les livres sont rangés dans À lire, En cours et Lus.';
+
+  @override
   String get listsNameHint => 'Nom de la liste';
 
   @override
@@ -1447,6 +1451,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get librarySectionLists => 'Listes';
+
+  @override
+  String get libraryMediaListsTitle => 'Films et séries';
 
   @override
   String get homeTitle => 'Ce soir';
@@ -3653,6 +3660,10 @@ class AppLocalizationsFr extends AppLocalizations {
     );
     return '$name, $_temp0';
   }
+
+  @override
+  String get libraryBookListsHelp =>
+      'Les livres sont rangés automatiquement selon leur statut. Changez le statut depuis la fiche du livre. Les listes personnalisées ne contiennent que des films et des séries.';
 
   @override
   String get historyBookFinished => 'Livre terminé';

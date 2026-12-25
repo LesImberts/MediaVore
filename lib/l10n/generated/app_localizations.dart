@@ -1179,6 +1179,12 @@ abstract class AppLocalizations {
   /// **'New List'**
   String get listsNewList;
 
+  /// Message of the create-list dialog: custom lists only accept movies and series, books are sorted by status in the fixed lists
+  ///
+  /// In en, this message translates to:
+  /// **'A list holds movies and series. Books go to To read, Reading and Read.'**
+  String get listsNewListMediaOnly;
+
   /// No description provided for @listsNameHint.
   ///
   /// In en, this message translates to:
@@ -2456,6 +2462,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lists'**
   String get librarySectionLists;
+
+  /// Title of the custom lists block on the Library › Lists page, distinguishing it from the fixed book lists
+  ///
+  /// In en, this message translates to:
+  /// **'Movies and series'**
+  String get libraryMediaListsTitle;
 
   /// No description provided for @homeTitle.
   ///
@@ -5516,6 +5528,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name}, {count, plural, =0{no book} =1{1 book} other{{count} books}}'**
   String libraryBookListRowLabel(String name, int count);
+
+  /// Help text of the book lists block: books are sorted by status in the fixed lists, custom lists only hold movies and series
+  ///
+  /// In en, this message translates to:
+  /// **'Books are sorted automatically by status. Change the status from the book\'s page. Custom lists only hold movies and series.'**
+  String get libraryBookListsHelp;
 
   /// No description provided for @historyBookFinished.
   ///
