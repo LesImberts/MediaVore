@@ -88,6 +88,49 @@ class _TogetherPageState extends State<TogetherPage> {
     );
   }
 
+  /// Tile of a scanned friend. A « Un livre » participant's QR carries only
+  /// work ids (its [TogetherParticipant.entries] stay empty), so the count
+  /// comes from the list actually shared.
+  Widget _buildFriendTile({
+    required TogetherSessionProvider session,
+    required TogetherParticipant participant,
+  }) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final itemCount = session.isBookSession
+        ? participant.bookWorkIds.length
+        : participant.entries.length;
+    return ListTile(
+      key: Key('together_participant_${participant.name}'),
+      contentPadding: EdgeInsets.zero,
+      leading: CircleAvatar(
+        backgroundColor: colors.duo,
+        child: Text(
+          participant.initials,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+            color: contrastingForeground(colors.duo),
+          ),
+        ),
+      ),
+      title: Text(
+        participant.name,
+        style: const TextStyle(fontWeight: FontWeight.bold),
+      ),
+      subtitle: Text(
+        participant.isComplete
+            ? l10n.togetherItemsCount(itemCount)
+            : '${l10n.togetherItemsCount(itemCount)} • ${l10n.togetherMultiQrPart(participant.scannedParts.length, participant.totalParts)}',
+      ),
+      trailing: IconButton(
+        icon: Icon(Icons.remove_circle_outline, color: colors.danger),
+        tooltip: l10n.commonDelete,
+        onPressed: () => session.removeParticipant(participant.name),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -368,7 +411,7 @@ class _TogetherPageState extends State<TogetherPage> {
             leading: CircleAvatar(
               backgroundColor: colors.primary,
               child: Text(
-                'MOI',
+                l10n.togetherHostInitials,
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.bold,
@@ -401,35 +444,7 @@ class _TogetherPageState extends State<TogetherPage> {
 
           // Scanned friends entries
           for (final participant in session.participants)
-            ListTile(
-              key: Key('together_participant_${participant.name}'),
-              contentPadding: EdgeInsets.zero,
-              leading: CircleAvatar(
-                backgroundColor: colors.duo,
-                child: Text(
-                  participant.initials,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: contrastingForeground(colors.duo),
-                  ),
-                ),
-              ),
-              title: Text(
-                participant.name,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: Text(
-                participant.isComplete
-                    ? l10n.togetherItemsCount(participant.entries.length)
-                    : '${l10n.togetherItemsCount(participant.entries.length)} • ${l10n.togetherMultiQrPart(participant.scannedParts.length, participant.totalParts)}',
-              ),
-              trailing: IconButton(
-                icon: Icon(Icons.remove_circle_outline, color: colors.danger),
-                tooltip: l10n.commonDelete,
-                onPressed: () => session.removeParticipant(participant.name),
-              ),
-            ),
+            _buildFriendTile(session: session, participant: participant),
 
           const SizedBox(height: 16),
 

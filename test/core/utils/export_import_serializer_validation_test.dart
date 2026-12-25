@@ -130,6 +130,25 @@ void main() {
       expect(env.likes, hasLength(1));
     });
 
+    test('should store an empty title for rows without one', () {
+      final env = ExportEnvelope.fromZipBytes(
+        _zipText({
+          'seen.csv':
+              'tmdbId,type,title,seenDate\n'
+              '1,movie,Ok,2025-01-01T00:00:00Z\n'
+              '2,tv,,2025-01-01T00:00:00Z\n',
+          'likes.csv': 'tmdbId,type,title\n3,movie,Ok\n4,tv,\n',
+          'lists.csv': 'tmdbId,type,listName,title\n5,movie,Watchlist,\n',
+          'notifications.csv': 'tmdbId,type,title\n6,tv,\n',
+        }),
+      );
+
+      expect(env.seen.map((s) => s.title), ['Ok', '']);
+      expect(env.likes.map((l) => l.title), ['Ok', '']);
+      expect(env.lists['Watchlist']!.single.title, '');
+      expect(env.notifications.single.title, '');
+    });
+
     test('should wrap non-UTF-8 content in ParsingException', () {
       final bytes = _zip({
         'likes.csv': [0xff, 0xfe, 0xfd],

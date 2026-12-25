@@ -356,6 +356,60 @@ class MediaItem extends Equatable {
     );
   }
 
+  /// Whether this item came from a TMDB details payload (`/movie|tv/{id}`),
+  /// which always reports `status`; TMDB list rows (`/similar`,
+  /// `/recommendations`, `/search`, `/trending`) never do.
+  ///
+  /// The cache uses this to tell a full item (safe to replace the cached one
+  /// wholesale) from a partial one (must not erase detail fields). Do not use
+  /// [isComplete] for this: it only checks `originCountries`, `voteCount` and
+  /// `originalLanguage`, which real TMDB list rows do contain.
+  bool get hasFullDetails => status != null;
+
+  /// A copy of `this` where every field that is null here takes the value of
+  /// [older] (all nullable fields), and the non-nullable [overview] and
+  /// [releaseDate] take [older]'s value when empty. Fields of `this` that are
+  /// set always win, so a partial TMDB list row merged over a full cached item
+  /// keeps the cache's details (seasons, status, episode counts, next/last
+  /// episodes…) while picking up the row's new values.
+  ///
+  /// [older] must describe the same media ([older.id] and [older.mediaType]).
+  MediaItem withMissingFieldsFrom(MediaItem older) {
+    assert(older.id == id, 'withMissingFieldsFrom requires the same id');
+    assert(
+      older.mediaType == mediaType,
+      'withMissingFieldsFrom requires the same media type',
+    );
+    return MediaItem(
+      id: id,
+      title: title,
+      originalTitle: originalTitle ?? older.originalTitle,
+      posterPath: posterPath ?? older.posterPath,
+      overview: overview.isEmpty ? older.overview : overview,
+      releaseDate: releaseDate.isEmpty ? older.releaseDate : releaseDate,
+      mediaType: mediaType,
+      numberOfSeasons: numberOfSeasons ?? older.numberOfSeasons,
+      numberOfEpisodes: numberOfEpisodes ?? older.numberOfEpisodes,
+      status: status ?? older.status,
+      genres: genres ?? older.genres,
+      genreIds: genreIds ?? older.genreIds,
+      voteAverage: voteAverage ?? older.voteAverage,
+      voteCount: voteCount ?? older.voteCount,
+      originCountries: originCountries ?? older.originCountries,
+      originalLanguage: originalLanguage ?? older.originalLanguage,
+      runtime: runtime ?? older.runtime,
+      seasons: seasons ?? older.seasons,
+      nextEpisodeAirDate: nextEpisodeAirDate ?? older.nextEpisodeAirDate,
+      nextEpisodeNumber: nextEpisodeNumber ?? older.nextEpisodeNumber,
+      nextSeasonNumber: nextSeasonNumber ?? older.nextSeasonNumber,
+      lastEpisodeAirDate: lastEpisodeAirDate ?? older.lastEpisodeAirDate,
+      lastEpisodeNumber: lastEpisodeNumber ?? older.lastEpisodeNumber,
+      lastSeasonNumber: lastSeasonNumber ?? older.lastSeasonNumber,
+      collectionId: collectionId ?? older.collectionId,
+      collectionName: collectionName ?? older.collectionName,
+    );
+  }
+
   /// Whether metadata required for diversity achievements and stats
   /// (origin countries, vote count, original language) is present.
   /// Pre-v1.3.0 cache entries lack these fields.

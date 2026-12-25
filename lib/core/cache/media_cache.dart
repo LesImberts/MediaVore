@@ -86,7 +86,13 @@ class MediaCache {
 
   /// Caches [items] in a single write transaction.
   ///
-  /// Already cached details JSON is preserved for each row.
+  /// Already cached details JSON is preserved for each row. A TMDB list row
+  /// (e.g. /similar or /search) never replaces a full item already cached for
+  /// the same key: it is merged with it ([MediaItem.withMissingFieldsFrom]) so
+  /// detail fields (seasons, status, episode counts…) survive, while a full
+  /// item replaces the cached one wholesale ([MediaItem.hasFullDetails]).
+  /// Partial writes keep the row's [CachedMedia.updatedAt] — nothing was
+  /// refreshed — and do not rewrite a row they do not change.
   Future<void> cacheItems(List<MediaItem> items) async {
     if (items.isEmpty) return;
 
@@ -96,9 +102,6 @@ class MediaCache {
       byKey[_getKey(item.id, item.mediaType)] = item;
     }
     final unique = byKey.values.toList();
-    for (final item in unique) {
-      _itemCache.put(_getKey(item.id, item.mediaType), item);
-    }
 
     final now = DateTime.now();
     await _isar.writeTxn(() async {
@@ -106,17 +109,39 @@ class MediaCache {
         unique.map((i) => i.id).toList(),
         unique.map((i) => i.mediaType.name).toList(),
       );
-      final rows = <CachedMedia>[
-        for (var i = 0; i < unique.length; i++)
+      final rows = <CachedMedia>[];
+      for (var i = 0; i < unique.length; i++) {
+        final incoming = unique[i];
+        final key = _getKey(incoming.id, incoming.mediaType);
+        final row = existing[i];
+
+        // The existing item is the in-memory copy first, else the Isar row
+        // decoded (a corrupted row counts as absent).
+        final cached = _itemCache.get(key) ?? _decodeItemFromRow(row);
+        final item = incoming.hasFullDetails || cached == null
+            ? incoming
+            : incoming.withMissingFieldsFrom(cached);
+        _itemCache.put(key, item);
+
+        // A partial write over an unchanged row refreshes nothing: keep its
+        // timestamp and skip the write entirely.
+        final refreshed =
+            incoming.hasFullDetails || cached == null || row == null;
+        if (!refreshed && cached == item) continue;
+        final updatedAt = refreshed ? now : row.updatedAt;
+        rows.add(
           CachedMedia(
-            tmdbId: unique[i].id,
-            type: unique[i].mediaType.name,
-            mediaDetailsJson: existing[i]?.mediaDetailsJson,
-            mediaItemJson: jsonEncode(unique[i].toJson()),
-            updatedAt: now,
+            tmdbId: incoming.id,
+            type: incoming.mediaType.name,
+            mediaDetailsJson: row?.mediaDetailsJson,
+            mediaItemJson: jsonEncode(item.toJson()),
+            updatedAt: updatedAt,
           ),
-      ];
-      await _isar.cachedMedias.putAllByTmdbIdType(rows);
+        );
+      }
+      if (rows.isNotEmpty) {
+        await _isar.cachedMedias.putAllByTmdbIdType(rows);
+      }
     });
   }
 
@@ -435,6 +460,22 @@ class MediaCache {
     );
     if (item == null) return null;
     return _itemCache.remember(key, item);
+  }
+
+  /// Decodes the item of [row] without purging or touching the in-memory
+  /// cache: used inside the [cacheItems] write transaction, where
+  /// [_itemFromRow]'s purge (a nested write transaction) would not be legal —
+  /// and where a corrupted row is overwritten by the merge anyway. A corrupted
+  /// row counts as absent.
+  MediaItem? _decodeItemFromRow(CachedMedia? row) {
+    final json = row?.mediaItemJson;
+    if (json == null) return null;
+    try {
+      return MediaItem.fromJson(jsonDecode(json) as Map<String, dynamic>);
+    } catch (e) {
+      debugPrint('[MediaCache] Replacing corrupted cached item: $e');
+      return null;
+    }
   }
 
   /// Decodes a row; on failure logs it and deletes the row so it is refetched

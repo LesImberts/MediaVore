@@ -458,7 +458,7 @@ class LibraryProvider with ChangeNotifier implements ListPreviewSource {
         cached[i] ??
             MediaItem(
               id: entries[i].id,
-              title: 'Unknown',
+              title: '',
               overview: '',
               releaseDate: '',
               mediaType: entries[i].type,

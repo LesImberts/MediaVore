@@ -209,21 +209,19 @@ class _MainPageState extends State<MainPage> {
     if (done != null && !done.isCompleted) done.complete();
   }
 
-  void _initDeepLinks() async {
+  void _initDeepLinks() {
     _appLinks = AppLinks();
 
-    // Handle initial link
-    try {
-      final initialLink = await _appLinks.getInitialLink();
-      if (initialLink != null) {
-        _handleLink(initialLink);
-      }
-    } catch (e) {
-      debugPrint('[MainPage] getInitialLink failed: $e');
-    }
-
-    // Handle subsequent links
-    _linkSubscription = _appLinks.uriLinkStream.listen(_handleLink);
+    // The native side keeps the launch link in its pendingLinks while Dart is
+    // not listening and replays it on the first onListen, so the stream
+    // already delivers the initial link: reading getInitialLink as well would
+    // handle a cold-start share link twice.
+    _linkSubscription = _appLinks.uriLinkStream.listen(
+      _handleLink,
+      onError: (Object e) {
+        debugPrint('[MainPage] deep link stream error: $e');
+      },
+    );
   }
 
   void _handleLink(Uri uri) {
@@ -234,18 +232,24 @@ class _MainPageState extends State<MainPage> {
         return;
       }
       final payload = ListShareCodec.decodeUri(uri);
-      if (payload != null && payload.entries.isNotEmpty) {
-        showIncomingListOptionsSheet(
-          context: context,
-          payload: payload,
-          onImportComplete: () {
-            if (mounted) {
-              final provider = context.read<SearchProvider>();
-              provider.openLibrary(LibrarySection.lists);
-            }
-          },
-        );
+      if (payload == null || payload.entries.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.l10n.shareLinkNothingToImport)),
+          );
+        }
+        return;
       }
+      showIncomingListOptionsSheet(
+        context: context,
+        payload: payload,
+        onImportComplete: () {
+          if (mounted) {
+            final provider = context.read<SearchProvider>();
+            provider.openLibrary(LibrarySection.lists);
+          }
+        },
+      );
     }
   }
 

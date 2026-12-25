@@ -8,7 +8,8 @@ import 'package:mediavore/features/books/data/models/wikidata_models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// A cached Wikidata answer: an empty list is a recorded miss, [failed] marks
-/// a failed request that must not be retried before its short TTL.
+/// a failed request that must not be retried before
+/// [AdaptationCache.failureTtl].
 class CachedSourceBooks {
   const CachedSourceBooks(this.books, {this.failed = false});
 
@@ -26,14 +27,18 @@ class CachedAdaptations {
 
 /// Persists Wikidata adaptation results in [SharedPreferences].
 ///
-/// Hits are kept for [hitTtl] days, misses (no result) and failures for
-/// [missTtl] day, so an offline device does not retry a failing query in a
-/// loop. A session-level memory map avoids re-reading the preferences.
+/// Hits are kept for [hitTtl] days, misses (no result) for [missTtl] day and
+/// failures for [failureTtl], so an offline device does not hammer a failing
+/// query in a loop yet retries soon after connectivity comes back. The TTL is
+/// evaluated at read time, so entries persisted as failed by older versions
+/// expire under the new [failureTtl] too. A session-level memory map avoids
+/// re-reading the preferences.
 @lazySingleton
 class AdaptationCache {
   static const String keyPrefix = 'wikidata_adaptation_';
   static const Duration hitTtl = Duration(days: 30);
   static const Duration missTtl = Duration(days: 1);
+  static const Duration failureTtl = Duration(minutes: 10);
 
   final SharedPreferences _prefs;
   final DateTime Function() _now;
@@ -123,7 +128,11 @@ class AdaptationCache {
   }
 
   bool _isExpired(_CacheEntry entry) {
-    final ttl = entry.failed || entry.items.isEmpty ? missTtl : hitTtl;
+    final ttl = entry.failed
+        ? failureTtl
+        : entry.items.isEmpty
+        ? missTtl
+        : hitTtl;
     return _now().difference(entry.fetchedAt) >= ttl;
   }
 

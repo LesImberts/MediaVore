@@ -118,6 +118,7 @@ class MediaRepositoryImpl implements MediaRepository {
       details: _details,
       notifications: _notifications,
       quickAdd: _quickAdd,
+      clearRewatchStart: clearSeriesRewatchStart,
     );
     _warmup = CacheWarmupService(
       localDataSource: localDataSource,

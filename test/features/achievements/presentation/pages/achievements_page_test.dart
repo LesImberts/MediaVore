@@ -425,5 +425,48 @@ void main() {
         expect(find.text('???'), findsNWidgets(2));
       },
     );
+
+    testWidgets('localizes streak and watch-time progress text in French', (
+      tester,
+    ) async {
+      final localized = [
+        const Achievement(
+          id: 'streak7',
+          title: 'Week',
+          description: 'D',
+          iconPath: 'I',
+          category: 'regularity',
+          progress: 0.42,
+          progressLabel: '3/7',
+          progressUnit: AchievementProgressUnit.days,
+          progressCurrent: 3,
+          progressTarget: 7,
+        ),
+        const Achievement(
+          id: 'watch_year',
+          title: 'Year',
+          description: 'D',
+          iconPath: 'I',
+          category: 'movies',
+          progress: 0.5,
+          progressLabel: '525600/1051200',
+          progressUnit: AchievementProgressUnit.watchMinutes,
+          progressCurrent: 525600,
+          progressTarget: 1051200,
+        ),
+      ];
+
+      when(() => provider.achievements).thenReturn(localized);
+      when(() => provider.families).thenReturn(groupAchievements(localized));
+
+      await pumpApp(tester); // default locale is French
+      nav().push(AchievementsPage.route());
+      await tester.pumpAndSettle();
+
+      expect(find.text('3/7 jours'), findsOneWidget);
+      expect(find.text('1 an / 2 ans'), findsOneWidget);
+      expect(find.textContaining('days'), findsNothing);
+      expect(find.textContaining('years'), findsNothing);
+    });
   });
 }

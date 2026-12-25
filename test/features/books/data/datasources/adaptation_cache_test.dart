@@ -134,21 +134,49 @@ void main() {
     expect(cache.readSourceBooks(key), isNull);
   });
 
-  test('should expose misses and failures within the 1-day TTL only', () async {
-    const booksKey = 'wikidata_adaptation_media_movie_841';
+  test('should expose misses within the 1-day TTL only', () async {
     const adaptationsKey = 'wikidata_adaptation_book_OL893415W_none';
 
-    await cache.writeSourceBooksFailure(booksKey);
     await cache.writeAdaptations(adaptationsKey, const []);
 
     now = now.add(const Duration(hours: 23));
-    expect(cache.readSourceBooks(booksKey)!.failed, isTrue);
     expect(cache.readAdaptations(adaptationsKey), isNotNull);
 
     now = now.add(const Duration(hours: 2)); // 1 day later
-    expect(cache.readSourceBooks(booksKey), isNull);
     expect(cache.readAdaptations(adaptationsKey), isNull);
   });
+
+  test('should expose failures within the 10-minute TTL only', () async {
+    const booksKey = 'wikidata_adaptation_media_movie_841';
+    await cache.writeSourceBooksFailure(booksKey);
+
+    now = now.add(const Duration(minutes: 9));
+    expect(cache.readSourceBooks(booksKey)!.failed, isTrue);
+
+    now = now.add(const Duration(minutes: 1)); // 10 minutes later
+    expect(cache.readSourceBooks(booksKey), isNull);
+  });
+
+  test(
+    'should expire an old persisted failure entry after 10 minutes',
+    () async {
+      const key = 'wikidata_adaptation_media_movie_841';
+      final writtenAt = now.subtract(const Duration(minutes: 9));
+      await prefs.setString(
+        key,
+        jsonEncode({
+          'at': writtenAt.millisecondsSinceEpoch,
+          'failed': true,
+          'items': <Object>[],
+        }),
+      );
+
+      expect(cache.readSourceBooks(key)!.failed, isTrue);
+
+      now = now.add(const Duration(minutes: 1)); // 10 minutes after the write
+      expect(cache.readSourceBooks(key), isNull);
+    },
+  );
 
   test('should drop an expired entry from the preferences', () async {
     const key = 'wikidata_adaptation_media_movie_841';
