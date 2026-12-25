@@ -399,7 +399,7 @@ class SeenHistoryPageState extends State<SeenHistoryPage> {
         children: [
           Expanded(
             child: Text(
-              item.title,
+              titleOrUnknown(item.title, l10n),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.w600),
@@ -513,7 +513,7 @@ class SeenHistoryPageState extends State<SeenHistoryPage> {
         children: [
           Expanded(
             child: Text(
-              item.title,
+              titleOrUnknown(item.title, l10n),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.w600),

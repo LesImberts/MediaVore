@@ -65,6 +65,7 @@ void main() {
 
   Widget buildSubject({
     Widget Function(BuildContext, ValueChanged<String>)? scannerBuilder,
+    Locale locale = const Locale('fr'),
   }) {
     return MultiProvider(
       providers: [
@@ -74,7 +75,7 @@ void main() {
       ],
       child: MaterialApp(
         theme: AppPalette.ink.toThemeData(),
-        locale: const Locale('fr'),
+        locale: locale,
         localizationsDelegates: const [
           AppLocalizations.delegate,
           GlobalMaterialLocalizations.delegate,
@@ -409,5 +410,109 @@ void main() {
         expect(find.text('2 titres'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      '« Un livre » friend tile counts shared work ids, not empty entries',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1600));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        sessionProvider.setSessionType(TogetherSessionType.book);
+        // A book QR carries only work ids: entries stay empty.
+        sessionProvider.addParticipant(
+          const TogetherParticipant(
+            name: 'Alice',
+            bookWorkIds: ['OL1W', 'OL2W', 'OL3W'],
+          ),
+        );
+
+        await tester.pumpWidget(buildSubject());
+        await tester.pumpAndSettle();
+
+        // The friend's tile counts the shared books, not the empty entries
+        // (the host's tile may legitimately show 0: no book in the library).
+        final aliceTile = find.byKey(const Key('together_participant_Alice'));
+        expect(
+          find.descendant(of: aliceTile, matching: find.text('3 titres')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: aliceTile, matching: find.text('0 titre')),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      '« Un livre » multi-part friend tile counts work ids and shows part '
+      'progress',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1600));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        sessionProvider.setSessionType(TogetherSessionType.book);
+        sessionProvider.addParticipantChunk(
+          name: 'Alice',
+          part: 1,
+          totalParts: 2,
+          entries: const [],
+          bookWorkIds: const ['OL1W', 'OL2W'],
+        );
+
+        await tester.pumpWidget(buildSubject());
+        await tester.pumpAndSettle();
+
+        expect(find.text('2 titres • Partie 1 sur 2'), findsOneWidget);
+      },
+    );
+
+    testWidgets('film friend tile keeps counting entries', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 1600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      sessionProvider.addParticipant(
+        const TogetherParticipant(
+          name: 'Alice',
+          entries: [SharedMediaEntry(101, MediaType.movie)],
+        ),
+      );
+
+      await tester.pumpWidget(buildSubject());
+      await tester.pumpAndSettle();
+
+      expect(find.text('1 titre'), findsOneWidget);
+    });
+
+    testWidgets('host avatar shows the locale initials: « MOI » in French', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(800, 1600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(buildSubject());
+      await tester.pumpAndSettle();
+
+      final hostTile = find.byKey(const Key('together_participant_host'));
+      expect(
+        find.descendant(of: hostTile, matching: find.text('MOI')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('host avatar shows the locale initials: « ME » in English', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(800, 1600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(buildSubject(locale: const Locale('en')));
+      await tester.pumpAndSettle();
+
+      final hostTile = find.byKey(const Key('together_participant_host'));
+      expect(
+        find.descendant(of: hostTile, matching: find.text('ME')),
+        findsOneWidget,
+      );
+    });
   });
 }

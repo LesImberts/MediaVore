@@ -432,6 +432,45 @@ void main() {
       expect(restored.readCount, 1);
     });
 
+    test(
+      'should ask Open Library for a 404 when a stored cover is missing',
+      () async {
+        final model = BookModel()
+          ..source = BookSources.openLibrary
+          ..sourceId = 'OL7W'
+          ..title = 'Legacy'
+          ..coverUrl = 'https://covers.openlibrary.org/b/id/7-L.jpg'
+          ..addedAt = DateTime(2025)
+          ..updatedAt = DateTime(2025);
+        final id = await isar.writeTxn(() => isar.bookModels.put(model));
+
+        final book = await repository.getBook(id);
+
+        expect(
+          book!.coverUrl,
+          'https://covers.openlibrary.org/b/id/7-L.jpg?default=false',
+        );
+        // The stored value itself is left untouched (normalization happens on
+        // read, without a migration).
+        expect(model.coverUrl, 'https://covers.openlibrary.org/b/id/7-L.jpg');
+      },
+    );
+
+    test('should pass through covers that are not Open Library ones', () async {
+      final google = BookModel()
+        ..source = BookSources.google
+        ..sourceId = 'vol-1'
+        ..title = 'Google'
+        ..coverUrl = 'https://books.google.com/thumb.jpg'
+        ..addedAt = DateTime(2025)
+        ..updatedAt = DateTime(2025);
+      final id = await isar.writeTxn(() => isar.bookModels.put(google));
+
+      final book = await repository.getBook(id);
+
+      expect(book!.coverUrl, 'https://books.google.com/thumb.jpg');
+    });
+
     // Isar change notifications arrive from a native thread: wait for the
     // expected emission instead of counting event-loop turns.
     test('should watch one book by key, null while absent', () async {

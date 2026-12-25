@@ -24,12 +24,16 @@ class SeenService {
   final NotificationRefreshService notifications;
   final QuickAddService quickAdd;
 
+  /// Ends the rewatch cycle of a series whose whole history is cleared.
+  final Future<void> Function(int tmdbId) clearRewatchStart;
+
   SeenService({
     required this.localDataSource,
     required this.cache,
     required this.details,
     required this.notifications,
     required this.quickAdd,
+    required this.clearRewatchStart,
   });
 
   Future<void> markAsSeen(SeenItem item) async {
@@ -192,6 +196,10 @@ class SeenService {
     }
   }
 
+  /// Removes the seen entries of [tmdbId] of [type], scoped to a season
+  /// and/or an episode when provided. Clearing a whole series (no season or
+  /// episode) also drops its Quick Add queue entries and its rewatch start,
+  /// so the title leaves "In progress" entirely.
   Future<void> removeFromSeen(
     int tmdbId,
     MediaType type, {
@@ -204,6 +212,12 @@ class SeenService {
       seasonNumber: seasonNumber,
       episodeNumber: episodeNumber,
     );
+    final clearsWholeSeries =
+        type == MediaType.tv && seasonNumber == null && episodeNumber == null;
+    if (clearsWholeSeries) {
+      await localDataSource.removeQuickAddItemsByTmdb(tmdbId, type.name);
+      await clearRewatchStart(tmdbId);
+    }
     unawaited(notifications.refreshNotificationDateByTmdbId(tmdbId, type));
   }
 

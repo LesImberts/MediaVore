@@ -6,6 +6,7 @@ import 'package:isar_community/isar.dart';
 import 'package:mediavore/core/di/definitions_loader.dart';
 import 'package:mediavore/features/achievements/data/models/achievement_model.dart';
 import 'package:mediavore/features/achievements/data/repositories/achievement_repository_impl.dart';
+import 'package:mediavore/features/achievements/domain/entities/achievement.dart';
 import 'package:mediavore/features/media_details/data/models/seen_item_model.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -279,7 +280,51 @@ void main() {
         },
       );
 
-      test('should format runtime progress with readable units', () async {
+      test('should expose streak progress in days', () async {
+        when(
+          () => mockDataSource.getAllSeenItems(),
+        ).thenAnswer((_) async => [movie(1, []), movie(2, []), movie(3, [])]);
+        final achievements = await repoWith([
+          {
+            'id': 'streak_7',
+            'title': 'T',
+            'description': 'D',
+            'iconPath': 'I',
+            'type': 'streak',
+            'params': {'target': 7},
+          },
+        ]).getAchievements();
+
+        final streak = achievements.single;
+        expect(streak.progressLabel, '3/7');
+        expect(streak.progressUnit, AchievementProgressUnit.days);
+        expect(streak.progressCurrent, 3);
+        expect(streak.progressTarget, 7);
+      });
+
+      test('should expose an empty streak against its target', () async {
+        when(
+          () => mockDataSource.getAllSeenItems(),
+        ).thenAnswer((_) async => <SeenItemModel>[]);
+        final achievements = await repoWith([
+          {
+            'id': 'streak_7',
+            'title': 'T',
+            'description': 'D',
+            'iconPath': 'I',
+            'type': 'streak',
+            'params': {'target': 7},
+          },
+        ]).getAchievements();
+
+        final streak = achievements.single;
+        expect(streak.progressLabel, '0/7');
+        expect(streak.progressUnit, AchievementProgressUnit.days);
+        expect(streak.progressCurrent, 0);
+        expect(streak.progressTarget, 7);
+      });
+
+      test('should expose neutral numeric runtime progress', () async {
         when(
           () => mockDataSource.getAllSeenItems(),
         ).thenAnswer((_) async => [movie(1, [], runtime: 1000)]);
@@ -294,7 +339,13 @@ void main() {
           },
         ]).getAchievements();
 
-        expect(achievements.single.progressLabel, '16h 40m / 10 days');
+        expect(achievements.single.progressLabel, '1000/14400');
+        expect(
+          achievements.single.progressUnit,
+          AchievementProgressUnit.watchMinutes,
+        );
+        expect(achievements.single.progressCurrent, 1000);
+        expect(achievements.single.progressTarget, 14400);
       });
     });
 

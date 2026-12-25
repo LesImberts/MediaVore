@@ -74,6 +74,30 @@ class TogetherParticipant {
   }
 }
 
+/// Contents of a Together session, taken before an action that ends it so
+/// that its « Annuler » can bring it back with [TogetherSessionProvider.restore].
+///
+/// Holds the participants and the session options, but never the votes: a
+/// restored session must not resume an in-flight vote.
+@immutable
+class TogetherSessionSnapshot {
+  const TogetherSessionSnapshot({
+    required this.participants,
+    required this.sessionType,
+    required this.selectedListName,
+    required this.hideSeen,
+  });
+
+  /// Participants of the session, read-only copy.
+  final List<TogetherParticipant> participants;
+
+  final TogetherSessionType sessionType;
+
+  final String selectedListName;
+
+  final bool hideSeen;
+}
+
 /// State of the "Together" session: participants, votes and whether a vote
 /// is running.
 ///
@@ -243,6 +267,38 @@ class TogetherSessionProvider extends ChangeNotifier {
     if (!_isVoting && (keepVotes || _votes.isEmpty)) return;
     _isVoting = false;
     if (!keepVotes) _votes.clear();
+    notifyListeners();
+  }
+
+  /// Copies everything needed to bring this session back later: the
+  /// participants, the session type, the selected list and « hide seen ».
+  ///
+  /// Votes and the in-vote state are deliberately not copied: an « Annuler »
+  /// restores the session around the vote, it never resumes it.
+  TogetherSessionSnapshot snapshot() {
+    return TogetherSessionSnapshot(
+      participants: List.unmodifiable(_participants),
+      sessionType: _sessionType,
+      selectedListName: _selectedListName,
+      hideSeen: _hideSeen,
+    );
+  }
+
+  /// Restores a session taken with [snapshot], keeping [isVoting] off and
+  /// votes cleared.
+  ///
+  /// A no-op when participants joined since the snapshot was taken: the live
+  /// session wins and is never clobbered by [s].
+  void restore(TogetherSessionSnapshot s) {
+    if (_participants.isNotEmpty) return;
+    _participants
+      ..clear()
+      ..addAll(s.participants);
+    _sessionType = s.sessionType;
+    _selectedListName = s.selectedListName;
+    _hideSeen = s.hideSeen;
+    _isVoting = false;
+    _votes.clear();
     notifyListeners();
   }
 
