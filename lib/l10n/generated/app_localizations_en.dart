@@ -169,6 +169,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Something went wrong while loading results.';
 
   @override
+  String get shareLinkNothingToImport =>
+      'This share link contains no movie or series to import.';
+
+  @override
   String get settingsTitle => 'Settings';
 
   @override
