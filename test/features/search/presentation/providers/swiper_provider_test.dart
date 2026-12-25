@@ -254,6 +254,154 @@ void main() {
     },
   );
 
+  test(
+    'undo of a saga add keeps films that were already in the list',
+    () async {
+      when(
+        () => repo.getSwipeDecisions(),
+      ).thenAnswer((_) async => pastDecisions({101, 102}));
+      await provider.init(existingListKeys: {'202:movie'});
+
+      final saga = provider.currentCandidate!;
+      expect(saga.isSaga, isTrue);
+      expect(saga.sagaItems.map((m) => m.id), [201, 202]);
+
+      await provider.swipeRight('watchlist');
+      // 202 was already in the list: only 201 is added.
+      verify(() => repo.addToList(movieSagaPart1, 'watchlist')).called(1);
+      verifyNever(() => repo.addToList(movieSagaPart2, 'watchlist'));
+
+      when(() => repo.undoLastSwipeDecision()).thenAnswer(
+        (_) async => SwipeDecisionModel(
+          isarId: 1,
+          tmdbId: 201,
+          title: 'Saga Part 1',
+          decision: 'added',
+          decidedAt: DateTime.now(),
+          targetList: 'watchlist',
+          collectionId: 999,
+        ),
+      );
+
+      await provider.undoLastDecision();
+
+      verify(
+        () => repo.removeFromList(201, MediaType.movie, 'watchlist'),
+      ).called(1);
+      verifyNever(() => repo.removeFromList(202, MediaType.movie, 'watchlist'));
+    },
+  );
+
+  test('swiping a saga right again after undo adds the film back but not the '
+      'one still in the list', () async {
+    when(
+      () => repo.getSwipeDecisions(),
+    ).thenAnswer((_) async => pastDecisions({101, 102}));
+    await provider.init(existingListKeys: {'202:movie'});
+    await provider.swipeRight('watchlist');
+
+    when(() => repo.undoLastSwipeDecision()).thenAnswer(
+      (_) async => SwipeDecisionModel(
+        isarId: 1,
+        tmdbId: 201,
+        title: 'Saga Part 1',
+        decision: 'added',
+        decidedAt: DateTime.now(),
+        targetList: 'watchlist',
+        collectionId: 999,
+      ),
+    );
+    await provider.undoLastDecision();
+
+    // The saga card is back first in the deck.
+    expect(provider.currentCandidate?.isSaga, isTrue);
+    await provider.swipeRight('watchlist');
+
+    // 201 (removed by the undo) is added again, 202 stays untouched.
+    verify(() => repo.addToList(movieSagaPart1, 'watchlist')).called(2);
+    verifyNever(() => repo.addToList(movieSagaPart2, 'watchlist'));
+  });
+
+  test(
+    'undo of a saga add still removes every film when none was in the list',
+    () async {
+      when(
+        () => repo.getSwipeDecisions(),
+      ).thenAnswer((_) async => pastDecisions({101, 102}));
+      await provider.init();
+      await provider.swipeRight('watchlist');
+
+      when(() => repo.undoLastSwipeDecision()).thenAnswer(
+        (_) async => SwipeDecisionModel(
+          isarId: 1,
+          tmdbId: 201,
+          title: 'Saga Part 1',
+          decision: 'added',
+          decidedAt: DateTime.now(),
+          targetList: 'watchlist',
+          collectionId: 999,
+        ),
+      );
+
+      await provider.undoLastDecision();
+
+      verify(
+        () => repo.removeFromList(201, MediaType.movie, 'watchlist'),
+      ).called(1);
+      verify(
+        () => repo.removeFromList(202, MediaType.movie, 'watchlist'),
+      ).called(1);
+    },
+  );
+
+  test('undo of a saga add removes nothing when every saga film was already in '
+      'the list', () async {
+    const tribute = MediaItem(
+      id: 701,
+      title: 'Saga Tribute',
+      overview: 'Desc',
+      releaseDate: '2020-01-01',
+      collectionId: 999,
+      collectionName: 'Epic Saga',
+    );
+    when(
+      () => repo.discoverMedia(
+        type: any(named: 'type'),
+        page: any(named: 'page'),
+      ),
+    ).thenAnswer((_) async => [tribute]);
+    when(() => repo.getMediaDetails(701, type: any(named: 'type'))).thenAnswer(
+      (_) async => MediaDetails(
+        item: tribute,
+        cast: const [],
+        collection: [movieSagaPart1, movieSagaPart2],
+      ),
+    );
+
+    await provider.init(existingListKeys: {'201:movie', '202:movie'});
+    final saga = provider.currentCandidate!;
+    expect(saga.isSaga, isTrue);
+
+    await provider.swipeRight('watchlist');
+    verifyNever(() => repo.addToList(any(), any()));
+
+    when(() => repo.undoLastSwipeDecision()).thenAnswer(
+      (_) async => SwipeDecisionModel(
+        isarId: 1,
+        tmdbId: 701,
+        title: 'Saga Tribute',
+        decision: 'added',
+        decidedAt: DateTime.now(),
+        targetList: 'watchlist',
+        collectionId: 999,
+      ),
+    );
+
+    await provider.undoLastDecision();
+
+    verifyNever(() => repo.removeFromList(any(), any(), any()));
+  });
+
   test('should keep the rest of a discover page for the next cards instead of '
       'skipping it', () async {
     MediaItem movie(int id) => MediaItem(
@@ -573,6 +721,38 @@ void main() {
 
         await provider.undoLastDecision();
         expect(libraryProvider.isItemInList(movie1, 'watchlist'), isFalse);
+      },
+    );
+
+    test(
+      'undo of a saga add through LibraryProvider keeps already listed films',
+      () async {
+        when(
+          () => repo.getSwipeDecisions(),
+        ).thenAnswer((_) async => pastDecisions({101, 102}));
+        await provider.init(existingListKeys: {'202:movie'});
+        await provider.swipeRight('watchlist');
+
+        when(() => repo.undoLastSwipeDecision()).thenAnswer(
+          (_) async => SwipeDecisionModel(
+            isarId: 1,
+            tmdbId: 201,
+            title: 'Saga Part 1',
+            decision: 'added',
+            decidedAt: DateTime.now(),
+            targetList: 'watchlist',
+            collectionId: 999,
+          ),
+        );
+
+        await provider.undoLastDecision();
+
+        verify(
+          () => repo.removeFromList(201, MediaType.movie, 'watchlist'),
+        ).called(1);
+        verifyNever(
+          () => repo.removeFromList(202, MediaType.movie, 'watchlist'),
+        );
       },
     );
 

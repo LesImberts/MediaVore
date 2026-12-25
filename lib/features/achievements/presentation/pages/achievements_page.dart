@@ -4,6 +4,7 @@ import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/features/achievements/domain/entities/achievement.dart';
 import 'package:mediavore/features/achievements/domain/entities/achievement_family.dart';
+import 'package:mediavore/features/achievements/presentation/achievement_progress_text.dart';
 import 'package:mediavore/features/achievements/presentation/providers/achievement_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
@@ -449,9 +450,9 @@ class _FamilyCard extends StatelessWidget {
                           family.isTiered && isUnlocked
                               ? context.l10n.achievementsNextLevel(
                                   next.titleFor(languageCode),
-                                  next.progressLabel ?? '',
+                                  achievementProgressText(next, context.l10n),
                                 )
-                              : next.progressLabel ?? '',
+                              : achievementProgressText(next, context.l10n),
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -592,7 +593,7 @@ class _TierTile extends StatelessWidget {
             if (achievement.progressLabel != null &&
                 achievement.progressLabel!.isNotEmpty)
               Text(
-                achievement.progressLabel!,
+                achievementProgressText(achievement, context.l10n),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: categoryColor,

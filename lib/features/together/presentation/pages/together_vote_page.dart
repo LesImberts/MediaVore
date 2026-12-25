@@ -105,11 +105,14 @@ class _TogetherVotePageState extends State<TogetherVotePage> {
   void _onWatchThis(MediaItem item) {
     final l10n = context.l10n;
     final session = context.read<TogetherSessionProvider>();
+    // Captured before the reset: « Annuler » may fire after this page was
+    // replaced by [MediaDetailPage], so the closure must not use [context].
+    final snapshot = session.snapshot();
 
     showAppMessage(
       l10n.togetherWatchingToast(item.title),
       actionLabel: l10n.commonUndo,
-      onAction: () {},
+      onAction: () => session.restore(snapshot),
     );
 
     session.reset();
@@ -124,7 +127,11 @@ class _TogetherVotePageState extends State<TogetherVotePage> {
     final l10n = context.l10n;
     final session = context.read<TogetherSessionProvider>();
     final repository = context.read<BookLibraryProvider>().repository;
-    final snapshot = (
+    // Session and book state are captured before the reset: « Annuler » may
+    // fire after this page was replaced by [BookDetailPage], so the closure
+    // must not use [context].
+    final sessionSnapshot = session.snapshot();
+    final bookSnapshot = (
       status: book.status,
       page: book.currentPage,
       at: book.updatedAt,
@@ -136,12 +143,13 @@ class _TogetherVotePageState extends State<TogetherVotePage> {
       return;
     }
     if (!mounted) return;
-    // The repository is captured before navigation: « Annuler » may fire after
-    // this page was replaced by [BookDetailPage], so no [context] access here.
     showAppMessage(
       l10n.bookStatusChanged(l10n.bookStatusReading),
       actionLabel: l10n.commonUndo,
-      onAction: () => unawaited(_undoStartBook(repository, book.id, snapshot)),
+      onAction: () {
+        unawaited(_undoStartBook(repository, book.id, bookSnapshot));
+        session.restore(sessionSnapshot);
+      },
     );
     session.reset();
     Navigator.of(context).pushReplacement(

@@ -222,7 +222,7 @@ void main() {
       });
 
       test('should add cached titles with their metadata and unknown ones as '
-          'placeholders when a shared list is imported', () async {
+          'empty titles when a shared list is imported', () async {
         await provider.init();
         var notifications = 0;
         provider.addListener(() => notifications++);
@@ -245,7 +245,7 @@ void main() {
         expect(added.first, cachedMovie);
         expect(added.last.id, 7);
         expect(added.last.mediaType, MediaType.tv);
-        expect(added.last.title, 'Unknown');
+        expect(added.last.title, '');
         verifyNever(() => mockRepository.addToList(any(), any()));
         expect(provider.listNames, contains('Shared'));
         expect(provider.getListEntriesCached('Shared'), ['101:movie', '7:tv']);

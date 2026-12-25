@@ -587,17 +587,30 @@ void main() {
       expect(find.byType(ListsOverview).hitTestable(), findsOneWidget);
     });
 
-    testWidgets('should open the import dialog for the initial link', (
-      tester,
-    ) async {
+    testWidgets('should open the import dialog exactly once for the initial '
+        'link', (tester) async {
+      // Faithful to app_links on a cold start: the launch link answers
+      // getInitialLink AND the event channel replays it on the first listen
+      // (the native pendingLinks). MainPage reads only the stream, so the
+      // launch link must reach the handler exactly once.
+      const link = 'https://mediavore.app/share?name=Cinema&items=1:movie,2:tv';
       final messenger = tester.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(
         messages,
-        (call) async => call.method == 'getInitialLink'
-            ? 'https://mediavore.app/share?name=Cinema&items=1:movie,2:tv'
-            : null,
+        (call) async => call.method == 'getInitialLink' ? link : null,
       );
-      addTearDown(() => messenger.setMockMethodCallHandler(messages, null));
+      messenger.setMockStreamHandler(
+        events,
+        MockStreamHandler.inline(
+          onListen: (args, eventSink) {
+            eventSink.success(link);
+          },
+        ),
+      );
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(messages, null);
+        messenger.setMockStreamHandler(events, null);
+      });
 
       await tester.pumpWidget(createWidgetUnderTest());
       await tester.pumpAndSettle();
@@ -611,6 +624,40 @@ void main() {
 
       expect(find.text('Confirm Import'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'Cinema'), findsOneWidget);
+    });
+
+    testWidgets('should show a SnackBar instead of a sheet for a share link '
+        'with nothing to import', (tester) async {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      MockStreamHandlerEventSink? sink;
+      messenger.setMockMethodCallHandler(messages, (call) async => null);
+      messenger.setMockStreamHandler(
+        events,
+        MockStreamHandler.inline(
+          onListen: (args, eventSink) {
+            sink = eventSink;
+          },
+        ),
+      );
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(messages, null);
+        messenger.setMockStreamHandler(events, null);
+      });
+
+      await tester.pumpWidget(createWidgetUnderTest());
+      await tester.pumpAndSettle();
+
+      sink!.success('mediavore://share?items=%%%');
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('incoming_list_import_button')),
+        findsNothing,
+      );
+      expect(
+        find.text('This share link contains no movie or series to import.'),
+        findsOneWidget,
+      );
     });
   });
 
