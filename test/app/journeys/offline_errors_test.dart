@@ -272,6 +272,12 @@ void registerOfflineErrorsJourney() {
       final tonight = find.byKey(
         const ValueKey('home_tonight_movie_$listedId'),
       );
+      // Tonight's pick is read from the local DB on real I/O; the deferred
+      // background work (#610) lets boot settle before it lands.
+      for (var i = 0; tonight.evaluate().isEmpty; i++) {
+        if (i == 20) fail('Home tonight pick never appeared');
+        await pumpUntilSettled(tester);
+      }
       expect(tonight, findsOneWidget);
       // A followed release: the refresh asks TMDB about it.
       // As the bell of its detail page does.

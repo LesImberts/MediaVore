@@ -160,6 +160,14 @@ abstract class MediaRepository {
   /// Completes early when [cancelCacheWarmup] is called.
   Future<void> fillCache();
 
+  /// Starts the automatic cache warm-up that `init` used to run eagerly.
+  ///
+  /// Deferred to a few seconds after startup and idempotent: repeated calls
+  /// share one run. Skips itself when the warm-up is throttled or once no
+  /// TMDB credential is set. Returns whether the run found the device
+  /// offline (TMDB unreachable), so the UI can surface its offline banner.
+  Future<bool> startAutomaticCacheWarmup();
+
   /// Progress of the running cache warm-up (automatic or [fillCache]);
   /// `null` when none is running.
   ValueListenable<CacheWarmupProgress?> get cacheWarmupProgress;

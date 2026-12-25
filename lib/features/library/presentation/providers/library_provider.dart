@@ -50,10 +50,13 @@ class LibraryProvider with ChangeNotifier implements ListPreviewSource {
   String get tonightListName => firstListName;
 
   Future<void> init() async {
-    await loadListNames();
-    await loadAllListEntries();
-    await loadWatchlist();
-    await loadLikedStatus();
+    await Future.wait([
+      // Entries are read once the names are known: `loadAllListEntries`
+      // filters on `_listNames`.
+      loadListNames().then((_) => loadAllListEntries()),
+      loadWatchlist(),
+      loadLikedStatus(),
+    ]);
   }
 
   Future<void> loadListNames() async {

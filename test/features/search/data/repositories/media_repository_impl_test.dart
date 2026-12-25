@@ -1519,11 +1519,14 @@ void main() {
           () => mockRemoteDataSource.getMediaItem(2),
         ).thenThrow(const ServerException('Internal error', 500));
 
+        // The warm-up no longer runs at init (#610): `MainPage` starts it a
+        // few seconds after boot, so start it explicitly first.
+        await repository.startAutomaticCacheWarmup();
         await expectLater(
           repository.refreshNotifiedItems(force: true),
           completes,
         );
-        // Tried by the startup warm-up and by the manual refresh.
+        // Tried by the cache warm-up and by the manual refresh.
         verify(() => mockRemoteDataSource.getMediaItem(2)).called(2);
       });
     });

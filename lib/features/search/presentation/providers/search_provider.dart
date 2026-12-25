@@ -211,7 +211,6 @@ class SearchProvider
   bool get isTrending => _currentQuery.isEmpty && !hasActiveFilters;
   Future<void> _init() async {
     await loadAllSeenStatus();
-    await loadQuickAddItems();
     await _loadTonightListItems();
     await loadBecauseYouRecommendations();
   }
@@ -303,6 +302,18 @@ class SearchProvider
       _cacheAdminProvider.clearCache(complete: complete);
   @override
   Future<void> fillCache() => _cacheAdminProvider.fillCache();
+
+  /// Starts the automatic cache warm-up deferred to after startup. Idempotent
+  /// and throttled: calling it again is a no-op while one run is in flight.
+  ///
+  /// The warm-up is the first background contact with TMDB after launch: when
+  /// it finds the device offline, the app surfaces the banner that used to
+  /// appear through Discover's eager load at startup.
+  Future<void> startAutomaticCacheWarmup() async {
+    final offline = await repository.startAutomaticCacheWarmup();
+    if (offline) notifyNetworkError();
+  }
+
   @override
   ValueListenable<CacheWarmupProgress?> get cacheWarmupProgress =>
       _cacheAdminProvider.cacheWarmupProgress;

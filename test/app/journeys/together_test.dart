@@ -61,10 +61,16 @@ void registerTogetherJourney() {
             .read<TogetherSessionProvider>();
 
         // 5. Home "Choose together" opens the tab.
-        await tester.ensureVisible(
-          find.byKey(const Key('home_choose_together')),
-        );
-        await tester.tap(find.byKey(const Key('home_choose_together')));
+        // To-night's pick is read from real Isar I/O after boot; the
+        // deferred startup (#610) lets boot settle before it lands, so the
+        // link may not be built yet.
+        final chooseTogether = find.byKey(const Key('home_choose_together'));
+        for (var i = 0; chooseTogether.evaluate().isEmpty; i++) {
+          if (i == 20) fail('Home together link never appeared');
+          await pumpUntilSettled(tester);
+        }
+        await tester.ensureVisible(chooseTogether);
+        await tester.tap(chooseTogether);
         await pumpUntilSettled(tester);
         expect(
           tester.widget<AppTabBar>(find.byType(AppTabBar)).selected,

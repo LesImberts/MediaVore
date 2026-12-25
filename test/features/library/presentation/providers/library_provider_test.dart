@@ -39,6 +39,11 @@ void main() {
     when(
       () => mockRepository.getWatchlistEntries(),
     ).thenAnswer((_) async => ['101:movie']);
+    // `init` reads the watchlist twice in parallel (as a list and through
+    // `getWatchlistEntries`): both reads must agree, whichever lands last.
+    when(
+      () => mockRepository.getListEntries('watchlist'),
+    ).thenAnswer((_) async => ['101:movie']);
     when(
       () => mockRepository.getLikedEntries(),
     ).thenAnswer((_) async => ['101:movie']);
@@ -415,6 +420,11 @@ void main() {
           when(
             () => mockRepository.getListEntries('Favorites'),
           ).thenAnswer((_) async => ['1:movie', '2:movie']);
+          // `getWatchlistEntries()` reads the watchlist as a list: keep both
+          // stubs in sync so the parallel init settles deterministically.
+          when(
+            () => mockRepository.getListEntries('watchlist'),
+          ).thenAnswer((_) async => ['101:movie']);
           await provider.init();
           expect(provider.watchlistIds, ['101']);
 
@@ -453,6 +463,10 @@ void main() {
         when(
           () => mockRepository.moveItems(any(), any(), any()),
         ).thenThrow(Exception('DB error'));
+        // Same entries through both watchlist reads (see the previous test).
+        when(
+          () => mockRepository.getListEntries('watchlist'),
+        ).thenAnswer((_) async => ['101:movie']);
         await provider.init();
 
         await expectLater(

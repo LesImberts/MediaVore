@@ -124,8 +124,8 @@ void main() {
       final policy = MockCacheWarmupPolicy();
       when(policy.shouldRunAutomatically).thenReturn(false);
 
-      build(policy: policy);
-      await pumpEventQueue();
+      final repo = build(policy: policy);
+      await repo.startAutomaticCacheWarmup();
 
       verifyNever(() => local.getAllListNames());
       verifyNever(policy.markCompleted);
@@ -136,8 +136,8 @@ void main() {
       when(policy.shouldRunAutomatically).thenReturn(true);
       when(policy.markCompleted).thenAnswer((_) async {});
 
-      build(policy: policy);
-      await pumpEventQueue();
+      final repo = build(policy: policy);
+      await repo.startAutomaticCacheWarmup();
 
       verify(() => local.getAllListNames()).called(1);
       verify(policy.markCompleted).called(1);
@@ -155,9 +155,11 @@ void main() {
       );
 
       final repo = build(policy: policy);
+      final warmup = repo.startAutomaticCacheWarmup();
       await pumpEventQueue();
       await repo.clearCache(complete: true);
       names.complete(['watchlist']);
+      await warmup;
       await pumpEventQueue();
 
       verifyNever(

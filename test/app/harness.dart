@@ -190,6 +190,7 @@ Future<TestApp> bootTestApp(
       wrapApp?.call(const MediaVoreApp()) ?? const MediaVoreApp(),
     );
     await pumpUntilSettled(tester);
+    await _runDeferredCacheWarmup(tester, app);
   } catch (_) {
     // Close what the failed boot opened before reporting it.
     try {
@@ -200,6 +201,20 @@ Future<TestApp> bootTestApp(
     rethrow;
   }
   return app;
+}
+
+/// Lets the cache warm-up that [MainPage] defers by [MainPage.warmupDelay]
+/// run to its end at boot, as when it started with the first frame. Started
+/// mid-journey, its Isar writes wait on the fake clock and a read made with
+/// [WidgetTester.runAsync] then never completes.
+Future<void> _runDeferredCacheWarmup(WidgetTester tester, TestApp app) async {
+  await tester.pump(MainPage.warmupDelay);
+  // Bounded: planning (progress still null) then one step per title.
+  for (var round = 0; round < 50; round++) {
+    await pumpUntilSettled(tester, quietSteps: 2);
+    if (app.repository.cacheWarmupProgress.value == null) break;
+  }
+  await pumpUntilSettled(tester);
 }
 
 /// Simulated keyboard, as under `flutter test`: the integration_test binding

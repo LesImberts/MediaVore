@@ -114,6 +114,9 @@ void main() {
         null,
       ),
     );
+    when(
+      () => mockRepository.startAutomaticCacheWarmup(),
+    ).thenAnswer((_) async => false);
 
     searchProvider = SearchProvider(mockRepository);
     swipeSession = SwipeSessionProvider();
@@ -484,6 +487,115 @@ void main() {
       // Leaving the vote keeps the participants.
       expect(togetherSession.participants, hasLength(1));
     });
+  });
+
+  group('lazy tabs', () {
+    testWidgets('should build only the Home page at startup', (tester) async {
+      await tester.pumpWidget(createWidgetUnderTest());
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HomePage), findsOneWidget);
+      // Unvisited tabs are not even instantiated (#610).
+      for (final type in [SearchPage, LibraryPage, TogetherPage, ProfilePage]) {
+        expect(find.byType(type, skipOffstage: false), findsNothing);
+      }
+    });
+
+    testWidgets(
+      'should build a tab on its first visit and keep Home state alive',
+      (tester) async {
+        await tester.pumpWidget(createWidgetUnderTest());
+        await tester.pumpAndSettle();
+
+        final homeState = tester.state(
+          find.byType(HomePage, skipOffstage: false),
+        );
+        expect(find.byType(SearchPage, skipOffstage: false), findsNothing);
+
+        await goTo(tester, AppTab.discover);
+        expect(find.byType(SearchPage, skipOffstage: false), findsOneWidget);
+        expect(
+          tester.state(find.byType(HomePage, skipOffstage: false)),
+          same(homeState),
+        );
+
+        await goTo(tester, AppTab.me);
+        expect(find.byType(ProfilePage, skipOffstage: false), findsOneWidget);
+
+        await goTo(tester, AppTab.home);
+        expect(
+          tester.state(find.byType(HomePage, skipOffstage: false)),
+          same(homeState),
+        );
+      },
+    );
+  });
+
+  group('automatic cache warm-up', () {
+    testWidgets('should start the warm-up only after MainPage.warmupDelay', (
+      tester,
+    ) async {
+      await tester.pumpWidget(createWidgetUnderTest());
+      await tester.pumpAndSettle();
+
+      verifyNever(() => mockRepository.startAutomaticCacheWarmup());
+
+      await tester.pump(MainPage.warmupDelay);
+      await tester.pump();
+
+      verify(() => mockRepository.startAutomaticCacheWarmup()).called(1);
+    });
+
+    testWidgets(
+      'should schedule the warm-up while onboarding is still active',
+      (tester) async {
+        // No stored credential: onboarding is not completed.
+        final onboardSettings = SettingsProvider(
+          mockSharedPreferences,
+          FakeTmdbCredentialStore(),
+        );
+
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider<SearchProvider>.value(
+                value: searchProvider,
+              ),
+              ChangeNotifierProvider<SettingsProvider>.value(
+                value: onboardSettings,
+              ),
+              ChangeNotifierProvider<AchievementProvider>.value(
+                value: mockAchievementProvider,
+              ),
+              ChangeNotifierProvider<SwipeSessionProvider>.value(
+                value: swipeSession,
+              ),
+              ChangeNotifierProvider<TogetherSessionProvider>.value(
+                value: togetherSession,
+              ),
+              ChangeNotifierProvider<BookLibraryProvider>.value(
+                value: bookProvider,
+              ),
+            ],
+            child: MaterialApp(
+              theme: const DefaultLightPalette().toThemeData(),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: const MainPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(OnboardingPage), findsOneWidget);
+        verifyNever(() => mockRepository.startAutomaticCacheWarmup());
+
+        await tester.pump(MainPage.warmupDelay);
+        await tester.pump();
+
+        verify(() => mockRepository.startAutomaticCacheWarmup()).called(1);
+      },
+    );
   });
 
   group('Library tab', () {

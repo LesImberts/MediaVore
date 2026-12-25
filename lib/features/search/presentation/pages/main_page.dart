@@ -33,6 +33,10 @@ class MainPage extends StatefulWidget {
   /// Tabs of the shell, in order; [AppTab.visibleTabs] by default.
   final List<AppTab>? tabs;
 
+  /// How long after the first frame the background cache warm-up starts, so
+  /// the Home screen renders first.
+  static const Duration warmupDelay = Duration(seconds: 3);
+
   @override
   State<MainPage> createState() => _MainPageState();
 }
@@ -41,6 +45,7 @@ class _MainPageState extends State<MainPage> {
   late AppLinks _appLinks;
   StreamSubscription<Uri>? _linkSubscription;
   StreamSubscription<void>? _achievementSubscription;
+  Timer? _warmupTimer;
 
   // Achievement queue logic
   final Queue<List<Achievement>> _achievementQueue = Queue<List<Achievement>>();
@@ -64,9 +69,12 @@ class _MainPageState extends State<MainPage> {
     AppTab.me => const ProfilePage(),
   };
 
-  late final Map<AppTab, Widget> _pages = {
-    for (final tab in AppTab.values) tab: _pageFor(tab),
-  };
+  /// Pages instantiated so far, one per visited tab; built lazily on first
+  /// visit so startup only builds the Home screen.
+  final Map<AppTab, Widget> _pages = {};
+
+  /// Tabs already built once; their pages keep their state across switches.
+  final Set<AppTab> _visited = {};
 
   @override
   void initState() {
@@ -83,6 +91,12 @@ class _MainPageState extends State<MainPage> {
         _queueAchievementNotification,
       );
 
+      // Background cache warm-up, deferred so the first frame is not blocked.
+      _warmupTimer = Timer(MainPage.warmupDelay, () {
+        if (!mounted) return;
+        unawaited(context.read<SearchProvider>().startAutomaticCacheWarmup());
+      });
+
       if (_isOnboardingActive) {
         unawaited(_showOnboarding());
       } else if (context.read<SettingsProvider>().autoCheckUpdates) {
@@ -96,6 +110,7 @@ class _MainPageState extends State<MainPage> {
 
   @override
   void dispose() {
+    _warmupTimer?.cancel();
     _linkSubscription?.cancel();
     _achievementSubscription?.cancel();
     _achievementQueue.clear();
@@ -246,6 +261,7 @@ class _MainPageState extends State<MainPage> {
     );
     // A tab that is not shown (see kShowTogetherTab) falls back to the first.
     final selected = tabs.contains(requested) ? requested : tabs.first;
+    _visited.add(selected);
     // A running vote is full screen: no tab can be tapped by accident.
     final voting = context.select<TogetherSessionProvider, bool>(
       (session) => session.isVoting,
@@ -255,7 +271,12 @@ class _MainPageState extends State<MainPage> {
       primary: false,
       body: IndexedStack(
         index: tabs.indexOf(selected),
-        children: [for (final tab in tabs) _pages[tab]!],
+        children: [
+          for (final tab in tabs)
+            _visited.contains(tab)
+                ? _pages.putIfAbsent(tab, () => _pageFor(tab))
+                : const SizedBox.shrink(),
+        ],
       ),
       bottomNavigationBar: voting
           ? null

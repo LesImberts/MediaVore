@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:mediavore/core/cache/media_cache.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
+import 'package:mediavore/core/error/exceptions.dart';
 import 'package:mediavore/core/utils/bounded_concurrency.dart';
 import 'package:mediavore/features/media_details/data/datasources/media_list_local_data_source.dart';
 import 'package:mediavore/features/search/data/services/media_details_service.dart';
@@ -24,6 +25,12 @@ class CacheWarmupService {
 
   /// Progress of the running warm-up; `null` when none is running.
   final ValueNotifier<CacheWarmupProgress?> progress = ValueNotifier(null);
+
+  /// Whether the latest run hit a lost connection: TMDB could not be reached
+  /// at all, so every request would fail the same way. Reset at each run and
+  /// read while the run that set it is being awaited.
+  bool _sawNetworkFailure = false;
+  bool get sawNetworkFailure => _sawNetworkFailure;
 
   /// Titles refreshed in parallel during a warm-up.
   static const int concurrency = 6;
@@ -58,6 +65,7 @@ class CacheWarmupService {
       await running;
       return cancelled ? run() : false;
     }
+    _sawNetworkFailure = false;
     final generation = _warmupRunGeneration = _warmupGeneration;
     final future = _initCache(generation);
     _warmup = future;
@@ -150,6 +158,7 @@ class CacheWarmupService {
         await details.prefetchSeasons(task.id, seasons);
       }
     } catch (e) {
+      if (e is NetworkException) _sawNetworkFailure = true;
       debugPrint(
         '[Repo] _initCache refresh of ${task.type.name} '
         '${task.id} failed: $e',
@@ -194,6 +203,7 @@ class CacheWarmupService {
       debugPrint('[Repo] Background _initCache completed.');
       return true;
     } catch (e) {
+      if (e is NetworkException) _sawNetworkFailure = true;
       debugPrint('[Repo] Background _initCache error: $e');
       return false;
     } finally {

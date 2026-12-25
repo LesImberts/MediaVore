@@ -106,6 +106,9 @@ void main() {
         type: any(named: 'type'),
       ),
     ).thenAnswer((_) async => [movie]);
+    when(
+      () => mockRepository.startAutomaticCacheWarmup(),
+    ).thenAnswer((_) async => false);
 
     when(() => mockAchievementProvider.achievements).thenReturn([]);
     when(

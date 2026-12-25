@@ -19,8 +19,15 @@ void main() {
         expect(find.byKey(ValueKey(tab)), findsOneWidget);
       }
       expect(find.byType(TmdbCredentialPage), findsNothing);
-      // Every TMDB request reached the fake; any other is in `unhandled`.
+      // #610: tabs build lazily and the warm-up is deferred, so Home
+      // startup makes no TMDB request at all.
+      expect(app.tmdb.requestCount, 0);
+      expect(app.tmdb.unhandled, isEmpty);
+
+      // The first Discover visit loads the trends from the fake.
+      await goToTab(tester, AppTab.discover);
       expect(app.tmdb.requestCount, greaterThan(0));
+      // Every TMDB request reached the fake; any other is in `unhandled`.
       expect(app.tmdb.unhandled, isEmpty);
       // Images came from the fake cache, never from image.tmdb.org.
       expect(app.images.requests, isNotEmpty);

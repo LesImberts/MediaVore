@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mediavore/core/domain/entities/media_details.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
+import 'package:mediavore/core/error/exceptions.dart';
 import 'package:mediavore/features/media_details/data/models/liked_item.dart';
 import 'package:mediavore/features/media_details/data/models/media_list_item.dart';
 import 'package:mediavore/features/media_details/data/models/seen_item_model.dart';
@@ -186,6 +187,29 @@ void main() {
           olderThan: any(named: 'olderThan'),
         ),
       );
+    });
+
+    test('should report when a run hits a lost connection', () async {
+      when(() => local.getListItems('watchlist')).thenAnswer(
+        (_) async => [MediaListItem(id: 1, type: 'movie', title: 'M1')],
+      );
+      when(
+        () => cache.getDetails(any(), MediaType.movie),
+      ).thenAnswer((_) async => null);
+      when(
+        () => remote.getMediaDetailsBundle(any(), type: any(named: 'type')),
+      ).thenThrow(const NetworkException('offline'));
+      listNames.complete(['watchlist']);
+
+      expect(await warmup.run(), isTrue);
+      expect(warmup.sawNetworkFailure, isTrue);
+    });
+
+    test('should not flag a clean run as a network failure', () async {
+      listNames.complete([]);
+
+      expect(await warmup.run(), isTrue);
+      expect(warmup.sawNetworkFailure, isFalse);
     });
 
     test('should refresh a title found in several sources once', () async {

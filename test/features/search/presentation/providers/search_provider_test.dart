@@ -1363,6 +1363,20 @@ void main() {
       },
     );
   });
+
+  group('SearchProvider - Startup loads', () {
+    test('should load Quick Add items exactly once on startup', () async {
+      // #610: `_init` used to load Quick Add twice, once directly and once
+      // through `loadAllSeenStatus`. `setUp` cleared the init of the first
+      // provider, so only this fresh one counts.
+      final fresh = SearchProvider(mockRepository);
+      addTearDown(fresh.dispose);
+
+      await untilCalled(() => mockRepository.getQuickAddItems());
+
+      verify(() => mockRepository.getQuickAddItems()).called(1);
+    });
+  });
 }
 
 /// [item] as the database returns it once stored: with its [id] and the
