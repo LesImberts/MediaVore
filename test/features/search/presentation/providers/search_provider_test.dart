@@ -83,8 +83,13 @@ void main() {
         when(
           () => mockRepository.getTrendingMedia(page: any(named: 'page')),
         ).thenAnswer(
-          (_) async => [
-            const MediaItem(id: 1, title: 'A', overview: '', releaseDate: ''),
+          (invocation) async => [
+            MediaItem(
+              id: invocation.namedArguments[const Symbol('page')] as int? ?? 1,
+              title: 'A',
+              overview: '',
+              releaseDate: '',
+            ),
           ],
         );
 
@@ -125,6 +130,40 @@ void main() {
 
         expect(provider.items.map((item) => item.id), [1, 2]);
         expect(provider.errorType, isNull);
+      },
+    );
+
+    test(
+      'should not repeat a title that TMDB returns again on the next page',
+      () async {
+        // TMDB pages are not a stable snapshot: a title whose trending rank
+        // moved between two requests comes back on page 2 (seen in Discover).
+        MediaItem item(int id, {MediaType type = MediaType.movie}) => MediaItem(
+          id: id,
+          title: 'T$id',
+          overview: '',
+          releaseDate: '',
+          mediaType: type,
+        );
+        when(
+          () => mockRepository.getTrendingMedia(),
+        ).thenAnswer((_) async => [item(1), item(2), item(2), item(5)]);
+        when(() => mockRepository.getTrendingMedia(page: 2)).thenAnswer(
+          (_) async => [item(2), item(3), item(5, type: MediaType.tv)],
+        );
+
+        await provider.searchMedia('');
+        expect(provider.items.map((i) => i.id), [1, 2, 5]);
+
+        await provider.fetchNextPage();
+        // Movie 5 and series 5 are distinct TMDB titles: both stay.
+        expect(provider.items.map((i) => '${i.mediaType.name}:${i.id}'), [
+          'movie:1',
+          'movie:2',
+          'movie:5',
+          'movie:3',
+          'tv:5',
+        ]);
       },
     );
 
@@ -651,8 +690,16 @@ void main() {
       when(
         () => mockRepository.searchMedia(any(), type: any(named: 'type')),
       ).thenAnswer(
-        (_) async => const [
-          MediaItem(id: 1, title: 'A', overview: '', releaseDate: ''),
+        // The movie and the tv call each return their own title.
+        (invocation) async => [
+          MediaItem(
+            id: 1,
+            title: 'A',
+            overview: '',
+            releaseDate: '',
+            mediaType:
+                invocation.namedArguments[const Symbol('type')] as MediaType,
+          ),
         ],
       );
       when(

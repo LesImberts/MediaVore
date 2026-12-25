@@ -751,7 +751,7 @@ class SearchProvider
           await repository.getTrendingMedia(page: page),
         );
         if (generation != _searchGeneration) return;
-        _searchResults = results;
+        _searchResults = _withoutDuplicates(results);
       } else if (_isDiscoverMode && normalizedQuery.isEmpty) {
         _peopleResults = [];
         final List<MediaItem> rawResults;
@@ -819,7 +819,7 @@ class SearchProvider
             : List<MediaItem>.of(rawResults);
 
         sortMediaItems(results, _filters.sort, query: normalizedQuery);
-        _searchResults = results;
+        _searchResults = _withoutDuplicates(results);
         if (rawResults.isEmpty) hasMore = false;
       } else {
         final peopleFuture =
@@ -915,7 +915,7 @@ class SearchProvider
         }
 
         sortMediaItems(collected, _filters.sort, query: normalizedQuery);
-        _searchResults = collected;
+        _searchResults = _withoutDuplicates(collected);
       }
       _currentPage = page;
       _hasMore = hasMore;
@@ -959,7 +959,7 @@ class SearchProvider
         if (results.isEmpty) {
           _hasMore = false;
         } else {
-          _searchResults.addAll(results);
+          _appendUnique(results);
         }
         _currentPage = page;
       } else if (_isDiscoverMode && _currentQuery.isEmpty) {
@@ -1033,7 +1033,7 @@ class SearchProvider
         if (rawResults.isEmpty) {
           _hasMore = false;
         } else {
-          _searchResults.addAll(filtered);
+          _appendUnique(filtered);
         }
         _currentPage = page;
       } else {
@@ -1116,7 +1116,7 @@ class SearchProvider
         sortMediaItems(collected, _filters.sort, query: _currentQuery);
         _currentPage = page;
         _hasMore = hasMore;
-        _searchResults.addAll(collected);
+        _appendUnique(collected);
       }
       _isOffline = false;
     } catch (e) {
@@ -1133,6 +1133,29 @@ class SearchProvider
     if (generation != _searchGeneration) return;
     _isLoading = false;
     notifyListeners();
+  }
+
+  /// Identity of a TMDB result: a movie and a series may share an id.
+  static String _resultKey(MediaItem item) =>
+      '${item.mediaType.name}:${item.id}';
+
+  /// [items] without repeats, keeping the first occurrence.
+  ///
+  /// TMDB pages are not a stable snapshot: popularity and trending ranks move
+  /// between two page requests, so a title can be on page N and again on
+  /// page N+1 (or twice in one page).
+  static List<MediaItem> _withoutDuplicates(Iterable<MediaItem> items) {
+    final keys = <String>{};
+    return [
+      for (final item in items)
+        if (keys.add(_resultKey(item))) item,
+    ];
+  }
+
+  /// Appends a fetched page, skipping the titles already shown.
+  void _appendUnique(Iterable<MediaItem> page) {
+    final keys = _searchResults.map(_resultKey).toSet();
+    _searchResults.addAll(page.where((item) => keys.add(_resultKey(item))));
   }
 
   /// Retries the page load that failed in [fetchNextPage].
