@@ -138,6 +138,10 @@ void registerSwipeJourney() {
           ..devicePixelRatio = 2.625;
         addTearDown(tester.view.reset);
 
+        // With "All" interleaving films and series, keep the deck movie-only:
+        // an empty tv discover page leaves every card a movie.
+        app.tmdb.respond('discover/tv', {'page': 1, 'results': <Object>[]});
+
         // 1. The settings switch hides then shows the swipe mode (#393).
         await goToTab(tester, AppTab.discover);
         expect(_modeSwitch, findsOneWidget);

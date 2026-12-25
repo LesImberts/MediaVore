@@ -114,17 +114,19 @@ class _SwiperPageState extends State<SwiperPage> {
   void _initSwiper() {
     final searchProvider = context.read<SearchProvider>();
     final settingsProvider = context.read<SettingsProvider>();
-    final existingListIds = searchProvider.listEntries.values
+    // List entries are already stored as "id:type" keys; a type-less legacy
+    // entry reads back as "id:movie".
+    final existingListKeys = searchProvider.listEntries.values
         .expand((list) => list)
-        .map((entry) => int.tryParse(entry.split(':').first))
-        .whereType<int>()
         .toSet();
 
-    final seenIds = searchProvider.seenItems.map((s) => s.tmdbId).toSet();
+    final seenKeys = searchProvider.seenItems
+        .map((s) => '${s.tmdbId}:${s.type.name}')
+        .toSet();
 
     _swiper.init(
-      existingListIds: existingListIds,
-      seenIds: seenIds,
+      existingListKeys: existingListKeys,
+      seenKeys: seenKeys,
       filters: settingsProvider.swiperFilters,
       filter: context.read<SwipeSessionProvider?>()?.filter,
     );
@@ -410,7 +412,7 @@ class _SwiperPageState extends State<SwiperPage> {
                                   ? 'book_${candidate.book!.openLibraryKey}'
                                   : candidate.isSaga
                                   ? 'saga_${candidate.collectionId}'
-                                  : 'movie_${candidate.item.id}',
+                                  : '${candidate.item.mediaType.name}_${candidate.item.id}',
                             ),
                             candidate: candidate,
                             onSwipeRight: () =>
