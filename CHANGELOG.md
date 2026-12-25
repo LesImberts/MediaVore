@@ -3,6 +3,34 @@
 Written by release-please from the Conventional Commits on `main` (see `DOCS/releasing.md`).
 New entries are inserted above the latest one.
 
+## [1.5.2](https://github.com/Zimberts/MediaVore/compare/v1.5.1...v1.5.2) (2026-12-25)
+
+
+### Bug fixes
+
+* **books:** do not cache offline Wikidata failures ([#652](https://github.com/Zimberts/MediaVore/issues/652)) ([8314874](https://github.com/Zimberts/MediaVore/commit/8314874ed49e9fa586dc7282520f516fc94db217))
+* **books:** show the title frame when Open Library has no cover ([#656](https://github.com/Zimberts/MediaVore/issues/656)) ([7d779e1](https://github.com/Zimberts/MediaVore/commit/7d779e102ec7de0fe429eca581ee1cf7c0f9177a))
+* **cache:** keep full media data when a partial result is cached ([#648](https://github.com/Zimberts/MediaVore/issues/648)) ([534c895](https://github.com/Zimberts/MediaVore/commit/534c8955e94ce17ff345630ae50229b95c8844df))
+* **details:** never show an executive producer as the director ([#642](https://github.com/Zimberts/MediaVore/issues/642)) ([292594a](https://github.com/Zimberts/MediaVore/commit/292594a6ae18b72ffbb0b7be371563e72622299c))
+* **export:** sanitize history and QR file names and always report the save result ([#655](https://github.com/Zimberts/MediaVore/issues/655)) ([acc1bb5](https://github.com/Zimberts/MediaVore/commit/acc1bb5575502876e29578b3127e6a61fd66f0f0))
+* **history:** clear every viewing of a series ([#647](https://github.com/Zimberts/MediaVore/issues/647)) ([73f37a2](https://github.com/Zimberts/MediaVore/commit/73f37a2e79d44ee331839d309c085f463878dcd4))
+* **images:** keep posters in the disk cache between launches ([#663](https://github.com/Zimberts/MediaVore/issues/663)) ([0577a31](https://github.com/Zimberts/MediaVore/commit/0577a31ae1595e2f39fed17ff03d8e7279626d8e))
+* **import:** skip existing unique rows in append mode ([#644](https://github.com/Zimberts/MediaVore/issues/644)) ([cf23191](https://github.com/Zimberts/MediaVore/commit/cf231911ded00815bae3cb7904fafb8ea9bd91c3))
+* **l10n:** translate hard-coded English strings ([#658](https://github.com/Zimberts/MediaVore/issues/658)) ([26ec116](https://github.com/Zimberts/MediaVore/commit/26ec1160436cee8f792012047e39349bd5885227))
+* **library:** explain how books are sorted into lists ([#659](https://github.com/Zimberts/MediaVore/issues/659)) ([2888110](https://github.com/Zimberts/MediaVore/commit/2888110b630674175f75a53bcbbd1ddaa756a10d))
+* **library:** tell films and series with the same TMDB id apart in the watchlist ([#650](https://github.com/Zimberts/MediaVore/issues/650)) ([c4256f7](https://github.com/Zimberts/MediaVore/commit/c4256f7f440449282675623a97efd33efbf52fc2))
+* **rewatch:** end a finished rewatch outside the watchlist and after a bulk mark ([#643](https://github.com/Zimberts/MediaVore/issues/643)) ([5a5a2dd](https://github.com/Zimberts/MediaVore/commit/5a5a2ddaadecdddf59e5cc41f8f24cb5e16283c5))
+* **robustness:** fix five minor robustness defects ([#657](https://github.com/Zimberts/MediaVore/issues/657)) ([b688d45](https://github.com/Zimberts/MediaVore/commit/b688d456856e72164f6a87bb833645cb532b1d08))
+* **search:** ignore stale search responses ([#640](https://github.com/Zimberts/MediaVore/issues/640)) ([d80ae2e](https://github.com/Zimberts/MediaVore/commit/d80ae2e479138aedfe9b1168d5635c565193958f))
+* **seen:** keep the known runtime of a viewing ([#646](https://github.com/Zimberts/MediaVore/issues/646)) ([18d590c](https://github.com/Zimberts/MediaVore/commit/18d590c3bd250d11df6081231aee30fa964c0be3))
+* **share:** open a shared-list link only once on cold start ([#651](https://github.com/Zimberts/MediaVore/issues/651)) ([1eed758](https://github.com/Zimberts/MediaVore/commit/1eed758876f2aadadda55081debdb45f447bebd6))
+* **startup:** build hidden tabs and start the cache warm-up after Home is shown ([#661](https://github.com/Zimberts/MediaVore/issues/661)) ([6b558ff](https://github.com/Zimberts/MediaVore/commit/6b558ffae7e7e33fd168235d98aafe8b7fb290ce))
+* **swipe:** keep films already in the list when undoing a saga add ([#645](https://github.com/Zimberts/MediaVore/issues/645)) ([5827ccb](https://github.com/Zimberts/MediaVore/commit/5827ccb819d9ae6a738f239cfb7dc58d1dd33a56))
+* **swipe:** load and save series as series ([#653](https://github.com/Zimberts/MediaVore/issues/653)) ([5dbc660](https://github.com/Zimberts/MediaVore/commit/5dbc6605512477f308325a4143d36a5c9bed3efc))
+* **together:** count participants by index instead of initials ([#641](https://github.com/Zimberts/MediaVore/issues/641)) ([beb94c6](https://github.com/Zimberts/MediaVore/commit/beb94c6f76523501dbab307c7ad806ea38410419))
+* **together:** restore session on undo, count shared books, translate host initials ([#654](https://github.com/Zimberts/MediaVore/issues/654)) ([51cfa01](https://github.com/Zimberts/MediaVore/commit/51cfa017a08501ea6bbdd37d062403eae4508a9a))
+* **update:** render the changelog Markdown in the update dialog ([#660](https://github.com/Zimberts/MediaVore/issues/660)) ([ca73ec8](https://github.com/Zimberts/MediaVore/commit/ca73ec8a679f2e616d278da6bf9b7270101d17aa))
+
 ## [1.5.1](https://github.com/Zimberts/MediaVore/compare/v1.5.0...v1.5.1) (2026-12-21)
 
 
